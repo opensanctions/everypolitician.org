@@ -29,7 +29,7 @@ Authorization
 - Facts, records, successor links and pages are subsidiary to their resource and take
   its permission: adding an alias to a person is writing the person.
 - The roles:
-  - `anonymous`: the caller without a token;
+  - `anonymous`: the caller without a token; reads every resource except accounts;
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
   - `data-editor`: persons, positions, bodies and tenures.
@@ -47,9 +47,8 @@ Authorization
 
 Roles
 
-- What `anonymous` may read: everything, as today, with restrictions added per resource
-  later? Which reads will be restricted, and whether whole resources or parts of one
-  (facts, certain ranks).
+- Which reads will later be restricted beyond accounts, and whether whole resources or
+  parts of one (facts, certain ranks).
 - Job roles: do `territory_base` and `regime_data` run with the editor roles, or do jobs
   get roles of their own?
 
