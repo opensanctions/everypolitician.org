@@ -259,7 +259,9 @@ Key-value statements about any resource, similar to the OpenSanctions statement 
 aliases in other languages, IDs, source URLs and other extra properties. The export
 turns them into statements. Rules and open questions in `facts.md`.
 
-    id - serial pk
+    id - bigserial pk
+        # 64-bit: retired facts keep their ids, and imports that retire and re-add a
+        # record's facts on every run use new ones
     resource - resource name
     namespace - fk record
     key - fk record

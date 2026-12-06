@@ -28,10 +28,13 @@ class TenureWrite(WriteModel):
 
     @field_validator(*DATE_FIELDS)
     @classmethod
-    def check_date(cls, value: str | None) -> str | None:
-        if value is not None and not registry.date.validate(value):
+    def clean_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = registry.date.clean(value)
+        if cleaned is None:
             raise ValueError(f"Not a partial ISO date: {value!r}")
-        return value
+        return cleaned
 
 
 class TenureRead(BaseModel):

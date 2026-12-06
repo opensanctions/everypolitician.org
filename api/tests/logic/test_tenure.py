@@ -128,14 +128,21 @@ async def test_ends_name_an_existing_person_and_position(
 
 
 @pytest.mark.parametrize(
-    ("value", "valid"),
-    [("2019", True), ("2019-05", True), ("2019-05-03", True), ("yesterday", False)],
+    ("value", "cleaned"),
+    [
+        ("2019", "2019"),
+        ("2019-05", "2019-05"),
+        ("2019-5", "2019-05"),
+        ("2019-05-03", "2019-05-03"),
+        ("yesterday", None),
+        ("20190503", None),
+    ],
 )
-def test_dates_are_partial_iso_dates(value: str, valid: bool) -> None:
+def test_dates_are_cleaned_ftm_dates(value: str, cleaned: str | None) -> None:
     fields = ("start_date", "end_date", "term_start", "term_end", "declaration_date")
     for field in fields:
-        if valid:
-            assert getattr(TenureWrite.model_validate({field: value}), field) == value
+        if cleaned is not None:
+            assert getattr(TenureWrite.model_validate({field: value}), field) == cleaned
         else:
             with pytest.raises(ValidationError):
                 TenureWrite.model_validate({field: value})

@@ -138,7 +138,8 @@ Tenures
 
 - Columns: `person` and `position`, both records and required on create; `start_date`,
   `end_date`, `term_start`, `term_end`, `declaration_date`, partial ISO dates (`2019`,
-  `2019-05`, `2019-05-03`) checked by FollowTheMoney's date type; `status` (`current`,
+  `2019-05`, `2019-05-03`) cleaned by FollowTheMoney's date type, which stores `2019-5`
+  as `2019-05` and rejects what it cannot read; `status` (`current`,
   `ended`, `unknown`), `unknown` by default.
 - The ends are stored as the records written, not as IDs, and resolved through the
   record table on every read: a read shows `person` and `position` as written and the
@@ -179,7 +180,7 @@ Writes
 - `same_as` naming a record held by another resource: keep rejecting, or merge as a side
   effect once merging exists.
 - How a record leaves a resource: a `DELETE` on the record, or only through a split.
-- Whether persons get `DELETE` at all, or only suppression, which is a status.
+- Person suppression, a status beside `DELETE`, gets its own design round.
 
 Reads
 
