@@ -67,7 +67,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
   and `tests/` is grouped by layer: `api`, `logic`, `jobs`.
 - **Jobs in the repo.** `jobs/<name>/` packages in the same uv project under a `jobs`
   dependency group, run as `python -m jobs.<name>`, talking to the API over HTTP with
-  `CADRE_API_URL`; never to the database.
+  `CADRE_API_URL` and authenticating with the job secret in `CADRE_API_TOKEN`;
+  never to the database.
 - **Tooling, continued.** Dev and jobs dependencies as PEP 735 groups, uv default
   groups. Makefile: `check`, `lint`, `typecheck`, `test`, `format`, `migrate`,
   `revision`, `serve`, `job-<name>`. `.editorconfig`.
