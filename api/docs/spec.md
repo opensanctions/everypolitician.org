@@ -28,26 +28,27 @@ job. Examples of job types are in `jobs.md`.
 
 - REST, with deep validation of business rules on write.
 - One standardized way to pass facts for the main resources.
-- Lookup by Wikidata QID and by OpenSanctions dataset IDs.
+- Lookup and writes by record key: a namespace such as `wikidata` or a zavod dataset,
+  and the ID in it. See `identity.md`.
 - Reconciliation: a job describes what it has and gets ranked candidates across all
   resources. A key component, specified in `reconcile.md`.
 
 ## Facts
 
-- Facts carry trust and sourcing metadata.
-- A fact can be known to be false: a wrong date of birth, a merged or outdated QID. Known
-  false facts are kept so they are not reinstated.
-- The domain model is tight. No column exists in anticipation of a need.
+Descriptive and multi-valued data are facts: per-value statements with lineage and a
+quality rank, written inline with the resource. Known-false facts are kept so they are not
+reinstated. Columns are picked from facts under the lineage rules. Specified in
+`facts.md`.
 
-## Merging
+The domain model is tight. No column exists in anticipation of a need.
 
-- People, positions and bodies (state-owned enterprises, government units) can be
-  merged.
-- Positions merge only within a hierarchy. A position is never merged with its
-  successor.
-- The application does not build an entity resolution pipeline. It only needs a model
-  that reflects resolution decisions made by a job. Building a new resolver here would
-  be a failure.
+## Merging and identity
+
+People, positions, bodies and territories can be merged, never across types, and a
+position never with its successor. The application does not build an entity resolution
+pipeline. It only needs a model that reflects resolution decisions made by a job. Building
+a new resolver here would be a failure. Merging, its reversal, external identifiers and
+the application's own IDs are specified in `identity.md`.
 
 ## Tenures and succession
 
@@ -69,9 +70,5 @@ from this export, possibly as a dataset dump to a bucket at a fixed cadence.
 ## Open
 
 - Can tenures overlap?
-- Can a merged person keep diverging facts, such as date of birth, death or gender?
 - Can a position link to more than one body?
-- Undoing merges: are facts audit-logged individually or as nested entities? Do merges
-  get their own log? Do facts actually merge, or stay attached to their original record?
-  Could the nomenklatura resolver model be reused?
 - Does zavod write to the API? Does it look positions up there live?

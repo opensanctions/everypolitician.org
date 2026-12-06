@@ -46,7 +46,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - How background work runs, if any. Work queues inside the application are a warning
   sign that it is drifting from an API into a data processing tool.
 - Whether API keys also carry per-resource roles: can this key edit territories, read
-  people, write tenures? Whether keys need to be stored hashed.
+  people, write tenures? Whether keys need to be stored hashed. Whether a key lives on
+  the account or in a key table pointing at it.
 - A client library for the API, and in which shape.
 - Whether the audit log must support restoring earlier states.
 - When a UI comes: is it everypolitician.org itself, or a separate management site such

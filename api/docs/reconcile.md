@@ -50,8 +50,8 @@ One possible design, not yet decided, puts most of the work into Postgres full-t
 search:
 
 - Per resource, a super-rich set of names and aliases, plus description texts.
-- The many external identifiers a resource carries through its facts, such as Wikidata
-  and GeoNames IDs. An identifier in the query is a strong hit.
+- The many external identifiers a resource carries as records, such as Wikidata and
+  GeoNames IDs. An identifier in the query is a strong hit.
 - Hard filters on resource type, and on territory links, with some cleverness about the
   territory hierarchy.
 - Adjacency as a signal. Names, identifiers and aliases of adjacent resources are

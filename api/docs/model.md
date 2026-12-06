@@ -7,8 +7,9 @@ tags: [model, schema, territory, regime, rule, position, body, person, tenure, f
 # Model
 
 An early draft. Resources are named in the singular. Columns hold what logic queries
-on; facts hold descriptive and multi-valued data such as names in other languages,
-identifiers and source URLs. The candidate position and body types are in
+on; facts hold descriptive and multi-valued data such as names in other languages and
+source URLs; records hold external identifiers. Resource IDs are serial per table and
+appear as `ep-<resource>-<serial>` outside. The candidate position and body types are in
 `data/types.yml`, the regimes and their rules in `data/regimes/`.
 
 ## Reference data
@@ -26,6 +27,8 @@ Wikidata and other sources.
     is_fixed - bool: is this territory controlled by rigour
     is_country - bool
     parent_id - fk territory
+    merged_into - fk territory, nullable
+        # as on person; never set on a rigour territory
     population - int
     status - enum (active, dissolved, historical)
         # dissolved: no longer exists, its holders can still matter;
@@ -33,7 +36,7 @@ Wikidata and other sources.
     created_at - ts
     updated_at - ts
 
-    facts: wikidataId, geonamesId, altCode, name, alias, weakAlias
+    facts: altCode, name, alias, weakAlias
 
 ### regime
 
@@ -97,13 +100,15 @@ A regulatory regime mandating the capture of PEP data on specific entities.
         # governs; seat is where it sits
     seat_id - fk territory, nullable
     label -
+    merged_into - fk body, nullable
+        # as on person
     status - enum (active, dissolved, historical)
         # as on territory
     expected_size - int
     created_at - ts
     updated_at - ts
 
-    facts: ftmId, name, alias, wikidataId, website
+    facts: name, alias, website
 
 ### position
 
@@ -113,13 +118,15 @@ A regulatory regime mandating the capture of PEP data on specific entities.
         # equals the body's territory_id when body_id is set
     body_id - fk body, nullable
     label -
+    merged_into - fk position, nullable
+        # as on person
     status - enum (active, dissolved, historical)
         # as on territory
     expected_holders - int
     created_at - ts
     updated_at - ts
 
-    facts: ftmId, name, alias, wikidataId, inceptionDate, dissolutionDate
+    facts: name, alias, inceptionDate, dissolutionDate
 
 ### position_successor
 
@@ -143,31 +150,37 @@ its current holders. Used by an agentic workflow to try and extract them.
     origin - free text (wikipedia reference, search result, ...)
     read_at - ts
     created_at - ts
-    created_by - fk user
+    created_by - fk account
     updated_at - ts
 
 ### person
 
     id - serial pk
     label -
+    merged_into - fk person, nullable
+        # tombstone of a merged-away row, permanent; the lower id survives (identity.md)
     suppressed_at - ts, nullable
     suppressed_reason - enum (expired, dead, nonpep), nullable
-        # suppression hard-deletes the person's facts except ftmId and wikidataId,
+        # suppression hard-deletes the person's facts but keeps the records,
         # scrubs them from audit_log, clears label and deletes their tenures
     created_at - ts
     updated_at - ts
 
-    facts: ftmId, name, alias, birthDate, deathDate, gender, birthPlace, nationality,
-           country, wikidataId, sourceUrl
+    facts: name, alias, birthDate, deathDate, gender, birthPlace, nationality, country,
+           sourceUrl
         # country: where they hold office, not citizenship
 
 ### tenure
 
-Exported as FtM Occupancy.
+Exported as FtM Occupancy. A resource of its own with records per source; the same term
+from two sources is folded by a tenure merge. How a record states the two ends is open in
+`identity.md`.
 
     id - serial pk
-    person_id - fk person
-    position_id - fk position
+    person_id - fk person, derived from the records
+    position_id - fk position, derived from the records
+    merged_into - fk tenure, nullable
+        # as on person
     start_date - text, partial ISO date (2019, 2019-05)
     end_date - text, partial ISO date
     term_start - text, partial ISO date
@@ -179,19 +192,34 @@ Exported as FtM Occupancy.
     created_at - ts
     updated_at - ts
 
-    facts: ftmId, sourceUrl
+    facts: sourceUrl
 
 ## Cross-cutting
+
+### record
+
+One external identifier of one resource, and the handle merges and splits move. Lookup
+by external ID and every write land here. See `identity.md`.
+
+    resource - resource name
+    namespace - text, format-validated only; `ep` keys must be integers, `wikidata`
+                keys must be QIDs
+    key - text
+        # pk (resource, namespace, key)
+    resource_id - fk to the resource table
+    first_seen - ts
+    last_seen - ts
 
 ### fact
 
 Key-value statements about any resource, similar to the OpenSanctions statement model:
 aliases in other languages, IDs, source URLs and other extra properties. The export
-turns them into statements.
+turns them into statements. Rules and open questions in `facts.md`.
 
     id - serial pk
     resource - resource name
-    resource_id - text
+    namespace - fk record
+    key - fk record
     property - FtM property name where the resource maps to an FtM schema, else from a
                controlled list per resource
     value - text
@@ -204,10 +232,11 @@ turns them into statements.
         # deprecated: a value we decided we don't want, kept to suppress it
         # (unlike deleted_at, which marks a value replaced by a newer one, a
         # deprecated value must not be reinstated when an import finds it again)
-    created_at - ts
-    created_by - fk user
+    first_seen - ts
+    last_seen - ts, bumped when the same fact is written again
+    created_by - fk account
     checked_at - ts, a person confirmed the value is still true
-    checked_by - fk user
+    checked_by - fk account
     deleted_at - ts, facts are never updated: a replacement sets deleted_at and inserts
                  a new fact
 
@@ -220,21 +249,18 @@ turns them into statements.
     action -
     before - jsonb
     after - jsonb
-    user - fk user
+    account - fk account
     at - ts
 
-### user
+### account
+
+A user or a job. The author of every fact and audit entry.
 
     id - serial pk
-    email - text unique
-    api_token - text unique
+    kind - enum (user, job)
+    email - text unique, nullable
     created_at - ts
     signed_in_at - ts
 
-## Open
-
-- `user.api_token` against the per-job API keys in `stack.md`: whether jobs and users
-  are one table or two, and what `created_by` on a fact or page points at when a job
-  wrote it.
-- The fact's trust metadata in `spec.md` against `rank`, `origin`, `checked_by` here:
-  whether these are the same thing.
+Merges and splits are audit entries listing the records moved, from and to; there is no
+separate merge log.
