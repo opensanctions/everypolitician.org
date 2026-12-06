@@ -54,8 +54,9 @@ OpenSanctions database are built on this.
   names, so it retires any `name`, `alias` or `weakAlias` rigour lacks, whoever wrote
   it. In the common case of an unchanged source nothing is retired.
 - The API cleans each value by its FtM property type. `original_value` holds the value
-  as sent unless the write gives one. A value that fails cleaning is 400 on its `loc`
-  (`["body", "facts", "<prop>", 0]`) and the write is rejected whole.
+  as sent unless the write gives one, and is null when it equals the cleaned value. A
+  value that fails cleaning is 400 on its `loc` (`["body", "facts", "<prop>", 0]`) and
+  the write is rejected whole.
 - The response to a write carries all of the resource's facts, not only those written.
 - Duplicates are accepted on write: the same value from two authors, or with two ranks,
   is two rows. Export and derivation sort them out.

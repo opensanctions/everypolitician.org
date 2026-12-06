@@ -55,20 +55,32 @@ def values(read: FactsRead) -> dict[str, list[str]]:
 
 
 @pytest.mark.parametrize(
-    ("prop", "sent", "value"),
+    ("prop", "sent", "value", "original"),
     [
-        ("country", {"value": "Germany"}, "de"),
-        ("name", {"value": "  Baden  Württemberg "}, "Baden Württemberg"),
-        ("country", {"value": "de", "original_value": "Deutschland"}, "de"),
-        ("sourceUrl", {"value": "example.org"}, "http://example.org/"),
+        ("country", {"value": "Germany"}, "de", "Germany"),
+        (
+            "name",
+            {"value": "  Baden  Württemberg "},
+            "Baden Württemberg",
+            "  Baden  Württemberg ",
+        ),
+        (
+            "country",
+            {"value": "de", "original_value": "Deutschland"},
+            "de",
+            "Deutschland",
+        ),
+        ("sourceUrl", {"value": "example.org"}, "http://example.org/", "example.org"),
+        ("name", {"value": "Germany"}, "Germany", None),
+        ("country", {"value": "de", "original_value": "de"}, "de", None),
     ],
 )
 def test_values_are_cleaned_and_keep_what_was_sent(
-    prop: str, sent: dict[str, Any], value: str
+    prop: str, sent: dict[str, Any], value: str, original: str | None
 ) -> None:
     (row,) = clean_facts("territory", facts(**{prop: [sent]}))
     assert row["value"] == value
-    assert row["original_value"] == sent.get("original_value", sent["value"])
+    assert row["original_value"] == original
     assert row["rank"] == Rank.unsourced
 
 

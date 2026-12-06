@@ -79,7 +79,8 @@ def get_property(resource: str, name: str) -> Property:
 def clean_facts(resource: str, facts: FactsWrite) -> list[dict[str, Any]]:
     """Check and clean the facts of a write into column values, rejecting it whole.
 
-    `original_value` is the value as sent unless the fact gives one.
+    `original_value` is the value as sent unless the fact gives one, and null when it
+    equals the cleaned value, so it only marks values that cleaning changed.
     """
     rows: list[dict[str, Any]] = []
     for name, values in facts.items():
@@ -89,11 +90,12 @@ def clean_facts(resource: str, facts: FactsWrite) -> list[dict[str, Any]]:
             if cleaned is None:
                 msg = f"Not a valid {prop.type.name} for {name!r}: {fact.value!r}"
                 raise InvalidWrite(msg, loc=("body", "facts", name, i))
+            original = fact.original_value or fact.value
             rows.append(
                 {
                     "property": name,
                     "value": cleaned,
-                    "original_value": fact.original_value or fact.value,
+                    "original_value": None if original == cleaned else original,
                     "lang": fact.lang,
                     "source_url": fact.source_url,
                     "origin": fact.origin,

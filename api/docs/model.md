@@ -267,7 +267,8 @@ turns them into statements. Rules and open questions in `facts.md`.
     key - fk record
     property - FtM property name of the resource's schema
     value - text
-    original_value - text, the raw value before cleaning
+    original_value - text, the raw value before cleaning; null when cleaning changed
+                     nothing
     lang -
     source_url -
     origin - what produced the value (wikidata, geonames, manual), controlled list
