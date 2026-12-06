@@ -125,6 +125,12 @@ Position pages
   `GET /position-pages?status=` is the paged queue of the agentic workflow.
 - There is no delete. Deleting a position deletes its pages.
 
+Persons
+
+- Columns: `label`, required. Persons are record-addressed like positions; merging and
+  suppression are not built yet.
+- No filters yet.
+
 Reference resources
 
 - Body types, position types, regimes and rules carry no records. Their `code` is the

@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
-from cadre.api import body, position, position_page, regime, territory, types
+from cadre.api import (
+    body,
+    person,
+    position,
+    position_page,
+    regime,
+    territory,
+    types,
+)
 from cadre.shapes.common import ERROR_RESPONSES
 
 router = APIRouter(prefix="/api/1", responses=ERROR_RESPONSES)
@@ -10,6 +18,7 @@ router.include_router(territory.router)
 router.include_router(body.router)
 router.include_router(position.router)
 router.include_router(position_page.router)
+router.include_router(person.router)
 router.include_router(types.body_type_router)
 router.include_router(types.position_type_router)
 router.include_router(regime.regime_router)

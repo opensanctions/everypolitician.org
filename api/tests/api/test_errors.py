@@ -78,6 +78,8 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
             ["body", "url"],
         ),
         ("GET", "/api/1/position-pages?status=read", None, 400, ["query", "status", 0]),
+        ("PATCH", "/api/1/persons/r/wikidata/Q1", {}, 400, ["body", "label"]),
+        ("DELETE", "/api/1/persons/r/wikidata/Q1", None, 404, None),
         ("DELETE", "/api/1/territories/r/rigour/xx", None, 404, None),
         ("GET", "/api/1/rules/NOTHING", None, 404, None),
         ("DELETE", "/api/1/regimes/NOTHING", None, 404, None),
