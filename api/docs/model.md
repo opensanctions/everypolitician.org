@@ -12,12 +12,12 @@ source URLs; records hold external identifiers. Resource IDs are serial per tabl
 API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position
 and body types are in `data/types.yml`, the regimes and their rules in `data/regimes/`.
 
-Timestamps are set by the database. Resources, records, facts, links (position_type_rule,
-position_successor) and position pages carry `created_at` and `updated_at`;
-`updated_at` moves on every write that names the row, whether or not anything changed.
-Resources also have `changed_at`, which moves only when a column value, a record or a
-fact of the resource actually changes; the others have none. The audit log is
-append-only and carries `created_at` only.
+Timestamps are set by the database. Resources, records, facts, links
+(position_type_rule, position_successor) and position pages carry `created_at` and
+`updated_at`; `updated_at` moves on every write that names the row, whether or not
+anything changed. Resources also have `changed_at`, which moves only when a column
+value, a record or a fact of the resource actually changes; the others have none. The
+audit log is append-only and carries `created_at` only.
 
 ## Reference data
 
@@ -124,6 +124,9 @@ A regulatory regime mandating the capture of PEP data on specific entities.
         # church's subnational organisation is a body of its own in its territory;
         # seat is where it sits
     seat_id - fk territory, nullable
+    parent_id - fk body, nullable
+        # the body this one is part of: a committee's legislature, a party's
+        # national organisation
     label -
     merged_into_id - fk body, nullable
         # as on person
@@ -303,8 +306,6 @@ separate merge log.
 
 ## Open
 
-- Committees: `data/types.yml` makes a committee a body of its parent's type, but a
-  body has no `parent_id`, so a committee does not know its parent body.
 - Position territory with a body: does the API reject a `territory_id` that differs
   from the body's, or copy the body's?
 - Position pages are an internal artefact: do `created_by` and `method` stay, or go?
