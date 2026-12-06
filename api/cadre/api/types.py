@@ -1,0 +1,97 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+
+from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.db import ConnDep
+from cadre.logic import types as logic
+from cadre.model import BodyType, PositionType
+from cadre.shapes.common import Page
+from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
+
+body_type_router = APIRouter(prefix="/body-types", tags=["Body types"])
+position_type_router = APIRouter(prefix="/position-types", tags=["Position types"])
+
+
+@body_type_router.get("", summary="List body types")
+async def list_body_types(
+    conn: ConnDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
+) -> Page[BodyType]:
+    results, total = await logic.list_body_types(conn, limit, offset)
+    return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@body_type_router.get("/{code}", summary="Get a body type")
+async def get_body_type(conn: ConnDep, code: str) -> BodyType:
+    return await logic.get_body_type(conn, code)
+
+
+@body_type_router.put(
+    "/{code}",
+    summary="Create or replace a body type",
+    responses={status.HTTP_201_CREATED: {"model": BodyType}},
+)
+async def write_body_type(
+    conn: ConnDep, code: str, data: BodyTypeWrite, response: Response
+) -> BodyType:
+    body_type, created = await logic.write_body_type(conn, code, data)
+    await conn.commit()
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return body_type
+
+
+@body_type_router.delete(
+    "/{code}", summary="Delete a body type", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_body_type(conn: ConnDep, code: str) -> None:
+    await logic.delete_body_type(conn, code)
+    await conn.commit()
+
+
+@position_type_router.get("", summary="List position types")
+async def list_position_types(
+    conn: ConnDep,
+    limit: LimitQuery = 100,
+    offset: OffsetQuery = 0,
+    rule: Annotated[
+        list[str] | None, Query(description="Linked by any of these")
+    ] = None,
+    regime: Annotated[
+        list[str] | None, Query(description="Linked by a rule of any of these")
+    ] = None,
+) -> Page[PositionType]:
+    results, total = await logic.list_position_types(
+        conn, limit, offset, rules=rule, regimes=regime
+    )
+    return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@position_type_router.get("/{code}", summary="Get a position type")
+async def get_position_type(conn: ConnDep, code: str) -> PositionType:
+    return await logic.get_position_type(conn, code)
+
+
+@position_type_router.put(
+    "/{code}",
+    summary="Create or replace a position type",
+    responses={status.HTTP_201_CREATED: {"model": PositionType}},
+)
+async def write_position_type(
+    conn: ConnDep, code: str, data: PositionTypeWrite, response: Response
+) -> PositionType:
+    position_type, created = await logic.write_position_type(conn, code, data)
+    await conn.commit()
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return position_type
+
+
+@position_type_router.delete(
+    "/{code}",
+    summary="Delete a position type",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_position_type(conn: ConnDep, code: str) -> None:
+    await logic.delete_position_type(conn, code)
+    await conn.commit()

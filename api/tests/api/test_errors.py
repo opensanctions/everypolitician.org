@@ -33,6 +33,22 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
         ("GET", "/api/1/territories/r/rigour/xx", None, 404, None),
         ("GET", "/api/1/nothing", None, 404, None),
         ("DELETE", "/api/1/territories", None, 405, None),
+        (
+            "PUT",
+            "/api/1/body-types/court",
+            {"label": "Court", "topics": ["gov.nonsense"]},
+            400,
+            ["body", "topics", 0],
+        ),
+        (
+            "PUT",
+            "/api/1/position-types/court.judge",
+            {"label": "Judge", "role": "member", "body_type_code": "court"},
+            404,
+            ["body", "body_type_code"],
+        ),
+        ("GET", "/api/1/rules/NOTHING", None, 404, None),
+        ("DELETE", "/api/1/regimes/NOTHING", None, 404, None),
     ],
 )
 @pytest.mark.asyncio

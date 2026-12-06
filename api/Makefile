@@ -1,4 +1,4 @@
-.PHONY: check lint typecheck test format migrate revision serve job-territory-base
+.PHONY: check lint typecheck test format migrate revision serve job-territory-base job-regime-data
 
 check: lint typecheck test
 
@@ -27,3 +27,6 @@ serve:
 
 job-territory-base:
 	python -m jobs.territory_base
+
+job-regime-data:
+	python -m jobs.regime_data

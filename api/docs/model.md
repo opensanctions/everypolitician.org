@@ -47,6 +47,7 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     summary - markdown text
     description - markdown text
     issuer_id - fk territory
+        # written as a territory record, e.g. rigour/eu
     source_url -
     created_at - ts
     updated_at - ts
@@ -66,6 +67,8 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     max_retention - int, days
         # the rule stops applying after this; null = no end
     scope - enum (domestic, foreign, io, any)
+    created_at - ts
+    updated_at - ts
 
 ### body_type
 
@@ -73,6 +76,9 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     label -
     description - markdown text
     topics - text[] of FtM topics
+    examples - text[] of instance names
+    created_at - ts
+    updated_at - ts
 
 ### position_type
 
@@ -82,11 +88,15 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     label -
     description - markdown text
     topics - text[] of FtM topics
+    examples - text[] of instance names
+    created_at - ts
+    updated_at - ts
 
 ### position_type_rule
 
     position_type_code - fk position_type
     rule_code - fk rule
+        # pk (position_type_code, rule_code); written with the rule
     note - text
 
 ## Instances

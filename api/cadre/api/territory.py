@@ -1,16 +1,12 @@
-from typing import Annotated
+from fastapi import APIRouter, Response, status
 
-from fastapi import APIRouter, Query, Response, status
-
+from cadre.api.params import LimitQuery, OffsetQuery
 from cadre.db import ConnDep
 from cadre.logic import territory as logic
 from cadre.shapes.common import Page
 from cadre.shapes.territory import TerritoryRead, TerritoryWrite
 
 router = APIRouter(prefix="/territories", tags=["Territories"])
-
-LimitQuery = Annotated[int, Query(ge=1, le=1000)]
-OffsetQuery = Annotated[int, Query(ge=0)]
 
 
 @router.get("", summary="List territories")

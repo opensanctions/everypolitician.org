@@ -52,14 +52,3 @@ async def test_list_pages(client: AsyncClient) -> None:
     assert (
         await client.get("/api/1/territories", params={"limit": 0})
     ).status_code == 400
-
-
-@pytest.mark.asyncio
-async def test_openapi_lists_the_routes(client: AsyncClient) -> None:
-    spec = (await client.get("/openapi.json")).json()
-    assert set(spec["paths"]) == {
-        "/api/1/territories",
-        "/api/1/territories/{territory_id}",
-        "/api/1/territories/r/{namespace}/{key}",
-    }
-    assert "ErrorResponse" in spec["components"]["schemas"]

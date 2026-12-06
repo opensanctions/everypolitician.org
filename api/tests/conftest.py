@@ -16,7 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from cadre import settings
 from cadre.app import create_app
 from cadre.db import get_engine
-from cadre.model import metadata
+from cadre.logic.regime import write_regime, write_rule
+from cadre.logic.territory import write_territory
+from cadre.logic.types import write_body_type, write_position_type
+from cadre.model import Level, Role, Scope, metadata
+from cadre.shapes.common import RecordRef
+from cadre.shapes.regime import RegimeWrite, RuleLink, RuleWrite
+from cadre.shapes.territory import TerritoryWrite
+from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
 
 ROOT = Path(__file__).parent.parent
 TABLES = ", ".join(t.name for t in metadata.sorted_tables)
@@ -57,3 +64,38 @@ async def client() -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=create_app())
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+
+
+@pytest_asyncio.fixture
+async def seeded(conn: AsyncConnection) -> None:
+    """Two regimes, three rules and four position types, one of them linked twice."""
+    eu = TerritoryWrite(code="eu", label="EU", level=Level.supranational)
+    await write_territory(conn, "rigour", "eu", eu)
+    await write_body_type(conn, "government", BodyTypeWrite(label="Government"))
+    for code, body_type in [
+        ("head_of_state", None),
+        ("government.head", "government"),
+        ("government.minister", "government"),
+        ("government.junior", "government"),
+    ]:
+        position_type = PositionTypeWrite(
+            body_type_code=body_type, role=Role.head, label=code
+        )
+        await write_position_type(conn, code, position_type)
+    issuer = RecordRef(namespace="rigour", key="eu")
+    for code in ("A", "B"):
+        await write_regime(conn, code, RegimeWrite(label=code, issuer=issuer))
+    for code, regime, types in [
+        ("A-1", "A", ["head_of_state", "government.head"]),
+        ("A-2", "A", ["government.head", "government.minister"]),
+        ("B-1", "B", ["government.minister"]),
+    ]:
+        data = RuleWrite(
+            regime_code=regime,
+            label=code,
+            levels=[Level.national],
+            scope=Scope.domestic,
+            position_types=[RuleLink(type=t) for t in types],
+        )
+        await write_rule(conn, code, data)
+    await conn.commit()

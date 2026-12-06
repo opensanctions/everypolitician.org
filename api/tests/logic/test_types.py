@@ -1,0 +1,113 @@
+import pytest
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.types import (
+    delete_body_type,
+    delete_position_type,
+    get_body_type,
+    get_position_type,
+    list_body_types,
+    list_position_types,
+    write_body_type,
+    write_position_type,
+)
+from cadre.model import Role
+from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
+
+HEAD = "head_of_state"
+MINISTER = "government.minister"
+
+
+@pytest.mark.asyncio
+async def test_write_creates_then_replaces_by_code(conn: AsyncConnection) -> None:
+    full = BodyTypeWrite(
+        label="Central bank", topics=["gov.financial"], examples=["Bundesbank"]
+    )
+    first, created = await write_body_type(conn, "central_bank", full)
+    assert created
+    assert first.topics == ["gov.financial"]
+    second, created = await write_body_type(
+        conn, "central_bank", BodyTypeWrite(label="Central bank")
+    )
+    assert not created
+    assert second.topics == [] and second.examples == []
+    assert second.created_at == first.created_at
+    assert await get_body_type(conn, "central_bank") == second
+    assert (await list_body_types(conn, 10, 0))[1] == 1
+
+
+@pytest.mark.parametrize(
+    "topics",
+    [["gov.head"], ["gov.financial", "role.pep"], []],
+)
+def test_topics_must_be_ftm_topics(topics: list[str]) -> None:
+    assert BodyTypeWrite(label="x", topics=topics).topics == topics
+    for bad in (["gov.nonsense"], ["gov.head", ""]):
+        with pytest.raises(ValidationError) as exc:
+            PositionTypeWrite(role=Role.head, label="x", topics=topics + bad)
+        assert exc.value.errors()[0]["loc"][0] == "topics"
+
+
+@pytest.mark.asyncio
+async def test_position_type_needs_a_known_body_type(conn: AsyncConnection) -> None:
+    data = PositionTypeWrite(body_type_code="court", role=Role.member, label="Judge")
+    with pytest.raises(NotFound) as exc:
+        await write_position_type(conn, "court.judge", data)
+    assert exc.value.loc == ("body", "body_type_code")
+    await write_body_type(conn, "court", BodyTypeWrite(label="Court"))
+    position_type, created = await write_position_type(conn, "court.judge", data)
+    assert created and position_type.body_type_code == "court"
+
+
+@pytest.mark.asyncio
+async def test_unknown_codes_are_not_found(conn: AsyncConnection) -> None:
+    with pytest.raises(NotFound):
+        await get_body_type(conn, "nothing")
+    with pytest.raises(NotFound):
+        await get_position_type(conn, "nothing")
+    with pytest.raises(NotFound):
+        await delete_body_type(conn, "nothing")
+    with pytest.raises(NotFound):
+        await delete_position_type(conn, "nothing")
+
+
+@pytest.mark.asyncio
+async def test_delete_is_refused_while_referenced(
+    conn: AsyncConnection, seeded: None
+) -> None:
+    with pytest.raises(InvalidWrite):
+        await delete_body_type(conn, "government")
+    with pytest.raises(InvalidWrite):
+        await delete_position_type(conn, "government.head")
+    await delete_position_type(conn, "government.junior")
+    assert (await list_position_types(conn, 10, 0))[1] == 3
+
+
+@pytest.mark.parametrize(
+    ("rules", "regimes", "expected"),
+    [
+        (None, None, ["government.head", "government.junior", MINISTER, HEAD]),
+        (["A-1"], None, ["government.head", HEAD]),
+        (["A-1", "B-1"], None, ["government.head", MINISTER, HEAD]),
+        (None, ["A"], ["government.head", MINISTER, HEAD]),
+        (None, ["B"], [MINISTER]),
+        (["A-2"], ["B"], [MINISTER]),
+        (["A-1"], ["B"], []),
+        (["X-1"], None, []),
+    ],
+)
+@pytest.mark.asyncio
+async def test_list_position_types_filters_by_rule_and_regime(
+    conn: AsyncConnection,
+    seeded: None,
+    rules: list[str] | None,
+    regimes: list[str] | None,
+    expected: list[str],
+) -> None:
+    results, total = await list_position_types(
+        conn, 10, 0, rules=rules, regimes=regimes
+    )
+    assert [t.code for t in results] == expected
+    assert total == len(expected)

@@ -1,0 +1,21 @@
+import pytest
+from httpx2 import AsyncClient
+
+
+@pytest.mark.asyncio
+async def test_openapi_lists_the_routes(client: AsyncClient) -> None:
+    spec = (await client.get("/openapi.json")).json()
+    assert set(spec["paths"]) == {
+        "/api/1/territories",
+        "/api/1/territories/{territory_id}",
+        "/api/1/territories/r/{namespace}/{key}",
+        "/api/1/body-types",
+        "/api/1/body-types/{code}",
+        "/api/1/position-types",
+        "/api/1/position-types/{code}",
+        "/api/1/regimes",
+        "/api/1/regimes/{code}",
+        "/api/1/rules",
+        "/api/1/rules/{code}",
+    }
+    assert "ErrorResponse" in spec["components"]["schemas"]

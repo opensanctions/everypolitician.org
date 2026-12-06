@@ -1,13 +1,15 @@
 ---
-description: Conventions of the HTTP API as built — addressing by id and by record key, write semantics, pagination, the error body — and the questions still open.
+description: Conventions of the HTTP API as built — addressing by id, record key or code, write semantics, pagination and filters, the error body — and the questions still open.
 date: 2026-12-06
-tags: [api, http, records, errors, pagination, territory]
+tags: [api, http, records, errors, pagination, territory, regime, rule, position_type, body_type]
 ---
 
 # API
 
 What the API does the same way for every resource, written down as each piece gets
-built. Territories are the first resource; the rules below are stated for all.
+built. Territories are the first resource; the rules below are stated for all. Body
+types, position types, regimes and rules are reference resources, which differ in
+addressing and are covered in their own section.
 
 ## Rules
 
@@ -48,6 +50,9 @@ Reads
 - Every timestamp is the database's, so the timestamps of one write agree.
 - Lists take `limit` (1 to 1000, default 100) and `offset` and answer `results`,
   `total`, `limit`, `offset`, in ID order.
+- A list filter is a query parameter that can repeat. Values of one parameter are
+  alternatives; different parameters must all hold. `total` counts the filtered set. A
+  code nothing holds matches nothing: the answer is an empty page, not 404.
 
 Errors
 
@@ -68,6 +73,26 @@ Territories
   `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
   all of rigour's territories with their Wikidata QID as a second record.
 
+Reference resources
+
+- Body types, position types, regimes and rules carry no records. Their `code` is the
+  primary key and the only address: `GET /rules/EU-AMLR-EXECUTIVE`. Lists are in code
+  order.
+- Writes are `PUT /<resource>/{code}`: 201 when the code is new, 200 otherwise. The
+  body is the whole resource, without the code.
+- References between them are codes (`body_type_code`, `regime_code`, a rule's
+  `position_types[].type`). A regime's `issuer` is a territory, so it is a record.
+- `PUT /rules/{code}` carries the position types the rule covers, each with a `note`,
+  and replaces the rule's links as a whole. A position type named twice is 400.
+- `topics` on body and position types must be FollowTheMoney topics.
+- `DELETE /<resource>/{code}` answers 204. It is 400 while something still refers to
+  the row: a body type with position types, a position type linked by a rule, a regime
+  with rules. Deleting a rule deletes its links.
+- Filters: `/rules?regime=`, `/position-types?rule=&regime=`; the regime filter on
+  position types matches types linked by any rule of the regime.
+- `jobs/regime_data` writes `data/types.yml` and `data/regimes/` and deletes what the
+  files no longer list.
+
 ## Open
 
 Writes
@@ -81,7 +106,7 @@ Writes
 
 Reads
 
-- List filters, which arrive with the first job that needs one (territories by level or
+- Territory list filters, which arrive with the first job that needs one (by level or
   parent are the candidates).
 - Whether reads embed the parent or related resources, or only IDs.
 - Whether `records` on every read stays cheap once resources carry dozens of them.
