@@ -100,6 +100,19 @@ Positions
   `aligned=false` is the queue of positions without a type.
 - A position type is not deleted while positions are aligned to it.
 
+Position successors
+
+- Columns: `predecessor_id`, `successor_id`, `source_url`, `note`. The pair is the
+  link's address.
+- Writes are `PATCH /positions/r/{namespace}/{key}/successors` with the `successor` as a
+  record, required on every write. The write upserts on the pair: 201 when the link is
+  new, 200 otherwise, changing only the fields given. An unknown successor is 404 on
+  `["body", "successor"]`; a position as its own successor is 400.
+- Reads: `GET /positions/{id}/successors` and `GET /positions/{id}/predecessors` list
+  the links, unpaged.
+- `DELETE /positions/{id}/successors/{successor_id}` answers 204, 404 when there is no
+  such link. A position is not deleted while a link names it at either end.
+
 Reference resources
 
 - Body types, position types, regimes and rules carry no records. Their `code` is the

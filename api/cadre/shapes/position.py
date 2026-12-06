@@ -34,3 +34,14 @@ class PositionRead(Position):
             **position.model_dump(),
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class SuccessorWrite(WriteModel):
+    """A link from the position the write addresses to the one that replaced it."""
+
+    APPLIED = frozenset({"successor"})
+
+    # The pair addresses the link, so every write names the successor.
+    successor: RecordRef
+    source_url: str | None = None
+    note: str | None = None

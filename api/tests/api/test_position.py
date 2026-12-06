@@ -33,3 +33,31 @@ async def test_patch_creates_updates_and_deletes(client: AsyncClient) -> None:
     assert deleted.status_code == 204
     missing = await client.delete("/api/1/positions/r/wikidata/Q4970706")
     assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_successor_links_are_written_listed_and_deleted(
+    client: AsyncClient,
+) -> None:
+    await client.patch("/api/1/territories/r/rigour/de", json=GERMANY)
+    ids = []
+    for key in ("Q1", "Q2"):
+        created = await client.patch(
+            f"/api/1/positions/r/wikidata/{key}", json=CHANCELLOR
+        )
+        ids.append(created.json()["id"])
+    link = {"successor": {"namespace": "wikidata", "key": "Q2"}, "note": "renamed"}
+    path = "/api/1/positions/r/wikidata/Q1/successors"
+    created = await client.patch(path, json=link)
+    assert created.status_code == 201, created.text
+    updated = await client.patch(path, json={"successor": link["successor"]})
+    assert updated.status_code == 200
+    assert updated.json()["note"] == "renamed"
+
+    successors = (await client.get(f"/api/1/positions/{ids[0]}/successors")).json()
+    predecessors = (await client.get(f"/api/1/positions/{ids[1]}/predecessors")).json()
+    assert successors == predecessors == [updated.json()]
+
+    unlink = f"/api/1/positions/{ids[0]}/successors/{ids[1]}"
+    assert (await client.delete(unlink)).status_code == 204
+    assert (await client.delete(unlink)).status_code == 404

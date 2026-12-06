@@ -38,3 +38,33 @@ class Position(BaseModel):
     created_at: datetime
     updated_at: datetime
     changed_at: datetime
+
+
+# A table rather than a column, so splits and joins can be modelled. A link also
+# records that the two are distinct positions, never to be merged.
+position_successor_table = Table(
+    "position_successor",
+    metadata,
+    Column("predecessor_id", Integer, ForeignKey("position.id"), primary_key=True),
+    Column(
+        "successor_id",
+        Integer,
+        ForeignKey("position.id"),
+        primary_key=True,
+        index=True,
+    ),
+    Column("source_url", Text),
+    Column("note", Text),
+    *timestamp_columns(),
+)
+
+
+class PositionSuccessor(BaseModel):
+    """One row of the position_successor table: a position replaced by another."""
+
+    predecessor_id: int
+    successor_id: int
+    source_url: str | None
+    note: str | None
+    created_at: datetime
+    updated_at: datetime

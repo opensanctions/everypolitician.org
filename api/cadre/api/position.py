@@ -5,8 +5,9 @@ from fastapi import APIRouter, Query, Response, status
 from cadre.api.params import LimitQuery, OffsetQuery
 from cadre.db import ConnDep
 from cadre.logic import position as logic
+from cadre.model import PositionSuccessor
 from cadre.shapes.common import Page
-from cadre.shapes.position import PositionRead, PositionWrite
+from cadre.shapes.position import PositionRead, PositionWrite, SuccessorWrite
 
 router = APIRouter(prefix="/positions", tags=["Positions"])
 
@@ -87,4 +88,39 @@ async def delete_position(conn: ConnDep, position_id: int) -> None:
 async def delete_position_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     position = await logic.get_position_by_key(conn, namespace, key)
     await logic.delete_position(conn, position.id)
+    await conn.commit()
+
+
+@router.get("/{position_id}/successors", summary="List a position's successors")
+async def list_successors(conn: ConnDep, position_id: int) -> list[PositionSuccessor]:
+    return await logic.list_successors(conn, position_id)
+
+
+@router.get("/{position_id}/predecessors", summary="List a position's predecessors")
+async def list_predecessors(conn: ConnDep, position_id: int) -> list[PositionSuccessor]:
+    return await logic.list_predecessors(conn, position_id)
+
+
+@router.patch(
+    "/r/{namespace}/{key}/successors",
+    summary="Link a position to its successor",
+    responses={status.HTTP_201_CREATED: {"model": PositionSuccessor}},
+)
+async def write_successor(
+    conn: ConnDep, namespace: str, key: str, data: SuccessorWrite, response: Response
+) -> PositionSuccessor:
+    link, created = await logic.write_successor(conn, namespace, key, data)
+    await conn.commit()
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return link
+
+
+@router.delete(
+    "/{position_id}/successors/{successor_id}",
+    summary="Unlink a position from its successor",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_successor(conn: ConnDep, position_id: int, successor_id: int) -> None:
+    await logic.delete_successor(conn, position_id, successor_id)
     await conn.commit()
