@@ -75,8 +75,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **CI.** One GitHub Actions job with a Postgres service container running `make check`.
 - **Streaming export.** Exports stream rather than materialise.
 - **Audit log on everything.** Every change names the job and the user behind it.
-- **No UI for now.** The application is an API. A UI waits for actual use cases and is
-  decided on that signal when it arrives.
+- **Admin UI.** A static Next.js export from `ui/`, served by the application under
+  `/admin` and using the API with a minted key. Specified in `ui.md`.
 
 ## Open
 
@@ -88,9 +88,7 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
   the account or in a key table pointing at it.
 - A client library for the API, and in which shape.
 - Whether the audit log must support restoring earlier states.
-- When a UI comes: is it everypolitician.org itself, or a separate management site such
-  as manage.everypolitician.org? Login would be through IAP either way.
 - yamllint for `data/`.
-- The Dockerfile and an image to ghcr from CI.
+- The Dockerfile, with the UI's Node build stage, and an image to ghcr from CI.
 - Compose targets for a local Postgres, if a plain local instance stops being enough.
 - mkdocs-material for the job-facing guides, with the OpenAPI document linked.
