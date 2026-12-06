@@ -6,18 +6,32 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.logic import coded
 from cadre.logic.position import get_position, get_position_by_key
 from cadre.logic.record import mark_changed, page_resources
-from cadre.model import PageStatus, PositionPage, position_page_table, position_table
+from cadre.model import (
+    Account,
+    PageStatus,
+    PositionPage,
+    position_page_table,
+    position_table,
+)
 from cadre.shapes.position_page import PositionPageWrite
 
 
 async def write_page(
-    conn: AsyncConnection, namespace: str, key: str, data: PositionPageWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: PositionPageWrite,
+    account: Account,
 ) -> tuple[PositionPage, bool]:
-    """Create or change the page of a position at a URL; returns it and if created."""
+    """Create or change the page of a position at a URL; returns it and if created.
+
+    The account that creates a page is its author; later writes keep it.
+    """
     position = await get_position_by_key(conn, namespace, key)
     address = {"position_id": position.id, "url": data.url}
     table = position_page_table
-    row, created, changed = await coded.upsert_by(conn, table, address, data)
+    author = {"author": account.id}
+    row, created, changed = await coded.upsert_by(conn, table, address, data, author)
     if changed:
         await mark_changed(conn, position_table, [position.id])
     return PositionPage(**row), created

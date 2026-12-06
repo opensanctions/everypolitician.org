@@ -3,10 +3,11 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import NotFound
+from cadre.logic.account import create_account
 from cadre.logic.position import delete_position, get_position_by_key, write_position
 from cadre.logic.position_page import list_pages, list_position_pages, write_page
 from cadre.logic.territory import write_territory
-from cadre.model import Level, PageStatus
+from cadre.model import Account, AccountKind, Level, PageStatus
 from cadre.shapes.common import RecordRef
 from cadre.shapes.position import PositionWrite
 from cadre.shapes.position_page import PositionPageWrite
@@ -28,65 +29,79 @@ async def positions(conn: AsyncConnection) -> None:
 
 
 @pytest_asyncio.fixture
-async def pages(conn: AsyncConnection, positions: None) -> None:
+async def pages(conn: AsyncConnection, positions: None, account: Account) -> None:
     for key, url, status in [
         ("Q1", "https://a.example", PageStatus.candidate),
         ("Q1", "https://b.example", PageStatus.attached),
         ("Q2", "https://a.example", PageStatus.broken),
         ("Q2", "https://c.example", PageStatus.candidate),
     ]:
-        await write_page(conn, "wikidata", key, page(url, status=status))
+        await write_page(conn, "wikidata", key, page(url, status=status), account)
 
 
 @pytest.mark.asyncio
-async def test_write_upserts_on_position_and_url(
-    conn: AsyncConnection, positions: None
+async def test_write_upserts_on_position_and_url_and_keeps_its_author(
+    conn: AsyncConnection, positions: None, account: Account
 ) -> None:
     created, is_new = await write_page(
-        conn, "wikidata", "Q1", page("https://a.example", method="search result")
+        conn,
+        "wikidata",
+        "Q1",
+        page("https://a.example", method="search result"),
+        account,
     )
     assert is_new
     assert created.status == PageStatus.candidate
     assert created.position_id == (await get_position_by_key(conn, "wikidata", "Q1")).id
     attached, is_new = await write_page(
-        conn, "wikidata", "Q1", page("https://a.example", status="attached")
+        conn, "wikidata", "Q1", page("https://a.example", status="attached"), account
     )
     assert not is_new
     assert attached.id == created.id
     assert attached.status == PageStatus.attached
     assert attached.method == "search result"
+    assert created.author == attached.author == account.id
+    other_account, _ = await create_account(conn, AccountKind.job, None, ["admin"])
+    kept, _ = await write_page(
+        conn, "wikidata", "Q1", page("https://a.example"), other_account
+    )
+    assert kept.author == account.id
     reset, _ = await write_page(
-        conn, "wikidata", "Q1", page("https://a.example", status=None)
+        conn, "wikidata", "Q1", page("https://a.example", status=None), account
     )
     assert reset.status == PageStatus.candidate
-    other, is_new = await write_page(conn, "wikidata", "Q2", page("https://a.example"))
+    other, is_new = await write_page(
+        conn, "wikidata", "Q2", page("https://a.example"), account
+    )
     assert is_new and other.id != created.id
 
 
 @pytest.mark.asyncio
 async def test_page_changes_mark_the_position_changed(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection, positions: None, account: Account
 ) -> None:
     await conn.commit()
     before = (await get_position_by_key(conn, "wikidata", "Q1")).changed_at
-    await write_page(conn, "wikidata", "Q1", page("https://a.example"))
+    await write_page(conn, "wikidata", "Q1", page("https://a.example"), account)
     await conn.commit()
     added = (await get_position_by_key(conn, "wikidata", "Q1")).changed_at
     assert added > before
-    await write_page(conn, "wikidata", "Q1", page("https://a.example"))
+    await write_page(conn, "wikidata", "Q1", page("https://a.example"), account)
     await conn.commit()
     assert (await get_position_by_key(conn, "wikidata", "Q1")).changed_at == added
-    await write_page(conn, "wikidata", "Q1", page("https://a.example", status="broken"))
+    await write_page(
+        conn, "wikidata", "Q1", page("https://a.example", status="broken"), account
+    )
     await conn.commit()
     assert (await get_position_by_key(conn, "wikidata", "Q1")).changed_at > added
 
 
 @pytest.mark.asyncio
 async def test_pages_belong_to_a_known_position(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection, positions: None, account: Account
 ) -> None:
     with pytest.raises(NotFound):
-        await write_page(conn, "wikidata", "Q999", page("https://a.example"))
+        await write_page(conn, "wikidata", "Q999", page("https://a.example"), account)
     with pytest.raises(NotFound):
         await list_position_pages(conn, 999)
 

@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import position_page as logic
@@ -53,8 +54,9 @@ async def write_page(
     key: str,
     data: PositionPageWrite,
     response: Response,
+    account: AccountDep,
 ) -> PositionPage:
-    page, created = await logic.write_page(conn, namespace, key, data)
+    page, created = await logic.write_page(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
