@@ -11,6 +11,7 @@ from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     check_no_ancestors,
+    check_parent,
     delete_resource,
     get_resource,
     get_resource_by_key,
@@ -59,10 +60,8 @@ async def write_territory(
     )
     columns = data.given(creating=existing_id is None)
     await resolve_refs(conn, columns, {"parent": (RESOURCE, "parent_id")})
-    if existing_id is not None and columns.get("parent_id") == existing_id:
-        raise InvalidWrite(
-            "A territory cannot be its own parent", loc=("body", "parent")
-        )
+    if existing_id is not None and columns.get("parent_id") is not None:
+        await check_parent(conn, territory_table, existing_id, columns["parent_id"])
     if columns.get("code") is not None:
         await check_code_free(conn, columns["code"], existing_id)
     row, created = await save_with_facts(

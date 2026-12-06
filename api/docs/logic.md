@@ -37,6 +37,9 @@ Predicates
 - Territories follow cadre's own `parent_id` chain and fall back to rigour's data and
   functions where cadre's table has no answer. `territories_intersect` shows the kind of
   richer semantics rigour has; it is an example, not a function cadre must use.
+- Ancestry is one query shared by territories and bodies. A parent that is the
+  resource itself or below it is refused on write, and a resource is never merged
+  with its ancestor.
 - The first users are the merge refusals: a territory or body merged with its ancestor,
   a position merged with its successor, tenures with contradicting dates. Two tenures'
   dates are compatible when, for each of start, end, term start and term end, both are

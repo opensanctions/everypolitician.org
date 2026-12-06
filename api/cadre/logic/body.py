@@ -5,12 +5,12 @@ from collections.abc import Sequence
 from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     check_no_ancestors,
+    check_parent,
     delete_resource,
     get_resource,
     get_resource_by_key,
@@ -78,8 +78,8 @@ async def write_body(
         "parent": (RESOURCE, "parent_id"),
     }
     await resolve_refs(conn, columns, refs)
-    if existing_id is not None and columns.get("parent_id") == existing_id:
-        raise InvalidWrite("A body cannot be its own parent", loc=("body", "parent"))
+    if existing_id is not None and columns.get("parent_id") is not None:
+        await check_parent(conn, body_table, existing_id, columns["parent_id"])
     await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
     row, created = await save_with_facts(
         conn,

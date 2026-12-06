@@ -113,14 +113,14 @@ async def test_unknown_references_are_not_found(
     assert exc.value.loc == loc
 
 
+@pytest.mark.parametrize("parent", ["Q1", "Q2"], ids=["itself", "its child"])
 @pytest.mark.asyncio
-async def test_body_cannot_be_its_own_parent(
-    conn: AsyncConnection, places: None
+async def test_body_cannot_be_its_own_ancestor(
+    conn: AsyncConnection, bodies: None, parent: str
 ) -> None:
-    await write_body(conn, "wikidata", "Q1", body("Bundestag"))
     with pytest.raises(InvalidWrite) as exc:
         await write_body(
-            conn, "wikidata", "Q1", body("Bundestag", parent=ref("wikidata", "Q1"))
+            conn, "wikidata", "Q1", body("Bundestag", parent=ref("wikidata", parent))
         )
     assert exc.value.loc == ("body", "parent")
 

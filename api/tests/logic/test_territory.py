@@ -91,9 +91,11 @@ async def test_parent_is_resolved_by_record(conn: AsyncConnection) -> None:
             conn, "rigour", "fr", germany(code="fr", parent=ref("rigour", "xx"))
         )
     assert missing.value.loc == ("body", "parent")
-    with pytest.raises(InvalidWrite) as own:
-        await write_territory(conn, "rigour", "de", germany(parent=ref("rigour", "de")))
-    assert own.value.loc == ("body", "parent")
+    for parent in ("de", "de-bw"):
+        with pytest.raises(InvalidWrite) as own:
+            data = germany(parent=ref("rigour", parent))
+            await write_territory(conn, "rigour", "de", data)
+        assert own.value.loc == ("body", "parent")
 
 
 @pytest.mark.asyncio
