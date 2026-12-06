@@ -1,0 +1,769 @@
+# Candidate position and body types for the PEP data CMS (schema: docs/model.md),
+# plus examples. Rule links live elsewhere; a type carries no PEP verdict of its own.
+#
+# - A type is a function. Title, appointment method, level and being historical never
+#   make a type: they live in the position's name, territory and status.
+# - Body type codes are snake_case by function; position type codes are
+#   <body_type>.<name>, bodyless types have no prefix.
+# - Role: head (executive lead), chair (presides over the board), deputy, member,
+#   board_member, senior, middle, junior.
+# - A committee or commission is a body of its parent's type.
+# - Types are added as instances need them, not as a full role ladder.
+# - Topics: body types carry the branch topic; position types add only what the body
+#   can't. Level topics come from the territory.
+# - Rules never link generic_role_or_rank.
+# - Types are never added for laws that are not PEP laws (e.g. FCPA).
+
+positions:
+  # bodyless
+  - code: head_of_state
+    body_type_code: null
+    role: head
+    label: Head of state
+    description: The head of a state, whatever the system of government.
+    topics: [gov.head]
+    examples: [President of France, King of Sweden, Cuauhtlatoani]
+  - code: deputy_head_of_state
+    body_type_code: null
+    role: deputy
+    label: Deputy head of state
+    description: Stands in for or succeeds the head of state.
+    topics: [gov.head]
+    examples: [Vice President of the United States, Vice President of Indonesia]
+  - code: state_representative
+    body_type_code: null
+    role: head
+    label: Representative of the state in a territory
+    description: Represents a sovereign or central government in a territory, appointed rather than elected there.
+    topics: []
+    examples: [Governor-General of Canada, colonial governor, préfet, Haut-commissaire de la République]
+  - code: consort
+    body_type_code: null
+    role: member
+    label: Consort
+    description: The spouse of a head of state or ruler, where a source lists it as a position.
+    topics: []
+    examples: [First Lady of Angola, Consort of Kashmir]
+  - code: title
+    body_type_code: null
+    role: member
+    label: Title, honour or ceremonial office
+    description: An honour, title of nobility, court rank or ceremonial office without a function.
+    topics: []
+    examples: [Hero of the Soviet Union, Count of Dreux, Senior Fourth Rank (JP), Sheriff of Norwich, UNHCR Goodwill Ambassador]
+  - code: generic_role_or_rank
+    body_type_code: null
+    role: member
+    label: Generic role or rank (to classify)
+    description: A role or rank whose body or function is not known; a holding place that invites classification.
+    topics: []
+    examples: [advisor (DK), chief inspector (DK), Oberjustizassessor, Female Youth Representative, collective farm team leader]
+  - code: notary
+    body_type_code: null
+    role: member
+    label: Notary
+    description: A notary holding a public appointment.
+    topics: []
+    examples: [Notary of the Sole Notary Office of Trujillo]
+
+  # government (executive at any level)
+  - code: government.head
+    body_type_code: government
+    role: head
+    label: Head of government
+    description: Leads a government at any level; national, regional and local heads are told apart by territory.
+    topics: [gov.head]
+    examples: [Prime Minister, Mayor of Munich, Head of the Administration of Leninski District, Chief Secretary of Tobago]
+  - code: government.minister
+    body_type_code: government
+    role: member
+    label: Minister
+    description: A member of a government who heads a portfolio.
+    topics: []
+    examples: [Minister of Finance, Minister of the Interior, regional minister, lönchen (Tibet)]
+  - code: government.deputy_head
+    body_type_code: government
+    role: deputy
+    label: Deputy head of government
+    description: Deputy to the head of a government at any level.
+    topics: []
+    examples: [Deputy Prime Minister, deputy mayor, Deputy Head of Gldani District Administration, vice-governor (RU)]
+  - code: government.deputy_minister
+    body_type_code: government
+    role: deputy
+    label: Deputy or assistant minister
+    description: A political deputy to a minister, including politically appointed secretaries of state and under or assistant secretaries.
+    topics: []
+    examples: [Deputy Minister of Economy of Azerbaijan, Minister of State, Assistant Secretary of the Treasury]
+  - code: government.senior_staff
+    body_type_code: government
+    role: senior
+    label: Senior political staff
+    description: Political staff of a head of state or government, such as chiefs of staff and advisers.
+    topics: []
+    examples: [Chief of Staff to the President of Senegal, Assistant to the President of the US]
+
+  # legislature
+  - code: legislature.head
+    body_type_code: legislature
+    role: head
+    label: Presiding officer of a legislature
+    description: Presides over a chamber.
+    topics: []
+    examples: [Speaker of the House, President of the Senate, Präsident des Bundestages]
+  - code: legislature.member
+    body_type_code: legislature
+    role: member
+    label: Member of a legislature
+    description: A member of a parliament or similar legislative body at any level.
+    topics: []
+    examples: [MP, member of the Parma City Council, councillor of the 11th arrondissement of Paris, castellan of Kraków]
+  - code: legislature.office_holder
+    body_type_code: legislature
+    role: senior
+    label: Office holder in a legislature
+    description: Holds an office within a legislature below its presiding officer, such as a committee chair, whip or shadow portfolio.
+    topics: []
+    examples: [Chairperson of the Foreign Relations Committee of the Parliament of Georgia, Deputy Chairperson of the Tbilisi City Assembly, Leader of the Parliamentary Majority of Georgia, Shadow Portfolio Holder for Planning]
+
+  # court
+  - code: court.president
+    body_type_code: court
+    role: head
+    label: President of a court
+    description: Presides over a court, at any instance.
+    topics: [role.judge]
+    examples: [President of the Palestinian Court of Cassation, Präsident des Bundesverwaltungsgerichts]
+  - code: court.judge_apex
+    body_type_code: court
+    role: member
+    label: Judge of a court of last instance
+    description: A judge of a supreme, constitutional or other court whose decisions are not subject to further appeal.
+    topics: [role.judge]
+    examples: [Justice of the US Supreme Court, Richter am Bundesverfassungsgericht, juez del Tribunal Supremo]
+  - code: court.judge_appeal
+    body_type_code: court
+    role: member
+    label: Judge of an appeal court
+    description: A judge of an appellate court that is not the court of last instance.
+    topics: [role.judge]
+    examples: [Lord Justice of Appeal, Justice of the Court of Appeal of Newfoundland and Labrador, Advisor to the Imperial Court of Paris]
+  - code: court.judge
+    body_type_code: court
+    role: member
+    label: Judge of a lower court
+    description: A judge of a court of first instance or other court below the appeal level.
+    topics: [role.judge]
+    examples: [Amtsrichter, Judge at Stockholm District Court, conseiller prud'homal de Nîmes]
+
+  # prosecution
+  - code: prosecution.head
+    body_type_code: prosecution
+    role: head
+    label: Prosecutor general
+    description: Heads a prosecution service.
+    topics: []
+    examples: [Prosecutor General, Generalbundesanwalt, Prosecuting Attorney of Monroe County]
+  - code: prosecution.deputy
+    body_type_code: prosecution
+    role: deputy
+    label: Deputy prosecutor general
+    description: Deputy head of a prosecution service.
+    topics: []
+    examples: [Deputy Prosecutor General]
+
+  # audit_office
+  - code: audit_office.head
+    body_type_code: audit_office
+    role: head
+    label: Head of an audit office
+    description: Heads a public audit institution, collegiate or single-person, at any level.
+    topics: []
+    examples: [Auditor General of Lithuania, President of the Bundesrechnungshof, New Jersey State Comptroller, Comptroller of Baltimore]
+  - code: audit_office.member
+    body_type_code: audit_office
+    role: member
+    label: Member of an audit office
+    description: A member of a collegiate audit institution, such as a court of auditors.
+    topics: []
+    examples: [Member of the European Court of Auditors, conseiller maître à la Cour des comptes]
+
+  # central_bank
+  - code: central_bank.head
+    body_type_code: central_bank
+    role: head
+    label: Central bank governor
+    description: Heads a central bank.
+    topics: []
+    examples: [Governor of the Bank of England, President of the ECB, Präsident der Bundesbank]
+  - code: central_bank.deputy
+    body_type_code: central_bank
+    role: deputy
+    label: Deputy central bank governor
+    description: Deputy head of a central bank.
+    topics: []
+    examples: [Deputy Governor of the BNB]
+  - code: central_bank.board_member
+    body_type_code: central_bank
+    role: board_member
+    label: Member of a central bank board
+    description: A member of a central bank's decision-making body.
+    topics: []
+    examples: [member of the ECB Governing Council, member of the Monetary Policy Committee]
+
+  # regulator
+  - code: regulator.head
+    body_type_code: regulator
+    role: head
+    label: Head of a regulator
+    description: Heads a financial or sector regulator.
+    topics: []
+    examples: [Chair of the SEC, President of BaFin, Kansas Securities Commissioner]
+  - code: regulator.deputy
+    body_type_code: regulator
+    role: deputy
+    label: Deputy head of a regulator
+    description: Deputy head of a financial or sector regulator.
+    topics: []
+    examples: [Vice-President of BaFin]
+  - code: regulator.board_member
+    body_type_code: regulator
+    role: board_member
+    label: Member of a regulator's board
+    description: A member of the governing board or commission of a regulator.
+    topics: []
+    examples: [member of the FCA Board, Commissioner of the Railroad Commission of Texas, NBTC commissioner]
+
+  # agency (departments and indirect administration)
+  - code: agency.head
+    body_type_code: agency
+    role: head
+    label: Head of an agency
+    description: Heads a government department or other public agency.
+    topics: []
+    examples: [Director of the U.S. Geological Survey, Chief of Protocol of the French Republic, Oregon State Librarian, Director of the Public Safety Command Center 112 of Georgia]
+  - code: agency.deputy
+    body_type_code: agency
+    role: deputy
+    label: Deputy head of an agency
+    description: Deputy head of a public agency.
+    topics: []
+    examples: [Deputy Director of the U.S. Geological Survey]
+  - code: agency.board_member
+    body_type_code: agency
+    role: board_member
+    label: Member of an agency board
+    description: A member of the governing board of a public agency.
+    topics: []
+    examples: [Member of the Illinois State Board of Education]
+  - code: agency.senior_official
+    body_type_code: agency
+    role: senior
+    label: Senior official
+    description: The topmost layer of the career civil service, one or two grades below minister.
+    topics: []
+    examples: [Permanent Secretary to the Department for Business and Trade, beamteter Staatssekretär, Grand Audiencier de France]
+  - code: agency.middle_official
+    body_type_code: agency
+    role: middle
+    label: Middle-ranking official
+    description: A civil servant below the senior layer.
+    topics: []
+    examples: [Head of Division, Referatsleiter]
+  - code: agency.junior_official
+    body_type_code: agency
+    role: junior
+    label: Junior official
+    description: A civil servant without management responsibility.
+    topics: []
+    examples: [case officer, clerk]
+
+  # armed_forces
+  - code: armed_forces.head
+    body_type_code: armed_forces
+    role: head
+    label: Chief of defence
+    description: The most senior officer of a country's armed forces or of a service.
+    topics: []
+    examples: [Chief of Defence Staff, Chief of the Land Staff of the Belgian Army, Ohio Adjutant General]
+  - code: armed_forces.deputy
+    body_type_code: armed_forces
+    role: deputy
+    label: Deputy chief of defence
+    description: Deputy to the chief of a country's armed forces or of a service.
+    topics: []
+    examples: [Vice Chief of the Defence Force (AU)]
+  - code: armed_forces.senior_officer
+    body_type_code: armed_forces
+    role: senior
+    label: High-ranking officer
+    description: A flag or general officer, roughly NATO OF-7 and above.
+    topics: []
+    examples: [Lieutenant General, Military Secretary (GB), Commander of the Paris Fire Brigade]
+  - code: armed_forces.middle_officer
+    body_type_code: armed_forces
+    role: middle
+    label: Mid-ranking officer
+    description: An officer below the high-ranking threshold.
+    topics: []
+    examples: [Brigadier General, Commodore, Colonel, Deputy Assistant Quartermaster-General]
+  - code: armed_forces.junior_rank
+    body_type_code: armed_forces
+    role: junior
+    label: Junior officer or enlisted rank
+    description: Junior officers, warrant officers and enlisted ranks.
+    topics: []
+    examples: [Command Chief Warrant Officer of the Army National Guard, Captain, Sergeant]
+
+  # security_service
+  - code: security_service.head
+    body_type_code: security_service
+    role: head
+    label: Head of a security service
+    description: Heads an intelligence service, police force or gendarmerie.
+    topics: []
+    examples: [Director of the BND, Commissioner of the Metropolitan Police, Chairman of the KGB]
+  - code: security_service.deputy
+    body_type_code: security_service
+    role: deputy
+    label: Deputy head of a security service
+    description: Deputy head of an intelligence service, police force or gendarmerie.
+    topics: []
+    examples: [Vice President of the BND, Deputy Director of the FBI]
+  - code: security_service.commander
+    body_type_code: security_service
+    role: middle
+    label: Police or intelligence commander
+    description: Commands a unit or division of a police force or intelligence service below its leadership.
+    topics: []
+    examples: [Chief of Division IV of the Detectives Main Division of the Tbilisi Police Department]
+  - code: security_service.officer
+    body_type_code: security_service
+    role: junior
+    label: Police or intelligence officer
+    description: A member of a police force, gendarmerie or intelligence service without senior command.
+    topics: []
+    examples: [Exekutivbediensteter, police constable]
+
+  # soe
+  - code: soe.head
+    body_type_code: soe
+    role: head
+    label: Chief executive of a state-owned enterprise
+    description: Heads the management of a state-owned enterprise.
+    topics: []
+    examples: [CEO of Deutsche Bahn, President of a crown corporation]
+  - code: soe.board_member
+    body_type_code: soe
+    role: board_member
+    label: Board member of a state-owned enterprise
+    description: A member of the supervisory or administrative board of a state-owned enterprise.
+    topics: []
+    examples: [Aufsichtsrat member, non-executive director]
+  - code: soe.chair
+    body_type_code: soe
+    role: chair
+    label: Chair of a state-owned enterprise
+    description: Presides over the board of a state-owned enterprise.
+    topics: []
+    examples: [chair of the board of a State-owned company (AU), Aufsichtsratsvorsitzender]
+  - code: soe.senior_executive
+    body_type_code: soe
+    role: senior
+    label: Senior executive of a state-owned enterprise
+    description: A member of the management body below the chief executive.
+    topics: []
+    examples: [CFO, COO, Vorstand member]
+
+  # party
+  - code: party.head
+    body_type_code: party
+    role: head
+    label: Party leader
+    description: Leads a political party.
+    topics: []
+    examples: [party chair, party leader, General Secretary of a communist party]
+  - code: party.chair
+    body_type_code: party
+    role: chair
+    label: Party chair
+    description: Presides over a party's governing body, where that is separate from its leader.
+    topics: []
+    examples: [Chairman of the Conservative Party, party president]
+  - code: party.senior_official
+    body_type_code: party
+    role: senior
+    label: Senior party official
+    description: Runs a party's organisation below its leadership.
+    topics: []
+    examples: [Secretary-General of the Republican Turkish Party, party treasurer]
+  - code: party.deputy
+    body_type_code: party
+    role: deputy
+    label: Deputy party leader
+    description: Deputy leader of a political party.
+    topics: []
+    examples: [deputy leader, stellvertretender Parteivorsitzender]
+  - code: party.board_member
+    body_type_code: party
+    role: board_member
+    label: Member of a party governing body
+    description: A member of the governing body of a political party.
+    topics: []
+    examples: [member of a party executive committee, member of a politburo]
+
+  # diplomatic_mission
+  - code: diplomatic_mission.head
+    body_type_code: diplomatic_mission
+    role: head
+    label: Head of mission
+    description: Heads a diplomatic mission, permanently or ad interim.
+    topics: [role.diplo]
+    examples: [Ambassador, chargé d'affaires, Permanent Representative of Poland to UNON, Permanent Representative of Ukraine to the EU]
+  - code: diplomatic_mission.consul
+    body_type_code: diplomatic_mission
+    role: head
+    label: Head of a consular post
+    description: Heads a consulate or consulate general.
+    topics: [role.diplo]
+    examples: [Consul General of Germany in Krakow, honorary consul]
+  - code: diplomatic_mission.senior_staff
+    body_type_code: diplomatic_mission
+    role: senior
+    label: Senior diplomatic staff
+    description: A counsellor, attaché or deputy head of a diplomatic mission.
+    topics: [role.diplo]
+    examples: [counsellor of an embassy, attaché, deputy head of mission]
+
+  # io
+  - code: io.head
+    body_type_code: io
+    role: head
+    label: Head of an international organisation
+    description: The highest-ranking official of an international organisation.
+    topics: []
+    examples: [UN Secretary-General, Managing Director of the IMF, NATO Secretary General]
+  - code: io.deputy
+    body_type_code: io
+    role: deputy
+    label: Deputy head of an international organisation
+    description: Deputy to the highest-ranking official.
+    topics: []
+    examples: [UN Deputy Secretary-General, First Deputy Managing Director of the IMF]
+  - code: io.board_member
+    body_type_code: io
+    role: board_member
+    label: Board member of an international organisation
+    description: A member of the board or equivalent governing body.
+    topics: []
+    examples: [IMF Executive Director, member of the World Bank Board]
+  - code: io.senior_official
+    body_type_code: io
+    role: senior
+    label: Senior official of an international organisation
+    description: Senior management below the deputies, such as director-grade staff.
+    topics: []
+    examples: [UN Under-Secretary-General, IMF department director]
+  - code: io.representative
+    body_type_code: io
+    role: head
+    label: Representative of an international organisation
+    description: Represents an international organisation to a state or to the EU.
+    topics: []
+    examples: [head of an IMF resident mission, UNHCR representative in a Member State]
+
+  # sports
+  - code: sports.head
+    body_type_code: sports
+    role: head
+    label: Head of a sports organisation
+    description: The executive lead of a sports governing body.
+    topics: []
+    examples: [Secretary General of FIFA, Head of Georgian Football]
+  - code: sports.chair
+    body_type_code: sports
+    role: chair
+    label: President of a sports organisation
+    description: Presides over a sports governing body or league.
+    topics: []
+    examples: [President of FIFA, President of the IOC, J. League chairman, President of the American League]
+  - code: sports.board_member
+    body_type_code: sports
+    role: board_member
+    label: Board member of a sports organisation
+    description: A member of the board or equivalent governing body.
+    topics: []
+    examples: [member of the FIFA Council, IOC Executive Board member]
+  - code: sports.coach
+    body_type_code: sports
+    role: senior
+    label: National team coach
+    description: Coaches a team selected by a sports governing body.
+    topics: []
+    examples: [Fußball-Bundestrainer, trainer of the German national dressage team]
+
+  # education
+  - code: education.head
+    body_type_code: education
+    role: head
+    label: Head of an educational or research institution
+    description: Leads a university, college, school or academy of sciences.
+    topics: []
+    examples: [President of Baruch College, Head of ETH Zürich, Vice-Chancellor of the University of Exeter]
+  - code: education.deputy
+    body_type_code: education
+    role: deputy
+    label: Deputy head of an educational or research institution
+    description: Deputy to the head of a university, college, school or academy.
+    topics: []
+    examples: [Prorector for Studies and Teaching, vice-rector]
+  - code: education.staff
+    body_type_code: education
+    role: junior
+    label: Teaching or research staff
+    description: Teaches or researches at an educational or research institution.
+    topics: []
+    examples: [Teacher, lecturer]
+
+  # professional_body
+  - code: professional_body.head
+    body_type_code: professional_body
+    role: head
+    label: Head of a professional body
+    description: Leads a chamber, college or association of a regulated profession.
+    topics: []
+    examples: [President of the Official College of Doctors of Barcelona, President of a bar association]
+
+  # religious
+  - code: religious.head
+    body_type_code: religious
+    role: head
+    label: Head of a religious body
+    description: Leads a church, diocese or other religious body.
+    topics: []
+    examples: [Patriarch of the Georgian Orthodox Church, Mufti of the Chechen Republic, Bishop of X, parish priest]
+  - code: religious.deputy
+    body_type_code: religious
+    role: deputy
+    label: Deputy head of a religious body
+    description: Assists or stands in for the head of a religious body.
+    topics: []
+    examples: [Bishop of Islington (suffragan), auxiliary bishop]
+  - code: religious.senior
+    body_type_code: religious
+    role: senior
+    label: Senior cleric
+    description: Holds a senior office in a religious body below its head and deputies.
+    topics: []
+    examples: [Archdeacon of Sheffield and Rotherham, Archdeacon of Meath, dean of a cathedral]
+  - code: religious.staff
+    body_type_code: religious
+    role: junior
+    label: Staff of a religious body
+    description: Clergy or lay staff without a senior office.
+    topics: []
+    examples: [Cathedral Custodian, organist in Adolf Fredrik parish]
+
+  # royal_household
+  - code: royal_household.member
+    body_type_code: royal_household
+    role: member
+    label: Member of a ruling family
+    description: A member of a monarch's family, holding no separate office.
+    topics: []
+    examples: [heir to the throne, member of the Al Nahyan family]
+  - code: royal_household.officer
+    body_type_code: royal_household
+    role: senior
+    label: Officer of a royal household
+    description: Holds an office in the household or court of a monarch.
+    topics: []
+    examples: [Lord Chamberlain, Master of Ceremonies, Alferes-mor de Portugal, Msakhurtukhutsesi]
+  - code: royal_household.staff
+    body_type_code: royal_household
+    role: junior
+    label: Staff of a royal household
+    description: Works in the household or court of a monarch without an office.
+    topics: []
+    examples: [trumpeter at the Royal Court Orchestra]
+
+  # public_media
+  - code: public_media.head
+    body_type_code: public_media
+    role: head
+    label: Head of a public media organisation
+    description: Leads a state-controlled or public-law broadcaster or news agency.
+    topics: []
+    examples: [Director-General of the BBC, Intendant of ZDF]
+  - code: public_media.board_member
+    body_type_code: public_media
+    role: board_member
+    label: Board member of a public media organisation
+    description: A member of the governing or supervisory board of a public broadcaster or news agency.
+    topics: []
+    examples: [member of the BBC Board, member of the ZDF-Fernsehrat]
+
+  # private_media
+  - code: private_media.head
+    body_type_code: private_media
+    role: head
+    label: Editor-in-chief or head of a media organisation
+    description: Leads a privately owned newspaper, magazine, broadcaster or other media organisation, editorially or as its executive.
+    topics: []
+    examples: [Editor-in-Chief of the New York Times, Chefredakteur of DER SPIEGEL]
+  - code: private_media.staff
+    body_type_code: private_media
+    role: junior
+    label: Journalist or editor
+    description: Works as a journalist or editor without leading the organisation.
+    topics: []
+    examples: [Editor at DER SPIEGEL, correspondent]
+
+  # union
+  - code: union.head
+    body_type_code: union
+    role: head
+    label: Head of a trade union
+    description: Leads a trade union or union federation.
+    topics: []
+    examples: [Head of the Journalists Union (DJV), President of the AFL-CIO]
+
+  # ngo
+  - code: ngo.head
+    body_type_code: ngo
+    role: head
+    label: Head of a non-governmental organisation
+    description: Leads a foundation, association or other non-governmental organisation.
+    topics: []
+    examples: [President of the Open Society Foundations, President General of Le Souvenir Français, President of the Deutsche Mathematiker-Vereinigung]
+  - code: ngo.board_member
+    body_type_code: ngo
+    role: board_member
+    label: Board member of a non-governmental organisation
+    description: A member of the board of a foundation, association or other non-governmental organisation.
+    topics: []
+    examples: [trustee of a foundation]
+  - code: ngo.chair
+    body_type_code: ngo
+    role: chair
+    label: President or chair of a non-governmental organisation
+    description: Presides over the board of a foundation, association or other non-governmental organisation.
+    topics: []
+    examples: [President of Amical Wikimedia, chair of a foundation board]
+
+bodies:
+  - code: government
+    label: Government
+    description: The executive and cabinet, at any level.
+    topics: [gov.executive]
+    examples: [Federal Government of Germany, Bavarian State Government, Munich city government]
+  - code: legislature
+    label: Legislature
+    description: A parliament or similar legislative body, at any level.
+    topics: [gov.legislative]
+    examples: [Bundestag, European Parliament, Landtag of Bavaria, city council]
+  - code: court
+    label: Court
+    description: Any court; apex and appeal are told apart by position type.
+    topics: [gov.judicial]
+    examples: [Bundesverfassungsgericht, UK Supreme Court, US Court of Appeals]
+  - code: prosecution
+    label: Prosecution service
+    description: A public prosecution service.
+    topics: [gov.judicial]
+    examples: [Generalbundesanwalt, Procuraduría General de la República]
+  - code: audit_office
+    label: Audit office
+    description: A public audit institution at any level, collegiate (court of auditors) or single-person (auditor general, comptroller).
+    topics: [gov.financial]
+    examples: [European Court of Auditors, Bundesrechnungshof, Tribunal de Contas da União]
+  - code: central_bank
+    label: Central bank
+    description: A central bank, including supranational central banks.
+    topics: [gov.financial]
+    examples: [Bundesbank, European Central Bank, BCEAO]
+  - code: regulator
+    label: Regulator
+    description: A financial or sector regulator.
+    topics: [gov.admin]
+    examples: [SEC, BaFin, NBTC, Texas Railroad Commission]
+  - code: agency
+    label: Public agency
+    description: Departments and indirect administration; the residual type for state bodies.
+    topics: [gov.admin]
+    examples: [U.S. Geological Survey, Oregon State Library, an Australian Commonwealth entity]
+  - code: armed_forces
+    label: Armed forces
+    description: A country's armed forces or one of their services.
+    topics: [gov.security]
+    examples: [Bundeswehr, British Army, US Navy]
+  - code: security_service
+    label: Security service
+    description: An intelligence service, police force or gendarmerie, at any level.
+    topics: [gov.security]
+    examples: [BND, Metropolitan Police, FBI, Gendarmerie nationale]
+  - code: soe
+    label: State-owned enterprise
+    description: An enterprise controlled by the state, at any level; crown corporations included.
+    topics: [gov.soe]
+    examples: [Deutsche Bahn, Canada Post, Petrobras]
+  - code: party
+    label: Political party
+    description: A political party.
+    topics: [pol.party]
+    examples: [CDU, Labour Party, Chinese Communist Party]
+  - code: diplomatic_mission
+    label: Diplomatic mission
+    description: An embassy, high commission, permanent mission or consular post; its territory is the sending state, its seat the host.
+    topics: [role.diplo]
+    examples: [French Embassy in Berlin, Permanent Mission of Brazil to the UN]
+  - code: io
+    label: International organisation
+    description: An organisation of states established by treaty.
+    topics: [gov.igo]
+    examples: [United Nations, IMF, NATO, Council of Europe]
+  - code: sports
+    label: Sports organisation
+    description: A sports governing body or league at any level, such as the IOC, FIFA, a national football federation or a professional league, told apart by territory; clubs are not sports bodies.
+    topics: []
+    examples: [IOC, FIFA, UEFA, Georgian Football Federation, DFB]
+  - code: education
+    label: Educational or research institution
+    description: A public or private university, college, school or academy of sciences.
+    topics: []
+    examples: [Baruch College, National Academy of Sciences of Ukraine]
+  - code: professional_body
+    label: Professional body
+    description: A chamber, college or association of a regulated profession, often public-law.
+    topics: []
+    examples: [Official College of Doctors of Barcelona, Bundesrechtsanwaltskammer, a notarial chamber]
+  - code: royal_household
+    label: Royal household
+    description: A monarch's family, household and court, current or historical.
+    topics: []
+    examples: [Royal Household of the United Kingdom, ruling family of Abu Dhabi, court of the Kingdom of Georgia]
+  - code: religious
+    label: Religious body
+    description: A church, diocese, parish or other religious body at any level, told apart by territory.
+    topics: [gov.religion]
+    examples: [Georgian Orthodox Church, Archdiocese of Munich and Freising, a parish]
+  - code: public_media
+    label: Public media organisation
+    description: A state-controlled or public-law broadcaster or news agency.
+    topics: []
+    examples: [BBC, ZDF, ARD, Xinhua]
+  - code: private_media
+    label: Media organisation
+    description: A privately owned newspaper, magazine, broadcaster or other media organisation.
+    topics: []
+    examples: [New York Times, DER SPIEGEL]
+  - code: union
+    label: Trade union
+    description: A trade union or union federation.
+    topics: [pol.union]
+    examples: [Deutscher Journalisten-Verband, AFL-CIO, ver.di]
+  - code: ngo
+    label: Non-governmental organisation
+    description: A foundation, association or other non-governmental organisation.
+    topics: []
+    examples: [Open Society Foundations, International Historical Buildings Foundation, German Association for Preservation of Culture]

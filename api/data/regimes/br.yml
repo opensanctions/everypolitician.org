@@ -1,0 +1,394 @@
+regime:
+  code: BR-COAF
+  label: Brazilian Coaf Resolution No. 40/2021 on politically exposed persons
+  summary: >-
+    Resolução Coaf nº 40/2021 lists domestic PEPs by named office at federal, state and
+    municipal level, with no population threshold, and defines foreign PEPs and leaders
+    of international entities by FATF-style seniority ("escalões superiores"). PEP status
+    lasts five years after leaving office. Circular BCB nº 3.978/2020 art. 27 restates the
+    same list for banks.
+  issuer: br
+  source_url: https://www.gov.br/coaf/pt-br/acesso-a-informacao/Institucional/a-atividade-de-supervisao/regulacao/supervisao/normas-1/resolucao-coaf-no-40-de-22-de-novembro-de-2021
+
+rules:
+  # Domestic list: Res. Coaf 40/2021 art. 1º § 1º = Circ. BCB 3.978/2020 art. 27 § 1º.
+  # Five years after leaving office for all rules: art. 1º § 6º.
+  - code: BR-COAF-FEDERAL-ELECTED
+    label: Federal elected officials (President, Vice-President, deputies and senators)
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, I, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, I)"
+    quote: >-
+      os detentores de mandatos eletivos dos Poderes Executivo e Legislativo da União;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: head_of_state
+        note: the President, who is also head of government
+      - type: government.head
+        note: the President
+      - type: deputy_head_of_state
+        note: the Vice-President
+      - type: legislature.member
+        note: Deputados Federais and Senadores
+      - type: legislature.head
+        note: presidents of the Câmara and the Senado are members
+
+  - code: BR-COAF-FEDERAL-EXECUTIVE
+    label: Federal ministers and senior federal officials
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, II, a–d, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, II)"
+    quote: >-
+      os ocupantes de cargo, no Poder Executivo da União, de: a) Ministro de Estado ou
+      equiparado; b) Natureza Especial ou equivalente; c) Presidente, Vice-Presidente e
+      Diretor, ou equivalentes, de entidades da administração pública indireta; e d)
+      Direção e Assessoramento Superior - DAS de nível 6 ou equivalente;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: government.minister
+        note: (a) Ministros de Estado and posts with ministerial status
+      - type: government.deputy_minister
+        note: (b) Natureza Especial posts, such as secretários-executivos of ministries
+      - type: agency.head
+        note: (c) presidents of autarquias and public foundations
+      - type: agency.deputy
+        note: (c) vice-presidents of autarquias and public foundations
+      - type: agency.board_member
+        note: (c) diretores on the diretoria colegiada of an autarquia
+      - type: regulator.head
+        note: (c) regulatory agencies are autarquias
+      - type: regulator.deputy
+      - type: regulator.board_member
+        note: (c) diretores of a regulatory agency
+      - type: central_bank.head
+        note: (c) the Banco Central do Brasil is an autarquia
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+        note: (c) diretores of the BCB
+      - type: soe.head
+        note: (c) presidents of empresas públicas and sociedades de economia mista
+      - type: soe.senior_executive
+        note: (c) vice-presidents and diretores of federal SOEs; not the conselho de administração
+      - type: agency.senior_official
+        note: >-
+          (d) DAS level 6, or equivalent; since Lei 14.204/2021 the equivalent grade is
+          CCE/FCE level 17
+
+  - code: BR-COAF-FEDERAL-COURTS
+    label: Members of federal higher and regional courts and judicial councils
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, III, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, III)"
+    quote: >-
+      os membros do Conselho Nacional de Justiça, do Supremo Tribunal Federal, dos
+      Tribunais Superiores, dos Tribunais Regionais Federais, dos Tribunais Regionais do
+      Trabalho, dos Tribunais Regionais Eleitorais, do Conselho Superior da Justiça do
+      Trabalho e do Conselho da Justiça Federal;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: court.judge_apex
+        note: STF and the Tribunais Superiores (STJ, TST, TSE, STM)
+      - type: court.judge_appeal
+        note: TRF, TRT and TRE judges (desembargadores)
+      - type: court.president
+        note: presidents of the named courts only
+
+  - code: BR-COAF-FEDERAL-PROSECUTORS
+    label: Federal prosecutors-general, deputies and members of the prosecution council
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, IV, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, IV)"
+    quote: >-
+      os membros do Conselho Nacional do Ministério Público, o Procurador-Geral da
+      República, o Vice-Procurador-Geral da República, o Procurador-Geral do Trabalho, o
+      Procurador-Geral da Justiça Militar, os Subprocuradores-Gerais da República
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: prosecution.head
+        note: PGR, Procurador-Geral do Trabalho, Procurador-Geral da Justiça Militar
+      - type: prosecution.deputy
+        note: >-
+          Vice-PGR; also the Subprocuradores-Gerais da República, the top career grade
+          rather than deputies in function
+
+  - code: BR-COAF-STATE-PROSECUTORS-GENERAL
+    label: Prosecutors-general of the states and the Federal District
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, IV, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, IV)"
+    quote: >-
+      os Procuradores-Gerais de Justiça dos Estados e do Distrito Federal;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: prosecution.head
+
+  - code: BR-COAF-FEDERAL-AUDITORS
+    label: Members of the Federal Court of Accounts and its prosecutors-general
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, V, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, V)"
+    quote: >-
+      os membros do Tribunal de Contas da União, o Procurador-Geral e os
+      Subprocuradores-Gerais do Ministério Público junto ao Tribunal de Contas da União;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: audit_office.member
+        note: ministros of the TCU
+      - type: audit_office.head
+        note: the TCU president is one of its members
+      - type: prosecution.head
+        note: Procurador-Geral of the MP junto ao TCU
+      - type: prosecution.deputy
+        note: Subprocuradores-Gerais of the MP junto ao TCU
+
+  - code: BR-COAF-PARTY-OFFICERS
+    label: National presidents and treasurers of political parties
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, VI, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, VI)"
+    quote: >-
+      os Presidentes e Tesoureiros nacionais, ou equivalentes, de partidos políticos;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: party.head
+        note: the national president leads a Brazilian party
+      - type: party.chair
+        note: where a separate president of the national directorate exists
+      - type: party.senior_official
+        note: national treasurer only
+
+  - code: BR-COAF-STATE-OFFICIALS
+    label: State and Federal District governors, secretaries, deputies and heads of state bodies
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, VII, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, VII)"
+    quote: >-
+      os Governadores e Secretários de Estado e do Distrito Federal, os Deputados
+      Estaduais e Distritais, os Presidentes, ou equivalentes, de entidades da
+      administração pública indireta estadual e distrital e os Presidentes de Tribunais
+      de Justiça, Militares, de Contas ou equivalentes de Estado e do Distrito Federal;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: government.head
+        note: Governadores; not the Vice-Governador
+      - type: government.minister
+        note: Secretários de Estado
+      - type: legislature.member
+        note: Deputados Estaduais and Distritais
+      - type: legislature.head
+        note: presidents of the Assembleias Legislativas are members
+      - type: agency.head
+        note: presidents of state autarquias and foundations
+      - type: regulator.head
+        note: presidents of state regulatory agencies
+      - type: soe.head
+        note: presidents of state SOEs
+      - type: court.president
+        note: presidents of the Tribunais de Justiça and Tribunais de Justiça Militar only
+      - type: audit_office.head
+        note: presidents of the state Tribunais de Contas
+
+  - code: BR-COAF-MUNICIPAL-OFFICIALS
+    label: Mayors, councillors, municipal secretaries and heads of municipal bodies
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, VIII, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, VIII)"
+    quote: >-
+      os Prefeitos, os Vereadores, os Secretários Municipais, os Presidentes, ou
+      equivalentes, de entidades da administração pública indireta municipal
+    levels: [municipal]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: government.head
+        note: Prefeitos; not the Vice-Prefeito
+      - type: government.minister
+        note: Secretários Municipais
+      - type: legislature.member
+        note: Vereadores
+      - type: legislature.head
+        note: presidents of the Câmaras Municipais are vereadores
+      - type: agency.head
+        note: presidents of municipal autarquias and foundations
+      - type: soe.head
+        note: presidents of municipal SOEs
+
+  - code: BR-COAF-MUNICIPAL-AUDITORS
+    label: Presidents of courts of accounts of municipalities
+    citation: "Res. Coaf 40/2021, art. 1º, § 1º, VIII, § 6º (= Circ. BCB 3.978/2020, art. 27, § 1º, VIII)"
+    quote: >-
+      os Presidentes de Tribunais de Contas de Municípios ou equivalentes.
+    levels: [regional, municipal]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: domestic
+    position_types:
+      - type: audit_office.head
+        note: >-
+          state-level TCMs auditing all of a state's municipalities (BA, GO, PA) and the
+          city courts of São Paulo and Rio de Janeiro
+
+  # Foreign list: Res. Coaf 40/2021 art. 1º § 2º = Circ. BCB 3.978/2020 art. 27 § 2º.
+  # Chapeau: "aquelas que, no exterior, sejam:".
+  - code: BR-COAF-FOREIGN-HEADS
+    label: Foreign heads of state and heads of government
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, I, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, I)"
+    quote: >-
+      chefes de estado ou de governo;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: head_of_state
+      - type: government.head
+
+  - code: BR-COAF-FOREIGN-POLITICIANS
+    label: Senior foreign politicians
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, II, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, II)"
+    quote: >-
+      políticos de escalões superiores;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: deputy_head_of_state
+      - type: government.deputy_head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: legislature.member
+      - type: legislature.head
+
+  - code: BR-COAF-FOREIGN-OFFICIALS
+    label: Senior foreign government officials
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, III, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, III)"
+    quote: >-
+      ocupantes de cargos governamentais de escalões superiores;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: government.senior_staff
+      - type: agency.head
+      - type: agency.deputy
+      - type: agency.senior_official
+      - type: regulator.head
+      - type: regulator.deputy
+      - type: regulator.board_member
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+      - type: audit_office.head
+      - type: audit_office.member
+      - type: prosecution.head
+      - type: prosecution.deputy
+      - type: security_service.head
+      - type: security_service.deputy
+      - type: diplomatic_mission.head
+
+  - code: BR-COAF-FOREIGN-MILITARY-COURTS
+    label: Foreign general officers and senior judges
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, IV, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, IV)"
+    quote: >-
+      oficiais generais e membros de escalões superiores do poder judiciário;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+        note: '"oficiais generais": general and flag officers'
+      - type: court.judge_apex
+      - type: court.judge_appeal
+        note: read in by analogy with the domestic list, which covers federal regional courts
+      - type: court.president
+        note: presidents of apex and appeal courts only
+
+  - code: BR-COAF-FOREIGN-SOE
+    label: Senior executives of foreign state-owned enterprises
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, V, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, V)"
+    quote: >-
+      executivos de escalões superiores de empresas públicas;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: soe.head
+      - type: soe.senior_executive
+
+  - code: BR-COAF-FOREIGN-PARTY-LEADERS
+    label: Leaders of foreign political parties
+    citation: "Res. Coaf 40/2021, art. 1º, § 2º, VI, § 6º (= Circ. BCB 3.978/2020, art. 27, § 2º, VI)"
+    quote: >-
+      dirigentes de partidos políticos.
+    levels: [national]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: foreign
+    position_types:
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.senior_official
+
+  # International entities: Res. Coaf 40/2021 art. 1º § 3º = Circ. BCB 3.978/2020 art. 27 § 3º.
+  - code: BR-COAF-IO
+    label: Senior leaders of international organisations
+    citation: "Res. Coaf 40/2021, art. 1º, § 3º, § 6º (= Circ. BCB 3.978/2020, art. 27, § 3º)"
+    quote: >-
+      também são consideradas pessoas expostas politicamente os dirigentes de escalões
+      superiores de entidades de direito internacional público ou privado.
+    levels: [international, supranational]
+    min_population: null
+    after_office_minimum: 1826
+    max_retention: 1826
+    scope: io
+    position_types:
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+      - type: io.senior_official
+
+issues:
+  - "Circ. BCB 3.978/2020 art. 27 restates the list in its own words for banks (e.g. 'Grupo Direção e Assessoramento Superiores (DAS), nível 6'); it was not fetched and is carried only in citations. CVM, SUSEP and other sector rules not checked."
+  - "Five years is stated in years ('perdura por cinco anos', § 6º), counted from leaving the position; 1826 days approximates it."
+  - "Coaf § 4º makes the CGU Portal da Transparência / Siscoaf PEP list the reference for domestic PEPs; how that list resolves 'ou equivalente' may differ from our type links."
+  - "Foreign levels: § 2º sets no level ('no exterior'); modelled as national, though the domestic list reaching states and municipalities would support regional senior officials abroad."
+  - "Foreign § 2º II–VI and § 3º are seniority tests ('escalões superiores'); the type links are our reading, especially the long list under senior government officials."
+  - "'Escalões superiores do poder judiciário' (§ 2º IV): whether appeal judges count is open; linked by analogy with the domestic list."
+  - "'Empresas públicas' (§ 2º V) is in Brazilian law a wholly state-owned company, narrower than SOE; whether the foreign clause imports the narrow meaning is unclear. SOE board members are not linked ('executivos')."
+  - "'Dirigentes de partidos políticos' (§ 2º VI): whether members of a party's executive committee (party.board_member) count is open."
+  - "§ 3º 'direito internacional ... privado' may reach international sports federations and other private international bodies; only io types are linked."
+  - "Federal indirect administration (§ 1º II c) spans autarquias, foundations, empresas públicas and sociedades de economia mista; state and municipal levels name only presidents. Whether 'Diretor' of an SOE is soe.senior_executive or also a board seat depends on the entity."
+  - "DAS was replaced by CCE/FCE under Lei 14.204/2021; the rule survives only through 'ou equivalente'. Which CCE/FCE grade is equivalent to DAS-6 (17?) needs confirming."
+  - "Federal District is modelled at regional level (named alongside the states in § 1º IV and VII); its Câmara Legislativa deputies are regional legislators."
+  - "Tribunais de Contas dos Municípios are state organs in some states and city courts in others; the rule spans regional and municipal levels."
+  - "Notable domestic omissions in the text: Vice-Governador, Vice-Prefeito, domestic military officers, state judges other than court presidents, state court-of-accounts members other than presidents, state-level party officials."
+  - "missing type: judicial or prosecutorial council member (e.g. court.council_member and prosecution.council_member, or a judicial_council body type) for members of the CNJ, CSJT, CJF (§ 1º III) and CNMP (§ 1º IV); members who are not judges or prosecutors are unlinked."

@@ -6,10 +6,19 @@ tags: [roadmap, everypolitician, wikidata, zavod, positions]
 
 # Roadmap
 
-## Data
+## Build order
 
-1. Import the legacy EveryPolitician data and retire the original.
-2. Merge Wikidata onto it.
+Inside out, one layer of the model at a time, each exercised through the API by a real
+job:
+
+0. **Territories.** Point zero, to get the application framework running. A Wikidata
+   query-based importer is the first job to exercise the API.
+1. **The rest of the regime model.** Regimes, rules, body types and position types,
+   imported from the YAML files in `data/`, but through the API.
+2. **Positions and bodies**, crawled from Wikidata. The first chance to play with
+   alignment.
+3. **People and tenures.** The legacy EveryPolitician data is import number one, then
+   the original is retired. Wikidata is import number two.
 
 ## Position management: one system
 

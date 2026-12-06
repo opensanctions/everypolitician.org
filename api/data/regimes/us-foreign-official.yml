@@ -1,0 +1,259 @@
+# FCPA is not a PEP law: no types are added to types.yml for it. "Any officer or
+# employee" links only existing types, so staff without a type (SOE employees, clerks,
+# state hospital doctors) and candidates for office are not covered.
+regime:
+  code: US-FCPA
+  label: US foreign officials (FCPA and FEPA)
+  summary: >-
+    The Foreign Corrupt Practices Act (15 USC 78dd-1, 78dd-2, 78dd-3) bans bribing a "foreign
+    official": any officer or employee of a foreign government, its departments, agencies or
+    instrumentalities (state-owned enterprises), or of a public international organisation,
+    with no seniority test, plus foreign party officials and candidates as recipients. The
+    Foreign Extortion Prevention Act (18 USC 1352) bans the demand side and adds senior foreign
+    political figures as defined in 31 CFR 1010.605. US officials are out of scope.
+  issuer: us
+  source_url: https://www.law.cornell.edu/uscode/text/15/78dd-1
+
+rules:
+  - code: US-FCPA-GOVERNMENT
+    label: Officers and employees of foreign governments and state-owned enterprises
+    citation: 15 USC 78dd-1(f)(1)(A); 18 USC 1352(a)(1)(A)(i)
+    quote: >-
+      15 USC 78dd-1(f)(1)(A): The term "foreign official" means any officer or employee of a
+      foreign government or any department, agency, or instrumentality thereof [...]
+      18 USC 1352(a)(1): The term "foreign official" means— (A)(i) any official or employee of
+      a foreign government or any department, agency, or instrumentality thereof;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: head_of_state
+      - type: deputy_head_of_state
+      - type: state_representative
+      - type: government.head
+      - type: government.deputy_head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.senior_staff
+      - type: legislature.head
+      - type: legislature.member
+      - type: legislature.office_holder
+      - type: court.president
+      - type: court.judge_apex
+      - type: court.judge_appeal
+      - type: court.judge
+        note: No seniority test; every judge is an officer of the government.
+      - type: prosecution.head
+      - type: prosecution.deputy
+      - type: audit_office.head
+      - type: audit_office.member
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+      - type: regulator.head
+      - type: regulator.deputy
+      - type: regulator.board_member
+      - type: agency.head
+      - type: agency.deputy
+      - type: agency.board_member
+      - type: agency.senior_official
+      - type: agency.middle_official
+        note: No seniority test; any employee counts.
+      - type: agency.junior_official
+        note: No seniority test; a clerk counts.
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+      - type: armed_forces.middle_officer
+        note: No seniority test.
+      - type: armed_forces.junior_rank
+        note: No seniority test; enlisted ranks are government employees.
+      - type: security_service.head
+      - type: security_service.deputy
+      - type: security_service.commander
+        note: No seniority test.
+      - type: security_service.officer
+        note: No seniority test; police officers and customs-type agents count.
+      - type: diplomatic_mission.head
+      - type: diplomatic_mission.consul
+      - type: soe.head
+        note: State-owned enterprises as "instrumentality".
+      - type: soe.board_member
+        note: State-owned enterprises as "instrumentality".
+      - type: soe.senior_executive
+        note: State-owned enterprises as "instrumentality".
+      - type: public_media.head
+        note: State-controlled broadcasters and news agencies as "instrumentality".
+      - type: public_media.board_member
+        note: State-controlled broadcasters and news agencies as "instrumentality".
+      - type: education.head
+        note: Public institutions only; state universities are commonly treated as instrumentalities.
+      - type: education.deputy
+        note: Public institutions only.
+      - type: education.staff
+        note: Public institutions only; no seniority test.
+
+  - code: US-FCPA-IO
+    label: Officers and employees of public international organisations
+    citation: 15 USC 78dd-1(f)(1)(A)-(B); 18 USC 1352(a)(1)(B), (a)(2)
+    quote: >-
+      15 USC 78dd-1(f)(1): (A) The term "foreign official" means any officer or employee [...]
+      of a public international organization [...] (B) For purposes of subparagraph (A), the
+      term "public international organization" means— (i) an organization that is designated
+      by Executive order pursuant to section 288 of title 22; or (ii) any other international
+      organization that is designated by the President by Executive order for the purposes of
+      this section, effective as of the date of publication of such order in the Federal
+      Register. 18 USC 1352(a)(1): (B) any official or employee of a public international
+      organization;
+    levels: [international, supranational]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: io
+    position_types:
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+      - type: io.senior_official
+      - type: io.representative
+        note: No seniority test; all staff count, but only senior types exist.
+
+  - code: US-FCPA-ACTING
+    label: Persons acting in an official capacity for a foreign government or international organisation
+    citation: 15 USC 78dd-1(f)(1)(A); 18 USC 1352(a)(1)(C)
+    quote: >-
+      15 USC 78dd-1(f)(1)(A): [...] or any person acting in an official capacity for or on
+      behalf of any such government or department, agency, or instrumentality, or for or on
+      behalf of any such public international organization. 18 USC 1352(a)(1): (C) any person
+      acting in an official capacity for or on behalf of— (i) a government, department,
+      agency, or instrumentality described in subparagraph (A)(i); or (ii) a public
+      international organization.
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: any
+    position_types:
+      - type: notary
+        note: A notary holding a public appointment acts in an official capacity for the state.
+
+  - code: US-FCPA-PARTIES
+    label: Foreign political party officials
+    citation: 15 USC 78dd-1(a)(2)
+    quote: >-
+      (2) any foreign political party or official thereof or any candidate for foreign
+      political office for purposes of— (A) (i) influencing any act or decision of such party,
+      official, or candidate in its or his official capacity, (ii) inducing such party,
+      official, or candidate to do or omit to do an act in violation of the lawful duty of such
+      party, official, or candidate, or (iii) securing any improper advantage; or (B) inducing
+      such party, official, or candidate to use its or his influence with a foreign government
+      or instrumentality thereof to affect or influence any act or decision of such government
+      or instrumentality
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.senior_official
+      - type: party.board_member
+        note: No seniority test or "major" party test, unlike US-SFPF-PARTY.
+
+  - code: US-FCPA-SFPF
+    label: Senior foreign political figures (extortion)
+    citation: 18 USC 1352(a)(1)(A)(ii)
+    quote: >-
+      (ii) any senior foreign political figure, as defined in section 1010.605 of title 31,
+      Code of Federal Regulations, or any successor regulation;
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: null
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: head_of_state
+        note: Same set and reading as US-SFPF; adds former holders and major-party officials on the demand side.
+      - type: deputy_head_of_state
+      - type: state_representative
+      - type: government.head
+      - type: government.deputy_head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.senior_staff
+      - type: legislature.head
+      - type: legislature.member
+      - type: legislature.office_holder
+      - type: court.president
+      - type: court.judge_apex
+      - type: court.judge_appeal
+      - type: prosecution.head
+      - type: prosecution.deputy
+      - type: audit_office.head
+      - type: audit_office.member
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+      - type: regulator.head
+      - type: regulator.deputy
+      - type: regulator.board_member
+      - type: agency.head
+      - type: agency.deputy
+      - type: agency.board_member
+      - type: agency.senior_official
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+      - type: security_service.head
+      - type: security_service.deputy
+      - type: diplomatic_mission.head
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.senior_official
+      - type: party.board_member
+      - type: soe.head
+      - type: soe.senior_executive
+      - type: soe.board_member
+      - type: public_media.head
+
+issues:
+  - >-
+    Sub-national reach: "foreign government" is undefined. Our reading for the FCPA limbs is
+    any level, since there is no seniority test and nothing limits the term to national
+    governments; this is a reading of the text's silence. US-FCPA-SFPF follows the
+    US-SFPF reading (national and regional).
+  - >-
+    No seniority test, and relevance comes from the body, not the role. Linking types covers
+    only the roles types.yml has; a rule-to-body-type link would express this directly.
+  - >-
+    "Instrumentality" has no ownership or control threshold in the text (courts apply a
+    control-and-function test); soe is state-controlled, which is close. Public universities,
+    hospitals and broadcasters are included only where public.
+  - >-
+    Royal household officers and staff are left out; they count only where the court is a
+    state body, which is a per-country call.
+  - >-
+    Public international organisations are a closed list designated by executive order under
+    22 USC 288 (plus FCPA/FEPA-specific designations), not every treaty organisation. The
+    io types do not carry that designation, and US nationals working for a PIO are in scope.
+  - >-
+    "Acting in an official capacity" is a functional test (contractors, consultants, agents),
+    not a position. Only notary is linked.
+  - >-
+    Party officials and candidates (78dd-1(a)(2)) are recipients under FCPA but outside the
+    defined term "foreign official"; FEPA covers party officials only through the SFPF
+    incorporation. The party itself as a recipient is not a position.
+  - >-
+    after_office_minimum and max_retention 0 for FCPA limbs (the official must hold office when bribed; FEPA's
+    "person selected to be a foreign official" covers incoming holders). US-FCPA-SFPF is
+    null because the incorporated SFPF definition says "current or former", so former
+    senior officials are foreign officials for FEPA; it links the same types as US-SFPF.
+  - >-
+    78dd-2(h)(2) and 78dd-3(f)(2) carry the parallel definition for domestic
+    concerns and other persons; not fetched, 78dd-1 cited for all three.
+  - >-
+    Sources fetched: law.cornell.edu (15 USC 78dd-1, 18 USC 1352). Cornell's markup was
+    stripped; quotation marks normalised to straight quotes.
