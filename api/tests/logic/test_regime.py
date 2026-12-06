@@ -68,7 +68,9 @@ async def test_rule_write_replaces_its_links(
 
 
 @pytest.mark.asyncio
-async def test_rule_changes_with_its_links(conn: AsyncConnection, seeded: None) -> None:
+async def test_rule_changes_with_its_links_and_keeps_them_when_not_given(
+    conn: AsyncConnection, seeded: None
+) -> None:
     first, _ = await write_rule(conn, "A-3", rule("A", "head_of_state"))
     await conn.commit()
     same, _ = await write_rule(conn, "A-3", rule("A", "head_of_state"))
@@ -79,6 +81,10 @@ async def test_rule_changes_with_its_links(conn: AsyncConnection, seeded: None) 
     assert noted.changed_at > same.changed_at
     relinked, _ = await write_rule(conn, "A-3", rule("A", "government.head"))
     assert relinked.changed_at > noted.changed_at
+    relabeled, _ = await write_rule(conn, "A-3", RuleWrite(label="Heads"))
+    read = await read_rule(conn, relabeled)
+    assert [link.type for link in read.position_types] == ["government.head"]
+    assert read.label == "Heads" and read.scope == Scope.foreign
 
 
 @pytest.mark.parametrize(

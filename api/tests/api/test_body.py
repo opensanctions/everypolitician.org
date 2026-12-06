@@ -12,8 +12,8 @@ BUNDESTAG: dict[str, Any] = {
 
 @pytest.mark.asyncio
 async def test_write_by_key_creates_updates_and_deletes(client: AsyncClient) -> None:
-    await client.put("/api/1/territories/r/rigour/de", json=GERMANY)
-    created = await client.put("/api/1/bodies/r/wikidata/Q154797", json=BUNDESTAG)
+    await client.patch("/api/1/territories/r/rigour/de", json=GERMANY)
+    created = await client.patch("/api/1/bodies/r/wikidata/Q154797", json=BUNDESTAG)
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["body_type_code"] is None
@@ -21,7 +21,7 @@ async def test_write_by_key_creates_updates_and_deletes(client: AsyncClient) -> 
         ("wikidata", "Q154797"),
         ("ep", str(body["id"])),
     }
-    updated = await client.put(
+    updated = await client.patch(
         f"/api/1/bodies/r/ep/{body['id']}",
         json={**BUNDESTAG, "expected_size": 630},
     )
@@ -39,15 +39,15 @@ async def test_write_by_key_creates_updates_and_deletes(client: AsyncClient) -> 
 
 @pytest.mark.asyncio
 async def test_list_filters_on_repeated_query_values(client: AsyncClient) -> None:
-    await client.put("/api/1/territories/r/rigour/de", json=GERMANY)
-    parent = await client.put("/api/1/bodies/r/wikidata/Q1", json=BUNDESTAG)
+    await client.patch("/api/1/territories/r/rigour/de", json=GERMANY)
+    parent = await client.patch("/api/1/bodies/r/wikidata/Q1", json=BUNDESTAG)
     parent_id = parent.json()["id"]
     committee = {
         **BUNDESTAG,
         "label": "Committee",
         "parent": {"namespace": "wikidata", "key": "Q1"},
     }
-    child = await client.put("/api/1/bodies/r/wikidata/Q2", json=committee)
+    child = await client.patch("/api/1/bodies/r/wikidata/Q2", json=committee)
     territory_id = parent.json()["territory_id"]
 
     page = (

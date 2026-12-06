@@ -49,7 +49,7 @@ async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyRead:
     return await logic.read_body(conn, body)
 
 
-@router.put(
+@router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a body by record key",
     responses={status.HTTP_201_CREATED: {"model": BodyRead}},

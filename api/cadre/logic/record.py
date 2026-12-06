@@ -104,6 +104,24 @@ async def resolve_ref(
     return record.resource_id
 
 
+async def resolve_refs(
+    conn: AsyncConnection,
+    values: dict[str, Any],
+    refs: dict[str, tuple[str, str]],
+) -> None:
+    """Replace each given reference field by the ID column it resolves to, in place.
+
+    `refs` maps a field to the resource it refers to and the column it fills.
+    """
+    for field, (resource, column) in refs.items():
+        if field in values:
+            ref = values.pop(field)
+            loc = ("body", field)
+            values[column] = (
+                None if ref is None else await resolve_ref(conn, resource, ref, loc)
+            )
+
+
 async def records_for(
     conn: AsyncConnection, resource: str, resource_ids: Sequence[int]
 ) -> dict[int, list[Record]]:

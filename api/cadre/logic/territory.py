@@ -1,7 +1,5 @@
 """Territories: reading them and writing them by record key."""
 
-from typing import Any
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -13,7 +11,7 @@ from cadre.logic.record import (
     get_resource_by_key,
     page_resources,
     records_for,
-    resolve_ref,
+    resolve_refs,
     save_resource,
 )
 from cadre.model import Territory, territory_table
@@ -43,27 +41,19 @@ async def list_territories(
 async def write_territory(
     conn: AsyncConnection, namespace: str, key: str, data: TerritoryWrite
 ) -> tuple[Territory, bool]:
-    """Create or update the territory holding a record; returns it and whether created."""
+    """Create or update the territory holding a record; returns it and whether created.
+
+    Only the fields the write gives are changed.
+    """
     existing_id = await find_target(conn, territory_table, namespace, key, data.same_as)
-    parent_id = None
-    if data.parent is not None:
-        parent_id = await resolve_ref(conn, RESOURCE, data.parent, ("body", "parent"))
-    if data.code is not None:
-        await check_code_free(conn, data.code, existing_id)
-    if existing_id is not None and parent_id == existing_id:
+    columns = data.given(creating=existing_id is None)
+    await resolve_refs(conn, columns, {"parent": (RESOURCE, "parent_id")})
+    if existing_id is not None and columns.get("parent_id") == existing_id:
         raise InvalidWrite(
             "A territory cannot be its own parent", loc=("body", "parent")
         )
-
-    columns: dict[str, Any] = {
-        "code": data.code,
-        "label": data.label,
-        "level": data.level.value,
-        "is_country": data.is_country,
-        "status": data.status.value,
-        "population": data.population,
-        "parent_id": parent_id,
-    }
+    if columns.get("code") is not None:
+        await check_code_free(conn, columns["code"], existing_id)
     row, created = await save_resource(
         conn, territory_table, existing_id, columns, namespace, key, data.same_as
     )

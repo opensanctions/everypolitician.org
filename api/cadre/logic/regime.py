@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic import coded
-from cadre.logic.record import resolve_ref
+from cadre.logic.record import resolve_refs
 from cadre.model import (
     Regime,
     Rule,
@@ -36,12 +36,11 @@ async def list_regimes(
 async def write_regime(
     conn: AsyncConnection, code: str, data: RegimeWrite
 ) -> tuple[Regime, bool]:
-    """Create or replace a regime; returns it and whether it was created."""
-    issuer_id = await resolve_ref(
-        conn, territory_table.name, data.issuer, ("body", "issuer")
-    )
-    columns = data.model_dump(exclude={"issuer"})
-    columns["issuer_id"] = issuer_id
+    """Create a regime or change the fields the write gives."""
+    creating = not await coded.exists(conn, regime_table, code)
+    columns = data.given(creating)
+    refs = {"issuer": (territory_table.name, "issuer_id")}
+    await resolve_refs(conn, columns, refs)
     row, created = await coded.upsert(conn, regime_table, code, columns)
     return Regime(**row), created
 
@@ -69,12 +68,28 @@ async def list_rules(
 async def write_rule(
     conn: AsyncConnection, code: str, data: RuleWrite
 ) -> tuple[Rule, bool]:
-    """Create or replace a rule and the position types it links."""
-    if not await coded.exists(conn, regime_table, data.regime_code):
-        msg = f"No regime with code {data.regime_code!r}"
-        raise NotFound(msg, loc=("body", "regime_code"))
+    """Create a rule or change the fields the write gives.
+
+    Position types, when given, replace the rule's links as a whole.
+    """
+    creating = not await coded.exists(conn, rule_table, code)
+    columns = data.given(creating)
+    await coded.check_codes(conn, columns, {"regime_code": regime_table})
+    replace_links = creating or "position_types" in data.model_fields_set
+    wanted = {link.type: link.note for link in data.position_types or []}
+    changed = False
+    if replace_links:
+        await check_links(conn, data.position_types or [])
+        changed = await stored_links(conn, code) != wanted
+    row, created = await coded.upsert(conn, rule_table, code, columns, changed)
+    if replace_links:
+        await replace_rule_links(conn, code, wanted)
+    return Rule(**row), created
+
+
+async def check_links(conn: AsyncConnection, links: list[RuleLink]) -> None:
     seen: set[str] = set()
-    for i, link in enumerate(data.position_types):
+    for i, link in enumerate(links):
         loc = ("body", "position_types", i, "type")
         if link.type in seen:
             raise InvalidWrite(f"Position type {link.type!r} is linked twice", loc=loc)
@@ -82,19 +97,20 @@ async def write_rule(
         if not await coded.exists(conn, position_type_table, link.type):
             raise NotFound(f"No position type with code {link.type!r}", loc=loc)
 
+
+async def stored_links(conn: AsyncConnection, code: str) -> dict[str, str | None]:
     links = position_type_rule_table
     stmt = select(links.c.position_type_code, links.c.note).where(
         links.c.rule_code == code
     )
-    stored = {row.position_type_code: row.note for row in await conn.execute(stmt)}
-    wanted = {link.type: link.note for link in data.position_types}
+    return {row.position_type_code: row.note for row in await conn.execute(stmt)}
 
-    columns = data.model_dump(exclude={"position_types"})
-    columns["levels"] = [level.value for level in data.levels]
-    columns["scope"] = data.scope.value
-    changed = stored != wanted
-    row, created = await coded.upsert(conn, rule_table, code, columns, changed)
 
+async def replace_rule_links(
+    conn: AsyncConnection, code: str, wanted: dict[str, str | None]
+) -> None:
+    """Make the rule link exactly these position types; kept links keep created_at."""
+    links = position_type_rule_table
     unlinked = delete(links).where(
         links.c.rule_code == code, links.c.position_type_code.notin_(wanted)
     )
@@ -110,7 +126,6 @@ async def write_rule(
             set_={"note": upsert_links.excluded.note, "updated_at": func.now()},
         )
         await conn.execute(upsert_links)
-    return Rule(**row), created
 
 
 async def delete_rule(conn: AsyncConnection, code: str) -> None:

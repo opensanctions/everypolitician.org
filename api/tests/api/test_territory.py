@@ -8,7 +8,7 @@ GERMANY: dict[str, Any] = {"code": "de", "label": "Germany", "level": "national"
 
 @pytest.mark.asyncio
 async def test_write_by_key_creates_then_updates(client: AsyncClient) -> None:
-    created = await client.put("/api/1/territories/r/rigour/de", json=GERMANY)
+    created = await client.patch("/api/1/territories/r/rigour/de", json=GERMANY)
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["code"] == "de"
@@ -17,7 +17,7 @@ async def test_write_by_key_creates_then_updates(client: AsyncClient) -> None:
         ("rigour", "de"),
         ("ep", str(body["id"])),
     }
-    updated = await client.put(
+    updated = await client.patch(
         "/api/1/territories/r/rigour/de", json={**GERMANY, "label": "Deutschland"}
     )
     assert updated.status_code == 200
@@ -27,7 +27,7 @@ async def test_write_by_key_creates_then_updates(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_get_by_id_and_by_key(client: AsyncClient) -> None:
-    created = await client.put(
+    created = await client.patch(
         "/api/1/territories/r/rigour/de",
         json={**GERMANY, "same_as": [{"namespace": "wikidata", "key": "Q183"}]},
     )
@@ -41,7 +41,7 @@ async def test_get_by_id_and_by_key(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_list_pages(client: AsyncClient) -> None:
     for code in ["de", "fr", "it"]:
-        await client.put(
+        await client.patch(
             f"/api/1/territories/r/rigour/{code}", json={**GERMANY, "code": code}
         )
     page = await client.get("/api/1/territories", params={"limit": 2, "offset": 1})

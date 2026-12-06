@@ -1,9 +1,12 @@
 """Shapes shared by every resource: record references, pages and the error body."""
 
 from datetime import datetime
-from typing import Any
+from enum import StrEnum
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from cadre.exc import InvalidWrite
 
 
 class RecordRef(BaseModel):
@@ -18,6 +21,40 @@ class RecordRead(RecordRef):
 
     created_at: datetime
     updated_at: datetime
+
+
+class WriteModel(BaseModel):
+    """The body of a write, which only changes the fields it gives (JSON Merge Patch).
+
+    A field left out keeps its stored value; a field sent as null goes back to what a
+    create would give it. A create needs every field in `REQUIRED`, and no write may
+    null one.
+    """
+
+    REQUIRED: ClassVar[frozenset[str]] = frozenset()
+    # Fields the logic applies itself rather than storing as a column.
+    APPLIED: ClassVar[frozenset[str]] = frozenset({"same_as"})
+
+    def given(self, creating: bool) -> dict[str, Any]:
+        """Return the fields this write sets, by name, with enums as their values."""
+        fields = type(self).model_fields
+        names = fields.keys() if creating else self.model_fields_set
+        values: dict[str, Any] = {}
+        for name in names:
+            if name in self.APPLIED:
+                continue
+            value = getattr(self, name)
+            if value is None:
+                if name in self.REQUIRED:
+                    msg = f"Field {name!r} is required"
+                    raise InvalidWrite(msg, loc=("body", name))
+                value = fields[name].get_default(call_default_factory=True)
+            if isinstance(value, StrEnum):
+                value = value.value
+            elif isinstance(value, list):
+                value = [v.value if isinstance(v, StrEnum) else v for v in value]
+            values[name] = value
+        return values
 
 
 class Page[T](BaseModel):

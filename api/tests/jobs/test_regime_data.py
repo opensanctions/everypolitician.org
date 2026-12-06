@@ -12,16 +12,21 @@ async def seed_issuers(client: AsyncClient, path: Path) -> None:
     for regime in read_data(path)["regimes"].values():
         key = regime["issuer"]["key"]
         data = {"code": key, "label": key, "level": "national"}
-        response = await client.put(f"/api/1/territories/r/rigour/{key}", json=data)
+        response = await client.patch(f"/api/1/territories/r/rigour/{key}", json=data)
         assert response.status_code in (200, 201), response.text
 
 
-def write_data(path: Path, rules: list[dict[str, Any]], types: list[str]) -> None:
+def write_data(
+    path: Path, rules: list[dict[str, Any]], types: list[str], topics: bool = True
+) -> None:
     positions = [
         {"code": t, "body_type_code": "court", "role": "member", "label": t}
         for t in types
     ]
-    bodies = [{"code": "court", "label": "Court", "topics": ["gov.judicial"]}]
+    court: dict[str, Any] = {"code": "court", "label": "Court"}
+    if topics:
+        court["topics"] = ["gov.judicial"]
+    bodies = [court]
     with open(path / "types.yml", "w") as fh:
         yaml.safe_dump({"positions": positions, "bodies": bodies}, fh)
     (path / "regimes").mkdir(exist_ok=True)
@@ -65,7 +70,7 @@ async def test_job_loads_the_files_once(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_job_prunes_what_the_files_lack(
+async def test_job_clears_and_prunes_what_the_files_lack(
     client: AsyncClient, tmp_path: Path
 ) -> None:
     write_data(
@@ -76,7 +81,10 @@ async def test_job_prunes_what_the_files_lack(
     await seed_issuers(client, tmp_path)
     assert await run(client, tmp_path) == {"created": 6}
 
-    write_data(tmp_path, [judges_rule("XX-ALL", "court.judge")], ["court.judge"])
+    rules = [judges_rule("XX-ALL", "court.judge")]
+    write_data(tmp_path, rules, ["court.judge"], topics=False)
     assert await run(client, tmp_path) == {"updated": 4, "deleted": 2}
     assert (await client.get("/api/1/rules/XX-APEX")).status_code == 404
     assert (await client.get("/api/1/position-types/court.apex")).status_code == 404
+    court = (await client.get("/api/1/body-types/court")).json()
+    assert court["topics"] == []

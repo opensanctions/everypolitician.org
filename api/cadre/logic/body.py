@@ -1,11 +1,9 @@
 """Bodies: reading them and writing them by record key."""
 
-from typing import Any
-
 from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite, NotFound
+from cadre.exc import InvalidWrite
 from cadre.logic import coded
 from cadre.logic.record import (
     delete_resource,
@@ -14,7 +12,7 @@ from cadre.logic.record import (
     get_resource_by_key,
     page_resources,
     records_for,
-    resolve_ref,
+    resolve_refs,
     save_resource,
 )
 from cadre.model import Body, body_table, body_type_table, territory_table
@@ -57,36 +55,22 @@ async def list_bodies(
 async def write_body(
     conn: AsyncConnection, namespace: str, key: str, data: BodyWrite
 ) -> tuple[Body, bool]:
-    """Create or update the body holding a record; returns it and whether created."""
-    existing_id = await find_target(conn, body_table, namespace, key, data.same_as)
-    territories = territory_table.name
-    territory_id = await resolve_ref(
-        conn, territories, data.territory, ("body", "territory")
-    )
-    seat_id = None
-    if data.seat is not None:
-        seat_id = await resolve_ref(conn, territories, data.seat, ("body", "seat"))
-    parent_id = None
-    if data.parent is not None:
-        parent_id = await resolve_ref(conn, RESOURCE, data.parent, ("body", "parent"))
-    if existing_id is not None and parent_id == existing_id:
-        raise InvalidWrite("A body cannot be its own parent", loc=("body", "parent"))
-    body_type = data.body_type_code
-    if body_type is not None and not await coded.exists(
-        conn, body_type_table, body_type
-    ):
-        msg = f"No body type with code {body_type!r}"
-        raise NotFound(msg, loc=("body", "body_type_code"))
+    """Create or update the body holding a record; returns it and whether created.
 
-    columns: dict[str, Any] = {
-        "body_type_code": body_type,
-        "territory_id": territory_id,
-        "seat_id": seat_id,
-        "parent_id": parent_id,
-        "label": data.label,
-        "status": data.status.value,
-        "expected_size": data.expected_size,
+    Only the fields the write gives are changed.
+    """
+    existing_id = await find_target(conn, body_table, namespace, key, data.same_as)
+    columns = data.given(creating=existing_id is None)
+    territories = territory_table.name
+    refs = {
+        "territory": (territories, "territory_id"),
+        "seat": (territories, "seat_id"),
+        "parent": (RESOURCE, "parent_id"),
     }
+    await resolve_refs(conn, columns, refs)
+    if existing_id is not None and columns.get("parent_id") == existing_id:
+        raise InvalidWrite("A body cannot be its own parent", loc=("body", "parent"))
+    await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
     row, created = await save_resource(
         conn, body_table, existing_id, columns, namespace, key, data.same_as
     )

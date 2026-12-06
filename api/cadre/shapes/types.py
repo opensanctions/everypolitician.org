@@ -3,9 +3,10 @@
 from typing import Annotated
 
 from followthemoney.types import registry
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, Field
 
 from cadre.model import Role
+from cadre.shapes.common import WriteModel
 
 
 def check_topic(value: str) -> str:
@@ -17,17 +18,21 @@ def check_topic(value: str) -> str:
 Topic = Annotated[str, AfterValidator(check_topic)]
 
 
-class BodyTypeWrite(BaseModel):
-    label: str = Field(examples=["Central bank"])
+class BodyTypeWrite(WriteModel):
+    REQUIRED = frozenset({"label"})
+
+    label: str | None = Field(default=None, examples=["Central bank"])
     description: str | None = None
-    topics: list[Topic] = Field(default=[], examples=[["gov.financial"]])
-    examples: list[str] = Field(default=[], examples=[["Bundesbank"]])
+    topics: list[Topic] | None = Field(default=[], examples=[["gov.financial"]])
+    examples: list[str] | None = Field(default=[], examples=[["Bundesbank"]])
 
 
-class PositionTypeWrite(BaseModel):
+class PositionTypeWrite(WriteModel):
+    REQUIRED = frozenset({"role", "label"})
+
     body_type_code: str | None = Field(default=None, examples=["central_bank"])
-    role: Role
-    label: str = Field(examples=["Central bank board member"])
+    role: Role | None = None
+    label: str | None = Field(default=None, examples=["Central bank board member"])
     description: str | None = None
-    topics: list[Topic] = []
-    examples: list[str] = []
+    topics: list[Topic] | None = Field(default_factory=list)
+    examples: list[str] | None = Field(default_factory=list)

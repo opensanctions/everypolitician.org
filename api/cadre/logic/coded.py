@@ -33,6 +33,17 @@ async def exists(conn: AsyncConnection, table: Table, code: str) -> bool:
     return await conn.scalar(stmt) is not None
 
 
+async def check_codes(
+    conn: AsyncConnection, values: Mapping[str, Any], fields: Mapping[str, Table]
+) -> None:
+    """Raise `NotFound` for a given, non-null code field that names no row."""
+    for field, table in fields.items():
+        code = values.get(field)
+        if code is not None and not await exists(conn, table, code):
+            msg = f"No {noun(table)} with code {code!r}"
+            raise NotFound(msg, loc=("body", field))
+
+
 async def fetch(conn: AsyncConnection, table: Table, code: str) -> RowMapping:
     stmt = select(table).where(table.c.code == code)
     row = (await conn.execute(stmt)).one_or_none()

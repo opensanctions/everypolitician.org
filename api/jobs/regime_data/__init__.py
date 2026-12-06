@@ -1,7 +1,8 @@
 """Load the body types, position types, regimes and rules in `data/` into cadre.
 
-The files are the source of truth: every item in them is written through the API, and
-every item the API holds that the files no longer list is deleted. Writes go in
+The files are the source of truth: every item in them is written through the API with
+every field the job owns, and every item the API holds that the files no longer list is
+deleted. Writes go in
 dependency order and deletes in reverse, so no reference ever dangles. Regime issuers
 are rigour territories, so `territory_base` runs first.
 """
@@ -25,6 +26,33 @@ PAGE_SIZE = 1000
 
 # Write order; deletes run the other way.
 RESOURCES = ["body-types", "position-types", "regimes", "rules"]
+
+# Every field the job owns, by resource. Writes only change the fields they give, so a
+# field missing from a file is sent as null to clear it.
+FIELDS = {
+    "body-types": ["label", "description", "topics", "examples"],
+    "position-types": [
+        "body_type_code",
+        "role",
+        "label",
+        "description",
+        "topics",
+        "examples",
+    ],
+    "regimes": ["label", "summary", "description", "issuer", "source_url"],
+    "rules": [
+        "regime_code",
+        "label",
+        "citation",
+        "quote",
+        "levels",
+        "min_population",
+        "after_office_minimum",
+        "max_retention",
+        "scope",
+        "position_types",
+    ],
+}
 
 
 def read_data(path: Path) -> dict[str, dict[str, dict[str, Any]]]:
@@ -78,7 +106,8 @@ async def run(client: AsyncClient, path: Path = DATA_PATH) -> Counter[str]:
     counts: Counter[str] = Counter()
     for resource in RESOURCES:
         for code, payload in items[resource].items():
-            response = await client.put(f"/api/1/{resource}/{code}", json=payload)
+            data = {name: payload.get(name) for name in FIELDS[resource]}
+            response = await client.patch(f"/api/1/{resource}/{code}", json=data)
             check(response, f"{resource}/{code}")
             counts["created" if response.status_code == 201 else "updated"] += 1
     for resource in reversed(RESOURCES):

@@ -7,7 +7,7 @@ async def test_regime_and_rule_writes_by_code(
     client: AsyncClient, seeded: None
 ) -> None:
     regime = {"label": "AMLR", "issuer": {"namespace": "rigour", "key": "eu"}}
-    created = await client.put("/api/1/regimes/EU-AMLR", json=regime)
+    created = await client.patch("/api/1/regimes/EU-AMLR", json=regime)
     assert created.status_code == 201, created.text
     assert isinstance(created.json()["issuer_id"], int)
 
@@ -19,12 +19,12 @@ async def test_regime_and_rule_writes_by_code(
         "after_office_minimum": 365,
         "position_types": [{"type": "head_of_state", "note": "Monarchs too"}],
     }
-    response = await client.put("/api/1/rules/EU-AMLR-EXECUTIVE", json=rule)
+    response = await client.patch("/api/1/rules/EU-AMLR-EXECUTIVE", json=rule)
     assert response.status_code == 201, response.text
     assert response.json()["position_types"] == [
         {"type": "head_of_state", "note": "Monarchs too"}
     ]
-    response = await client.put(
+    response = await client.patch(
         "/api/1/rules/EU-AMLR-EXECUTIVE", json={**rule, "position_types": []}
     )
     assert response.status_code == 200

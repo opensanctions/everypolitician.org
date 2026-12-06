@@ -24,7 +24,7 @@ MINISTER = "government.minister"
 
 
 @pytest.mark.asyncio
-async def test_write_creates_then_replaces_by_code(conn: AsyncConnection) -> None:
+async def test_write_creates_then_changes_given_fields(conn: AsyncConnection) -> None:
     full = BodyTypeWrite(
         label="Central bank", topics=["gov.financial"], examples=["Bundesbank"]
     )
@@ -32,10 +32,11 @@ async def test_write_creates_then_replaces_by_code(conn: AsyncConnection) -> Non
     assert created
     assert first.topics == ["gov.financial"]
     second, created = await write_body_type(
-        conn, "central_bank", BodyTypeWrite(label="Central bank")
+        conn, "central_bank", BodyTypeWrite(description="Issues money")
     )
     assert not created
-    assert second.topics == [] and second.examples == []
+    assert second.label == "Central bank" and second.topics == ["gov.financial"]
+    assert second.description == "Issues money"
     assert second.created_at == first.created_at
     assert await get_body_type(conn, "central_bank") == second
     assert (await list_body_types(conn, 10, 0))[1] == 1

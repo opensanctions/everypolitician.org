@@ -26,9 +26,9 @@ async def get_regime(conn: ConnDep, code: str) -> Regime:
     return await logic.get_regime(conn, code)
 
 
-@regime_router.put(
+@regime_router.patch(
     "/{code}",
-    summary="Create or replace a regime",
+    summary="Create or update a regime",
     responses={status.HTTP_201_CREATED: {"model": Regime}},
 )
 async def write_regime(
@@ -68,9 +68,9 @@ async def get_rule(conn: ConnDep, code: str) -> RuleRead:
     return await logic.read_rule(conn, await logic.get_rule(conn, code))
 
 
-@rule_router.put(
+@rule_router.patch(
     "/{code}",
-    summary="Create or replace a rule and its position types",
+    summary="Create or update a rule and its position types",
     responses={status.HTTP_201_CREATED: {"model": RuleRead}},
 )
 async def write_rule(

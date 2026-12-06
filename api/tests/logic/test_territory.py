@@ -191,3 +191,29 @@ async def test_delete_frees_the_keys_unless_referred_to(conn: AsyncConnection) -
         await delete_territory(conn, de.id)
     again, created = await write_territory(conn, "rigour", "de", germany())
     assert created and again.id != de.id
+
+
+@pytest.mark.asyncio
+async def test_write_changes_only_the_given_fields(conn: AsyncConnection) -> None:
+    await write_territory(
+        conn,
+        "rigour",
+        "de",
+        germany(population=83_000_000, status=Status.dissolved),
+    )
+    kept, _ = await write_territory(
+        conn, "rigour", "de", TerritoryWrite(label="Deutschland")
+    )
+    assert kept.label == "Deutschland"
+    assert kept.population == 83_000_000 and kept.status == Status.dissolved
+    reset, _ = await write_territory(
+        conn, "rigour", "de", TerritoryWrite(population=None, status=None)
+    )
+    assert reset.population is None and reset.status == Status.active
+    assert reset.label == "Deutschland"
+    with pytest.raises(InvalidWrite) as nulled:
+        await write_territory(conn, "rigour", "de", TerritoryWrite(label=None))
+    assert nulled.value.loc == ("body", "label")
+    with pytest.raises(InvalidWrite) as missing:
+        await write_territory(conn, "rigour", "fr", TerritoryWrite(label="France"))
+    assert missing.value.loc == ("body", "level")

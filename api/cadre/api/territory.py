@@ -32,7 +32,7 @@ async def get_territory_by_key(
     return await logic.read_territory(conn, territory)
 
 
-@router.put(
+@router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a territory by record key",
     responses={status.HTTP_201_CREATED: {"model": TerritoryRead}},

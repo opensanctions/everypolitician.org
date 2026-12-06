@@ -26,9 +26,9 @@ async def get_body_type(conn: ConnDep, code: str) -> BodyType:
     return await logic.get_body_type(conn, code)
 
 
-@body_type_router.put(
+@body_type_router.patch(
     "/{code}",
-    summary="Create or replace a body type",
+    summary="Create or update a body type",
     responses={status.HTTP_201_CREATED: {"model": BodyType}},
 )
 async def write_body_type(
@@ -72,9 +72,9 @@ async def get_position_type(conn: ConnDep, code: str) -> PositionType:
     return await logic.get_position_type(conn, code)
 
 
-@position_type_router.put(
+@position_type_router.patch(
     "/{code}",
-    summary="Create or replace a position type",
+    summary="Create or update a position type",
     responses={status.HTTP_201_CREATED: {"model": PositionType}},
 )
 async def write_position_type(

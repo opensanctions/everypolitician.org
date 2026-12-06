@@ -28,12 +28,15 @@ Addressing
 
 Writes
 
-- Writes are `PUT /<resource>/r/{namespace}/{key}`. A key no resource holds creates one
+- Writes are `PATCH /<resource>/r/{namespace}/{key}`. A key no resource holds creates one
   and answers 201; otherwise the resource holding the key is updated and the answer is
   200. A write to an unknown `ep` key is 404: the application's IDs are never minted by
   a client.
-- The body is the whole resource: a column left out takes its default. Records are only
-  ever added by a write.
+- A write changes only the fields it gives, as in JSON Merge Patch: a field left out
+  keeps its stored value, a field sent as null goes back to what a create would give it
+  (null, an empty list, the default status). A create needs every required field, and
+  no write may null one; either is 400 on the field. Several jobs can so write one
+  resource, each sending only what it knows. Records are only ever added by a write.
 - References to other resources in a body are records, never IDs:
   `"parent": {"namespace": "rigour", "key": "de"}`. An unknown reference is 404 with
   `loc` on the field.
@@ -93,20 +96,22 @@ Reference resources
 - Body types, position types, regimes and rules carry no records. Their `code` is the
   primary key and the only address: `GET /rules/EU-AMLR-EXECUTIVE`. Lists are in code
   order.
-- Writes are `PUT /<resource>/{code}`: 201 when the code is new, 200 otherwise. The
-  body is the whole resource, without the code.
+- Writes are `PATCH /<resource>/{code}`: 201 when the code is new, 200 otherwise. They
+  change only the fields given, as above.
 - References between them are codes (`body_type_code`, `regime_code`, a rule's
   `position_types[].type`). A regime's `issuer` is a territory, so it is a record.
-- `PUT /rules/{code}` carries the position types the rule covers, each with a `note`,
-  and replaces the rule's links as a whole. A position type named twice is 400.
+- `PATCH /rules/{code}` carries the position types the rule covers, each with a `note`.
+  When given, they replace the rule's links as a whole; left out, the links stay. A
+  position type named twice is 400.
 - `topics` on body and position types must be FollowTheMoney topics.
 - `DELETE /<resource>/{code}` answers 204. It is 400 while something still refers to
   the row: a body type with position types, a position type linked by a rule, a regime
   with rules. Deleting a rule deletes its links.
 - Filters: `/rules?regime=`, `/position-types?rule=&regime=`; the regime filter on
   position types matches types linked by any rule of the regime.
-- `jobs/regime_data` writes `data/types.yml` and `data/regimes/` and deletes what the
-  files no longer list.
+- `jobs/regime_data` writes `data/types.yml` and `data/regimes/` with every field it
+  owns, sending a field missing from a file as null, and deletes what the files no
+  longer list.
 
 ## Open
 
@@ -115,8 +120,6 @@ Writes
 - `same_as` naming a record held by another resource: keep rejecting, or merge as a side
   effect once merging exists.
 - How a record leaves a resource: a `DELETE` on the record, or only through a split.
-- Whether a write may omit columns and keep what is stored, once facts carry the
-  descriptive data and columns are picked from them.
 - Whether persons get `DELETE` at all, or only suppression, which is a status.
 
 Reads

@@ -3,7 +3,6 @@
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import NotFound
 from cadre.logic import coded
 from cadre.model import (
     BodyType,
@@ -30,8 +29,10 @@ async def list_body_types(
 async def write_body_type(
     conn: AsyncConnection, code: str, data: BodyTypeWrite
 ) -> tuple[BodyType, bool]:
-    """Create or replace a body type; returns it and whether it was created."""
-    row, created = await coded.upsert(conn, body_type_table, code, data.model_dump())
+    """Create a body type or change the fields the write gives."""
+    creating = not await coded.exists(conn, body_type_table, code)
+    columns = data.given(creating)
+    row, created = await coded.upsert(conn, body_type_table, code, columns)
     return BodyType(**row), created
 
 
@@ -77,15 +78,10 @@ async def list_position_types(
 async def write_position_type(
     conn: AsyncConnection, code: str, data: PositionTypeWrite
 ) -> tuple[PositionType, bool]:
-    """Create or replace a position type; returns it and whether it was created."""
-    body_type = data.body_type_code
-    if body_type is not None and not await coded.exists(
-        conn, body_type_table, body_type
-    ):
-        msg = f"No body type with code {body_type!r}"
-        raise NotFound(msg, loc=("body", "body_type_code"))
-    columns = data.model_dump()
-    columns["role"] = data.role.value
+    """Create a position type or change the fields the write gives."""
+    creating = not await coded.exists(conn, position_type_table, code)
+    columns = data.given(creating)
+    await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
     row, created = await coded.upsert(conn, position_type_table, code, columns)
     return PositionType(**row), created
 

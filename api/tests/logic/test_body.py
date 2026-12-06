@@ -89,7 +89,7 @@ async def test_write_creates_then_updates_by_key(
     assert not is_new and updated.id == created.id
     assert updated.label == "Deutsche Bundesbank"
     assert updated.seat_id == fr.id and updated.expected_size == 6
-    assert updated.body_type_code is None
+    assert updated.body_type_code == "central_bank"
     assert await get_body(conn, created.id) == updated
     assert await get_body_by_key(conn, "wikidata", "Q1") == updated
 
