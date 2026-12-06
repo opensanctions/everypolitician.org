@@ -20,6 +20,7 @@ dependencies = [
     "click >= 8.2, < 9.0",
     "followthemoney == 4.11.2",
     "rigour == 2.6.3",
+    "pyjwt >= 2.10, < 3.0",
 ]
 
 [project.scripts]

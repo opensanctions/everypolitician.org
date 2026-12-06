@@ -26,9 +26,9 @@ OpenSanctions database are built on this.
 - Resources with facts: territory, body, position, person, tenure. None on regime, rule,
   body type or position type.
 - Properties are FollowTheMoney property names: person → Person, position → Position,
-  tenure → Occupancy, body → Organization with Company properties allowed as well. Bodies
-  are not exported, so their validation need not be strict. External identifiers are not
-  facts but records.
+  tenure → Occupancy, territory → Territory (mostly names and aliases), body →
+  Organization with Company properties allowed as well. Bodies are not exported, so
+  their validation need not be strict. External identifiers are not facts but records.
 - Writes address a record and carry facts inline; the API expands them into rows on that
   record:
 
@@ -96,8 +96,6 @@ Scope and vocabulary
 - body_type and position_type: do they need names of their own at all, given most
   reconcile material for a type is the names of the positions already aligned to it? If
   they do, an alias array column rather than facts?
-- Territory properties, with no FtM schema: a fixed list in code (name, alias, weakAlias,
-  altCode), or anything a job sends?
 - Body validation: "Organization plus Company properties" as the rule, or any FtM property
   accepted on a body?
 
