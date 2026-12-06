@@ -23,16 +23,16 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
     [
         (
             "PUT",
-            "/api/v1/territories/r/rigour/de",
+            "/api/1/territories/r/rigour/de",
             {"code": "de"},
             400,
             ["body", "label"],
         ),
-        ("PUT", "/api/v1/territories/r/Rigour/de", GERMANY, 400, ["path"]),
-        ("GET", "/api/v1/territories/999", None, 404, None),
-        ("GET", "/api/v1/territories/r/rigour/xx", None, 404, None),
-        ("GET", "/api/v1/nothing", None, 404, None),
-        ("DELETE", "/api/v1/territories", None, 405, None),
+        ("PUT", "/api/1/territories/r/Rigour/de", GERMANY, 400, ["path"]),
+        ("GET", "/api/1/territories/999", None, 404, None),
+        ("GET", "/api/1/territories/r/rigour/xx", None, 404, None),
+        ("GET", "/api/1/nothing", None, 404, None),
+        ("DELETE", "/api/1/territories", None, 405, None),
     ],
 )
 @pytest.mark.asyncio
@@ -50,9 +50,9 @@ async def test_every_error_has_the_one_shape(
 
 @pytest.mark.asyncio
 async def test_conflict_names_the_record(client: AsyncClient) -> None:
-    await client.put("/api/v1/territories/r/rigour/de", json=GERMANY)
+    await client.put("/api/1/territories/r/rigour/de", json=GERMANY)
     response = await client.put(
-        "/api/v1/territories/r/rigour/fr",
+        "/api/1/territories/r/rigour/fr",
         json={
             **GERMANY,
             "code": "fr",

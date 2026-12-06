@@ -43,7 +43,7 @@ async def write(
         return
     if territory.parent is not None:
         await write(client, territory.parent, done)
-    url = f"/api/v1/territories/r/{NAMESPACE}/{territory.code}"
+    url = f"/api/1/territories/r/{NAMESPACE}/{territory.code}"
     response = await client.put(url, json=payload(territory))
     if response.status_code >= 400:
         log.error("Write failed: %s %s", territory.code, response.text)

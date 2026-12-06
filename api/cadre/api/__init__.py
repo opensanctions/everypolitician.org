@@ -5,5 +5,5 @@ from fastapi import APIRouter
 from cadre.api import territory
 from cadre.shapes.common import ERROR_RESPONSES
 
-router = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES)
+router = APIRouter(prefix="/api/1", responses=ERROR_RESPONSES)
 router.include_router(territory.router)

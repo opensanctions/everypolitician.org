@@ -50,7 +50,7 @@ survives merges and can be moved out again.
 
 Writes address record keys, never the application's IDs:
 
-    POST /api/v1/persons/r/wikidata/Q7747
+    POST /api/1/persons/r/wikidata/Q7747
     {
       "caption": "X",
       "same_as": [["zavod", "..."]],

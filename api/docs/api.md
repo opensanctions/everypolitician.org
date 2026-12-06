@@ -13,7 +13,7 @@ built. Territories are the first resource; the rules below are stated for all.
 
 Addressing
 
-- Everything sits under `/api/v1`. The OpenAPI document is at `/openapi.json`, the
+- Everything sits under `/api/1`. The OpenAPI document is at `/openapi.json`, the
   interactive docs at `/docs`.
 - Resources are plural in paths and carry integer IDs: `GET /territories/12`. The
   `ep-territory-12` form is the export's entity ID, not the API's.
