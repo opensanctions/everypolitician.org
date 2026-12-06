@@ -36,7 +36,7 @@ OpenSanctions database are built on this.
       {
         "label": "X",
         "facts": {
-          "<prop>": [{"value": "...", "rank": "primary", "source_url": "..."}]
+          "<prop>": [{"value": "...", "rank": "authority", "source_url": "..."}]
         }
       }
 
@@ -45,8 +45,9 @@ OpenSanctions database are built on this.
   of a record), never a side effect of a resource write.
 - Inline facts attach to the record the path addresses, never to the `same_as` records.
 - Fact routes: `GET` and `DELETE` on `/<resource>/r/{namespace}/{key}/facts` read and
-  retire the fact set of one record; `DELETE /facts/{id}` retires one fact, and a bulk
-  call retires a list of IDs. Retiring sets `deleted_at` and keeps the row.
+  retire the fact set of one record; `DELETE /facts/{id}` retires one fact, and
+  `POST /facts/_delete` with a list of IDs retires them all, failing the whole batch on
+  an unknown ID. Retiring sets `deleted_at` and keeps the row.
 - A job drops the values its source no longer has by diffing: it writes its facts, reads
   the facts in the response, and retires the ones it holds that it did not send. In the
   common case of an unchanged source nothing is retired.
@@ -56,15 +57,25 @@ OpenSanctions database are built on this.
 - The response to a write carries all of the resource's facts, not only those written.
 - Duplicates are accepted on write: the same value from two authors, or with two ranks,
   is two rows. Export and derivation sort them out.
-- `rank` is the quality axis: primary (a government page), secondary (Wikipedia, the
-  press), unsourced, deprecated.
+- `rank` names the kind of source, plus one verdict:
+  - `authority`: published by the body responsible for the fact (a government or
+    parliament page, an official gazette, a register, a court record);
+  - `media`: journalism (newspapers, broadcasters, news agencies);
+  - `web`: other websites, Wikipedia and Wikidata included;
+  - `research`: compiled datasets and studies, curated reference data such as rigour
+    included;
+  - `unsourced`: no source vouches for the value; the default when a write gives none;
+  - `deprecated`: known to be false, kept so that no import reinstates it.
 - A fact is identified by resource type, namespace, key, property, value, lang, source
   URL and author. Facts carry `created_at` and `updated_at`; writing a fact that
   exists bumps `updated_at` and changes nothing else. Facts are never updated
   otherwise: a replacement retires the old row and inserts a new one.
 - Known-false facts are kept with rank deprecated, so a wrong date of birth or an outdated
   QID is not reinstated when a job finds it again.
-- The author of a fact is an account, which is a user or a job.
+- The author of a fact is an account, which is a user or a job, stored as `author`. A
+  write that carries facts, and every call that retires facts, authenticates with a JWT
+  bearer token signed with the server's secret key and naming the account; that account
+  is the author. Other writes need no token.
 - `origin` stays on the fact as the mechanism that produced the value, as in zavod. Its
   vocabulary is specified with the zavod integration, not here, and is not an open
   question of this document.
@@ -80,14 +91,6 @@ from its `inceptionDate` and `dissolutionDate` facts.
 
 ## Open
 
-Fact routes
-
-- The bulk retire: `POST /facts/_delete` with a list of IDs, or another spelling; and
-  whether an unknown ID fails the batch or is skipped.
-- The author (`created_by`) before there is authentication: none, an account named by a
-  request header, or no fact writes until auth exists. A job's diff must cover only the
-  facts it holds, so it needs the author, or `origin` standing in for it.
-
 Scope and vocabulary
 
 - body_type and position_type: do they need names of their own at all, given most
@@ -97,6 +100,13 @@ Scope and vocabulary
   altCode), or anything a job sends?
 - Body validation: "Organization plus Company properties" as the rule, or any FtM property
   accepted on a body?
+
+Rank
+
+- Our own work: a value a person looked up, or a peploop finding with quoted evidence,
+  is `research`, or takes the rank of the page it cites?
+- `deprecated` shares the column with the source kinds, so a deprecated value forgets
+  where it came from. Does it move to a state of its own with the fact state?
 
 Fact state (deferred)
 
@@ -110,12 +120,12 @@ Backfill and columns (deferred)
 
 - When picking runs: on every write to the resource, on read, or as a sweep.
 - If a job sets `label` explicitly, does it override the picked label, or is the
-  explicit value just another name fact with primary rank? Whether `label` becomes
+  explicit value just another name fact with authority rank? Whether `label` becomes
   optional on create when a name fact is given.
 - Which columns are picked and which are job-set only. Candidates: label on all five
   resources, position inception and dissolution, tenure dates.
-- Does picking honour rank beyond excluding deprecated (primary beats secondary beats
-  unsourced), or only exclusion?
+- Does picking honour rank beyond excluding deprecated, as an order (authority, research,
+  media, web, unsourced?), or only exclusion?
 
 Export
 

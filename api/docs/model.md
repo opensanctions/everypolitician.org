@@ -188,7 +188,7 @@ its current holders. Used by an agentic workflow to try and extract them.
     method - how the URL was found (wikipedia reference, search result, ...), nullable
     read_at - ts, nullable
     created_at - ts
-    created_by - fk account, nullable
+    author - fk account, nullable
     updated_at - ts
 
 ### person
@@ -272,14 +272,16 @@ turns them into statements. Rules and open questions in `facts.md`.
     lang -
     source_url -
     origin - what produced the value (wikidata, geonames, manual), controlled list
-    rank - enum (primary, secondary, unsourced, deprecated)
-        # primary: e.g. a government page; secondary: Wikipedia or the press;
-        # deprecated: a value we decided we don't want, kept to suppress it
+    rank - enum (authority, media, web, research, unsourced, deprecated), default
+           unsourced
+        # the kind of source, defined in facts.md; deprecated: a value we decided we
+        # don't want, kept to suppress it
         # (unlike deleted_at, which marks a value replaced by a newer one, a
         # deprecated value must not be reinstated when an import finds it again)
     created_at - ts
     updated_at - ts, bumped when the same fact is written again
-    created_by - fk account
+    author - fk account
+        # the bare name is a deliberate exception to the _id rule
     checked_at - ts, a person confirmed the value is still true
     checked_by - fk account
     deleted_at - ts, facts are never updated: a replacement sets deleted_at and inserts

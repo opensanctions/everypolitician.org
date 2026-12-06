@@ -118,7 +118,7 @@ Position successors
 Position pages
 
 - Columns: `position_id`, `url`, `status` (`candidate`, `attached`, `rejected`,
-  `broken`; default `candidate`), `method`, `read_at`, `created_by` (not set by the API
+  `broken`; default `candidate`), `method`, `read_at`, `author` (not set by the API
   yet). The position and the URL are the page's address.
 - Writes are `PATCH /positions/r/{namespace}/{key}/pages` with the `url`, required on
   every write. The write upserts on (position, url): 201 when the page is new, 200

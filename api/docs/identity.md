@@ -54,7 +54,7 @@ Writes address record keys, never the application's IDs:
     {
       "label": "X",
       "same_as": [["zavod", "..."]],
-      "facts": {"<prop>": [{"value": "...", "rank": "primary", "source_url": "..."}]}
+      "facts": {"<prop>": [{"value": "...", "rank": "authority", "source_url": "..."}]}
     }
 
 The write follows the record to whatever resource holds it now. A key with no record
