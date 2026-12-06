@@ -2,7 +2,8 @@ from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel
-from sqlalchemy import Column, Integer, Table, Text
+from sqlalchemy import Column, Integer, Table, Text, text
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from cadre.model.base import metadata, timestamp_columns
 
@@ -21,6 +22,8 @@ account_table = Table(
     # The SHA-256 hex digest of the job secret, never the secret itself; unique, so
     # that a bearer secret resolves to one account through its index.
     Column("secret", Text, unique=True),
+    # Role slugs, which `cadre.authz` maps to permissions; there is no roles table.
+    Column("roles", ARRAY(Text), nullable=False, server_default=text("'{}'")),
     *timestamp_columns(),
 )
 
@@ -34,5 +37,6 @@ class Account(BaseModel):
     id: int
     kind: AccountKind
     email: str | None
+    roles: list[str]
     created_at: datetime
     updated_at: datetime

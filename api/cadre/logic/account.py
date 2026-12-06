@@ -5,6 +5,7 @@ A secret is shown once, when it is made; the account keeps only its SHA-256 dige
 
 import hashlib
 import secrets
+from collections.abc import Sequence
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -25,13 +26,21 @@ def hash_secret(secret: str) -> str:
 
 
 async def create_account(
-    conn: AsyncConnection, kind: AccountKind, email: str | None = None
+    conn: AsyncConnection,
+    kind: AccountKind,
+    email: str | None = None,
+    roles: Sequence[str] = (),
 ) -> tuple[Account, str]:
     """Create an account with a fresh secret; returns it and the plain secret."""
     secret = new_secret()
     stmt = (
         insert(account_table)
-        .values(kind=kind.value, email=email, secret=hash_secret(secret))
+        .values(
+            kind=kind.value,
+            email=email,
+            secret=hash_secret(secret),
+            roles=list(roles),
+        )
         .returning(account_table)
     )
     return Account(**(await conn.execute(stmt)).one()._mapping), secret
@@ -49,6 +58,22 @@ async def rotate_secret(conn: AsyncConnection, account_id: int) -> str:
     if (await conn.execute(stmt)).one_or_none() is None:
         raise NotFound(f"No account with id {account_id}")
     return secret
+
+
+async def set_roles(
+    conn: AsyncConnection, account_id: int, roles: Sequence[str]
+) -> Account:
+    """Replace an account's roles; they apply from its next request on."""
+    stmt = (
+        update(account_table)
+        .where(account_table.c.id == account_id)
+        .values(roles=list(roles))
+        .returning(account_table)
+    )
+    row = (await conn.execute(stmt)).one_or_none()
+    if row is None:
+        raise NotFound(f"No account with id {account_id}")
+    return Account(**row._mapping)
 
 
 async def get_account(conn: AsyncConnection, account_id: int) -> Account | None:

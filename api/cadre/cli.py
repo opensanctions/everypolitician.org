@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
 from cadre.app import create_app
+from cadre.authz import ROLES
 from cadre.db import get_engine
 from cadre.exc import CadreError
 from cadre.logic import account as account_logic
@@ -56,15 +57,19 @@ def in_transaction[T](func: Callable[[AsyncConnection], Awaitable[T]]) -> T:
         raise click.ClickException(exc.detail) from exc
 
 
+ROLE = click.Choice(sorted(ROLES))
+
+
 @account.command("create")
 @click.option(
     "--kind", type=click.Choice([k.value for k in AccountKind]), required=True
 )
 @click.option("--email", default=None)
-def create_account(kind: str, email: str | None) -> None:
+@click.option("--role", "roles", type=ROLE, multiple=True, help="Repeatable")
+def create_account(kind: str, email: str | None, roles: tuple[str, ...]) -> None:
     """Create an account and print its id and its secret, which is shown only once."""
     created, secret = in_transaction(
-        lambda conn: account_logic.create_account(conn, AccountKind(kind), email)
+        lambda conn: account_logic.create_account(conn, AccountKind(kind), email, roles)
     )
     click.echo(f"id: {created.id}")
     click.echo(f"secret: {secret}")
@@ -77,3 +82,14 @@ def rotate_secret(account_id: int) -> None:
     click.echo(
         in_transaction(lambda conn: account_logic.rotate_secret(conn, account_id))
     )
+
+
+@account.command("roles")
+@click.argument("account_id", type=int)
+@click.argument("roles", type=ROLE, nargs=-1, required=True)
+def set_roles(account_id: int, roles: tuple[str, ...]) -> None:
+    """Replace an account's roles with the ones given."""
+    updated = in_transaction(
+        lambda conn: account_logic.set_roles(conn, account_id, roles)
+    )
+    click.echo(f"roles: {', '.join(updated.roles)}")

@@ -35,6 +35,13 @@ class Unauthorized(CadreError):
     type = "unauthorized"
 
 
+class Forbidden(CadreError):
+    """The calling account lacks the permission the call needs."""
+
+    status = 403
+    type = "forbidden"
+
+
 class NotFound(CadreError):
     """No resource or record matches the address."""
 

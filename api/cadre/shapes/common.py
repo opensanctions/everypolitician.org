@@ -101,6 +101,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
         "description": "Malformed or integrity-violating request",
     },
     401: {"model": ErrorResponse, "description": "Missing or invalid bearer token"},
+    403: {"model": ErrorResponse, "description": "The account lacks the permission"},
     404: {"model": ErrorResponse, "description": "No such resource or record"},
     409: {"model": ErrorResponse, "description": "Record attached to another resource"},
 }

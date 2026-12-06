@@ -9,9 +9,7 @@ Routes take the caller as an injected `Account`, never as an id or a header:
 `AccountDep` where a call needs an account, `OptionalAccountDep` where only some
 writes do, in which case logic decides and raises `Unauthorized`.
 
-Role-based rules are meant to be added as further dependencies on top of
-`require_account`, for example a factory that checks `account.kind` or a role, so that
-a route asks for the rule instead of checking the account itself.
+What a caller may do is decided in `cadre.authz`, on top of the account resolved here.
 """
 
 from typing import Annotated
