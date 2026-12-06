@@ -117,7 +117,7 @@ def test_properties_are_checked_per_resource(
 async def test_an_identical_live_fact_is_bumped(
     conn: AsyncConnection, account: Account
 ) -> None:
-    other, _ = await create_account(conn, AccountKind.user)
+    other, _ = await create_account(conn, AccountKind.user, None, ["visitor"])
     territory_id = await write(conn, account, name=[{"value": "X", "rank": "web"}])
     await conn.commit()
     (first,) = (await facts_of(conn, "territory", territory_id))["name"]
@@ -216,7 +216,7 @@ async def test_retiring_needs_write_on_every_resource_of_the_batch(
     (scholz,) = (await facts_of(conn, "person", olaf.id))["name"]
     caller = None
     if caller_roles is not None:
-        caller, _ = await create_account(conn, AccountKind.job, roles=caller_roles)
+        caller, _ = await create_account(conn, AccountKind.job, None, caller_roles)
 
     with pytest.raises(error):
         await retire_facts(conn, Authz(caller), [scholz.id, germany.id])

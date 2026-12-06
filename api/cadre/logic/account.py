@@ -28,10 +28,13 @@ def hash_secret(secret: str) -> str:
 async def create_account(
     conn: AsyncConnection,
     kind: AccountKind,
-    email: str | None = None,
-    roles: Sequence[str] = (),
+    email: str | None,
+    roles: Sequence[str],
 ) -> tuple[Account, str]:
-    """Create an account with a fresh secret; returns it and the plain secret."""
+    """Create an account with a fresh secret; returns it and the plain secret.
+
+    The database refuses an account without a role.
+    """
     secret = new_secret()
     stmt = (
         insert(account_table)

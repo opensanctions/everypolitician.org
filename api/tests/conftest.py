@@ -90,7 +90,7 @@ def roles() -> list[str]:
 @pytest_asyncio.fixture
 async def credentials(conn: AsyncConnection, roles: list[str]) -> tuple[Account, str]:
     """A job account and its secret, committed so that the API sees them."""
-    created = await create_account(conn, AccountKind.job, roles=roles)
+    created = await create_account(conn, AccountKind.job, None, roles or ["visitor"])
     await conn.commit()
     return created
 
@@ -116,7 +116,9 @@ async def client_as(
         async def make(*roles: str, anonymous: bool = False) -> AsyncClient:
             headers: dict[str, str] = {}
             if not anonymous:
-                _, secret = await create_account(conn, AccountKind.job, roles=roles)
+                _, secret = await create_account(
+                    conn, AccountKind.job, None, roles or ["visitor"]
+                )
                 await conn.commit()
                 headers = bearer(secret)
             transport = ASGITransport(app=app)

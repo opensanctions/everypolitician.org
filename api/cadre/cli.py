@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
 from cadre.app import create_app
-from cadre.authz import ROLES
+from cadre.authz import ANONYMOUS, ROLES, VISITOR
 from cadre.db import get_engine
 from cadre.exc import CadreError
 from cadre.logic import account as account_logic
@@ -57,7 +57,8 @@ def in_transaction[T](func: Callable[[AsyncConnection], Awaitable[T]]) -> T:
         raise click.ClickException(exc.detail) from exc
 
 
-ROLE = click.Choice(sorted(ROLES))
+# `anonymous` is what a caller without a token holds, not a role an account can carry.
+ROLE = click.Choice(sorted(r for r in ROLES if r != ANONYMOUS))
 
 
 @account.command("create")
@@ -65,7 +66,15 @@ ROLE = click.Choice(sorted(ROLES))
     "--kind", type=click.Choice([k.value for k in AccountKind]), required=True
 )
 @click.option("--email", default=None)
-@click.option("--role", "roles", type=ROLE, multiple=True, help="Repeatable")
+@click.option(
+    "--role",
+    "roles",
+    type=ROLE,
+    multiple=True,
+    default=[VISITOR],
+    show_default=True,
+    help="Repeatable",
+)
 def create_account(kind: str, email: str | None, roles: tuple[str, ...]) -> None:
     """Create an account and print its id and its secret, which is shown only once."""
     created, secret = in_transaction(
