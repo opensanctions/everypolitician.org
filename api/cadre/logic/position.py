@@ -1,6 +1,6 @@
 """Positions: reading, writing and deleting them by record key."""
 
-from sqlalchemy import ColumnElement, delete, func, insert, select, update
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
@@ -120,28 +120,9 @@ async def write_successor(
     successor_id = await resolve_ref(conn, RESOURCE, data.successor, loc)
     if successor_id == predecessor.id:
         raise InvalidWrite("A position cannot be its own successor", loc=loc)
-    table = position_successor_table
     pair = {"predecessor_id": predecessor.id, "successor_id": successor_id}
-    stmt = select(table).where(
-        table.c.predecessor_id == predecessor.id, table.c.successor_id == successor_id
-    )
-    existing = (await conn.execute(stmt)).one_or_none()
-    columns = data.given(creating=existing is None)
-    if existing is None:
-        insert_stmt = insert(table).values(**pair, **columns).returning(table)
-        result = await conn.execute(insert_stmt)
-    else:
-        update_stmt = (
-            update(table)
-            .where(
-                table.c.predecessor_id == predecessor.id,
-                table.c.successor_id == successor_id,
-            )
-            .values(**columns, updated_at=func.now())
-            .returning(table)
-        )
-        result = await conn.execute(update_stmt)
-    return PositionSuccessor(**result.one()._mapping), existing is None
+    row, created = await coded.upsert_by(conn, position_successor_table, pair, data)
+    return PositionSuccessor(**row), created
 
 
 async def list_successors(

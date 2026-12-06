@@ -179,14 +179,16 @@ A link between a position and a URL which may describe the position, including n
 its current holders. Used by an agentic workflow to try and extract them.
 
     id - serial pk
-    position_id - fk position
+    position_id - fk position, on delete cascade
+        # pages are an internal artefact of the position and go with it
     url -
         # the same URL can link to several positions
-    status - enum (candidate, attached, rejected, broken)
-    method - how the URL was found (wikipedia reference, search result, ...)
-    read_at - ts
+        # unique (position_id, url)
+    status - enum (candidate, attached, rejected, broken), default candidate
+    method - how the URL was found (wikipedia reference, search result, ...), nullable
+    read_at - ts, nullable
     created_at - ts
-    created_by - fk account
+    created_by - fk account, nullable
     updated_at - ts
 
 ### person
@@ -298,8 +300,10 @@ A user or a job. The author of every fact and audit entry.
     id - serial pk
     kind - enum (user, job)
     email - text unique, nullable
+    secret - text, nullable
+        # a hash, never the plain secret
     created_at - ts
-    signed_in_at - ts
+    updated_at - ts
 
 Merges and splits are audit entries listing the records moved, from and to; there is no
 separate merge log.

@@ -113,6 +113,18 @@ Position successors
 - `DELETE /positions/{id}/successors/{successor_id}` answers 204, 404 when there is no
   such link. A position is not deleted while a link names it at either end.
 
+Position pages
+
+- Columns: `position_id`, `url`, `status` (`candidate`, `attached`, `rejected`,
+  `broken`; default `candidate`), `method`, `read_at`, `created_by` (not set by the API
+  yet). The position and the URL are the page's address.
+- Writes are `PATCH /positions/r/{namespace}/{key}/pages` with the `url`, required on
+  every write. The write upserts on (position, url): 201 when the page is new, 200
+  otherwise, changing only the fields given.
+- Reads: `GET /positions/{id}/pages` lists a position's pages, unpaged.
+  `GET /position-pages?status=` is the paged queue of the agentic workflow.
+- There is no delete. Deleting a position deletes its pages.
+
 Reference resources
 
 - Body types, position types, regimes and rules carry no records. Their `code` is the

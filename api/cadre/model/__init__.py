@@ -1,5 +1,6 @@
 """The database model: tables on one metadata, and a typed row model per table."""
 
+from cadre.model.account import Account, AccountKind, account_table
 from cadre.model.base import metadata
 from cadre.model.body import Body, body_table
 from cadre.model.position import (
@@ -8,6 +9,7 @@ from cadre.model.position import (
     position_successor_table,
     position_table,
 )
+from cadre.model.position_page import PageStatus, PositionPage, position_page_table
 from cadre.model.record import Record, record_table
 from cadre.model.regime import (
     PositionTypeRule,
@@ -28,10 +30,14 @@ from cadre.model.types import (
 )
 
 __all__ = [
+    "Account",
+    "AccountKind",
     "Body",
     "BodyType",
     "Level",
+    "PageStatus",
     "Position",
+    "PositionPage",
     "PositionSuccessor",
     "PositionType",
     "PositionTypeRule",
@@ -42,9 +48,11 @@ __all__ = [
     "Scope",
     "Status",
     "Territory",
+    "account_table",
     "body_table",
     "body_type_table",
     "metadata",
+    "position_page_table",
     "position_successor_table",
     "position_table",
     "position_type_rule_table",
