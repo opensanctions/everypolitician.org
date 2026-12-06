@@ -40,7 +40,16 @@ OpenSanctions database are built on this.
         }
       }
 
-  The block is additive: it adds to what is known, it does not replace it.
+  The block is additive: it adds to what is known and never retires a fact. Removing a
+  fact is a separate call on the fact routes (a `DELETE` on one fact, or on all facts
+  of a record), never a side effect of a resource write.
+- Inline facts attach to the record the path addresses, never to the `same_as` records.
+- The API cleans each value by its FtM property type. `original_value` holds the value
+  as sent unless the write gives one. A value that fails cleaning is 400 on its `loc`
+  (`["body", "facts", "<prop>", 0]`) and the write is rejected whole.
+- The response to a write carries all of the resource's facts, not only those written.
+- Duplicates are accepted on write: the same value from two authors, or with two ranks,
+  is two rows. Export and derivation sort them out.
 - `rank` is the quality axis: primary (a government page), secondary (Wikipedia, the
   press), unsourced, deprecated.
 - A fact is identified by resource type, namespace, key, property, value, lang, source
@@ -50,6 +59,9 @@ OpenSanctions database are built on this.
 - Known-false facts are kept with rank deprecated, so a wrong date of birth or an outdated
   QID is not reinstated when a job finds it again.
 - The author of a fact is an account, which is a user or a job.
+- `origin` stays on the fact as the mechanism that produced the value, as in zavod. Its
+  vocabulary is specified with the zavod integration, not here, and is not an open
+  question of this document.
 - The export turns facts into statements of one dataset, `everypolitician`.
 
 ## Backfilling columns from facts
@@ -62,6 +74,16 @@ from its `inceptionDate` and `dissolutionDate` facts.
 
 ## Open
 
+Fact routes
+
+- The path: a record is unique per resource type, so `/facts/r/{namespace}/{key}` is
+  ambiguous. The resource in the path (`/facts/r/{resource}/{namespace}/{key}`), or
+  nested under the resource (`/persons/r/{namespace}/{key}/facts`)?
+- `DELETE` on a fact: remove the row, or retire it with `deleted_at` and keep the
+  history?
+- The author before there is authentication: none, named by a header, or no fact
+  writes until auth exists.
+
 Scope and vocabulary
 
 - body_type and position_type: do they need names of their own at all, given most
@@ -72,35 +94,24 @@ Scope and vocabulary
 - Body validation: "Organization plus Company properties" as the rule, or any FtM property
   accepted on a body?
 
-Backfill and columns
+Fact state (deferred)
+
+- How a fact is retired beyond `DELETE`, and whether one author may retire another's.
+- Whether a re-sent value with another rank replaces the old fact.
+- When a job re-sends a deprecated value: dropped silently, dropped and reported in the
+  response, or the write rejected; and whether deprecation attaches to (record,
+  property, value) regardless of author, or to one fact row.
+
+Backfill and columns (deferred)
 
 - When picking runs: on every write to the resource, on read, or as a sweep.
 - If a job sets `label` explicitly, does it override the picked label, or is the
-  explicit value just another name fact with primary rank?
+  explicit value just another name fact with primary rank? Whether `label` becomes
+  optional on create when a name fact is given.
 - Which columns are picked and which are job-set only. Candidates: label on all five
   resources, position inception and dissolution, tenure dates.
 - Does picking honour rank beyond excluding deprecated (primary beats secondary beats
   unsourced), or only exclusion?
-
-Write semantics
-
-- The block is additive "in most cases": which cases are not? How does a job retire a
-  fact: a DELETE on the fact, sending it with rank deprecated, or only humans retire?
-- Can an author retire another author's fact?
-- Cleaning: does the API clean values on write by FtM property type (dates, countries) and
-  fill `original_value`, or do jobs send clean values?
-
-Known-false
-
-- When a job re-sends a deprecated value: dropped silently, dropped and reported in the
-  response, or the write rejected?
-- Is deprecation attached to (record, property, value) regardless of author, or to one
-  fact row? The fact identity above suggests the former needs its own rule.
-
-Author and origin
-
-- With `account` as author, does `origin` survive as the job's internal mechanism (as in
-  FtM), or go?
 
 Export
 
