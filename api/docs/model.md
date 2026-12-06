@@ -144,8 +144,8 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     id - serial pk
     position_type_code - fk position_type, nullable
     territory_id - fk territory
-        # always set; most positions have no body, and when body_id is set it equals
-        # the body's territory_id
+        # always set, and independent of the body's territory_id: most positions have
+        # no body, and some (diplomats) sit in a body elsewhere
     body_id - fk body, nullable
     label -
     merged_into_id - fk position, nullable
@@ -306,6 +306,5 @@ separate merge log.
 
 ## Open
 
-- Position territory with a body: does the API reject a `territory_id` that differs
-  from the body's, or copy the body's?
-- Position pages are an internal artefact: do `created_by` and `method` stay, or go?
+- Diplomats may need a second territory on position: the state they are sent to,
+  beside the state that entrusts them.
