@@ -8,8 +8,8 @@ tags: [model, schema, territory, regime, rule, position, body, person, tenure, f
 
 An early draft. Resources are named in the singular. Columns hold what logic queries
 on; facts hold descriptive and multi-valued data such as names in other languages and
-source URLs; records hold external identifiers. Resource IDs are serial per table and
-appear as `ep-<resource>-<serial>` outside. The candidate position and body types are in
+source URLs; records hold external identifiers. Resource IDs are serial per table; the
+API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position and body types are in
 `data/types.yml`, the regimes and their rules in `data/regimes/`.
 
 ## Reference data

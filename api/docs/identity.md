@@ -32,9 +32,12 @@ survives merges and can be moved out again.
   resource. A resource holds many records; one job can hold several on one resource (the
   copy of a parliamentarian from the page about one term).
 - Namespaces are many and ad hoc, not a controlled list; the API validates their format
-  only. Two are special and validate their keys: `ep`, whose keys are the integer part of
-  the application's own IDs, for writes without an external key, including UI edits; and
-  `wikidata`, whose keys must be QIDs.
+  only: a namespace is a slug, a key passes FollowTheMoney's entity ID check. Two are
+  special and validate their keys: `ep`, whose keys are the application's own IDs, for
+  writes without an external key, including UI edits; and `wikidata`, whose keys must
+  be QIDs. Every resource gets its `ep` record when it is created, so the application's
+  IDs are looked up and written to like any other key; an unknown `ep` key never
+  creates.
 - Any account can write to any namespace. Who said what is the account on the fact.
 - Facts join on (resource type, namespace, key), not on the resource row.
 - Lookup by external ID is a record lookup: "the person for Q7747".
@@ -84,9 +87,10 @@ audit-logged as one.
 
 ## IDs
 
-The application mints serial IDs per resource type: `ep-person-123`, `ep-position-123`,
-`ep-body-123`, `ep-territory-123`, `ep-tenure-123`. They are the entity IDs of the FtM
-export; the tenure is the exported Occupancy. The export writes no referents.
+The application mints serial IDs per resource type, and the API addresses resources by
+the integer. The export prefixes them, `ep-person-123`, `ep-position-123`, `ep-body-123`,
+`ep-territory-123`, `ep-tenure-123`, as the entity IDs of the FtM export; the tenure is
+the exported Occupancy. The export writes no referents.
 
 ## Open
 
@@ -102,7 +106,7 @@ Tenures
 Attach and merge rules
 
 - `same_as` naming records that sit on two different resources: merge them as a side
-  effect, or reject the write.
+  effect, or reject the write. Rejected with 409 until decided.
 - Who may split: humans only, or jobs too.
 - Territory merges: what the hierarchy expansion checks. Position merges beyond the block
   list: same territory, same body, type mismatch.
