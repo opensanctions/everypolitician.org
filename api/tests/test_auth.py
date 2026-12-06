@@ -66,6 +66,7 @@ async def test_a_secret_or_a_jwt_names_the_account(
         ),
         ("/optional", lambda id, secret: bearer(issue_token(id + 1)), None),
         ("/optional", lambda id, secret: bearer(issue_token(id)), ""),
+        ("/optional", lambda id, secret: bearer(issue_token(id)), "short-key"),
     ],
     ids=[
         "missing",
@@ -76,6 +77,7 @@ async def test_a_secret_or_a_jwt_names_the_account(
         "jwt-wrong-signature",
         "jwt-unknown-account",
         "jwt-empty-key",
+        "jwt-short-key",
     ],
 )
 @pytest.mark.asyncio
@@ -118,9 +120,10 @@ async def test_secrets_work_without_a_key_and_rotation_replaces_them(
     assert stored == hash_secret(rotated)
 
 
-def test_no_jwt_is_issued_without_a_secret_key(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("key", ["", "short-key"])
+def test_no_jwt_is_issued_without_a_usable_secret_key(
+    monkeypatch: pytest.MonkeyPatch, key: str
 ) -> None:
-    monkeypatch.setattr(settings, "SECRET_KEY", "")
+    monkeypatch.setattr(settings, "SECRET_KEY", key)
     with pytest.raises(ValueError):
         issue_token(1)

@@ -3,7 +3,7 @@
 Two kinds of credential arrive as `Authorization: Bearer <token>`. A job secret starts
 with `cadre_` and is looked up by its digest. Anything else is an HS256 JWT signed with
 `CADRE_SECRET_KEY`, naming the account as `sub`; the API verifies JWTs but does not
-issue them. Both resolve to the same `Account`.
+issue them, and refuses all of them while the key is unset or shorter than 32 chars. Both resolve to the same `Account`.
 
 Routes take the caller as an injected `Account`, never as an id or a header:
 `AccountDep` where a call needs an account, `OptionalAccountDep` where an anonymous
@@ -26,29 +26,39 @@ from cadre.logic import account as account_logic
 from cadre.model import Account
 
 ALGORITHM = "HS256"
+# HS256 is only as strong as its key; a shorter one counts as no key at all.
+MIN_KEY_LENGTH = 32
 
 bearer = HTTPBearer(auto_error=False)
+
+
+def jwt_key() -> str | None:
+    """Return the key JWTs are signed with, or None while none is set or it is too short."""
+    key = settings.SECRET_KEY
+    return key if len(key) >= MIN_KEY_LENGTH else None
 
 
 def issue_token(account_id: int) -> str:
     """Sign a JWT naming an account.
 
-    Tokens carry no expiry. Raises `ValueError` while no secret key is set.
+    Tokens carry no expiry. Raises `ValueError` while no usable secret key is set.
     """
-    if not settings.SECRET_KEY:
-        raise ValueError("CADRE_SECRET_KEY is not set")
+    key = jwt_key()
+    if key is None:
+        raise ValueError(f"CADRE_SECRET_KEY is unset or under {MIN_KEY_LENGTH} chars")
     claims = {"sub": str(account_id)}
-    return jwt.encode(claims, settings.SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(claims, key, algorithm=ALGORITHM)
 
 
 def read_token(token: str) -> int:
     """Return the account id a JWT names, or raise `Unauthorized`."""
-    if not settings.SECRET_KEY:
-        raise Unauthorized("JWTs are not accepted: no secret key is set")
+    key = jwt_key()
+    if key is None:
+        raise Unauthorized("JWTs are not accepted: no usable secret key is set")
     try:
         claims = jwt.decode(
             token,
-            settings.SECRET_KEY,
+            key,
             algorithms=[ALGORITHM],
             options={"require": ["sub"]},
         )
