@@ -45,6 +45,9 @@ Dates
 - `startDate`, `endDate` and the term and declaration dates are Occupancy facts. The
   date columns are picked from them (`facts.md`): rank only excludes deprecated
   values, it is not an order of trust. Tenure dates are the first picked columns.
+- `status` is picked too: `unknown` is overwritten with `current` or `ended` when the
+  dates allow it (`logic.md`). Exposure uses tenures with or without dates
+  (`exposure.md`).
 
 Succession
 

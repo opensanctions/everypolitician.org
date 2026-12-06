@@ -62,15 +62,15 @@ search:
   position a very strong candidate. A position type query where another country has a
   position of the same name linked to that type is good intel.
 - Storage in its own table (resource type, resource ID, indexed text) with several
-  full-text indexes, written by a FastAPI background task after content writes, or
-  inline. Each domain object might expose an `index_data()` method that yields its
+  full-text indexes, updated on every content write, perhaps in a FastAPI background
+  task (`logic.md`). Each domain object might expose an `index_data()` method that yields its
   rows.
 
 Recall and precision are tested and measured.
 
 ## Open
 
-- Background task or inline indexing.
+- Background task or inline indexing, within the update on write.
 - `index_data()` on the domain objects, or a separate indexer per resource.
 - How the territory hierarchy enters the filter.
 - Ranking: full-text rank alone, or combined with adjacency and territory boosts.
