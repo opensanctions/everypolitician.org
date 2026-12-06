@@ -39,7 +39,8 @@ position_page_table = Table(
     # How the URL was found: a Wikipedia reference, a search result.
     Column("method", Text),
     Column("read_at", DateTime(timezone=True)),
-    Column("created_by", Integer, ForeignKey("account.id")),
+    # The bare name is a deliberate exception to the `_id` rule for foreign keys.
+    Column("author", Integer, ForeignKey("account.id")),
     *timestamp_columns(),
     UniqueConstraint("position_id", "url"),
 )
@@ -54,6 +55,6 @@ class PositionPage(BaseModel):
     status: PageStatus
     method: str | None
     read_at: datetime | None
-    created_by: int | None
+    author: int | None
     created_at: datetime
     updated_at: datetime

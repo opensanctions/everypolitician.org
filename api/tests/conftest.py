@@ -4,6 +4,9 @@ from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 os.environ.setdefault("CADRE_DATABASE_URL", "postgresql+asyncpg://localhost/cadre_test")
+os.environ.setdefault(
+    "CADRE_SECRET_KEY", "test-secret-key-long-enough-for-hs256-signing"
+)
 
 import pytest
 import pytest_asyncio
@@ -16,10 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from cadre import settings
 from cadre.app import create_app
 from cadre.db import get_engine
+from cadre.logic.account import create_account
 from cadre.logic.regime import write_regime, write_rule
 from cadre.logic.territory import write_territory
 from cadre.logic.types import write_body_type, write_position_type
-from cadre.model import Level, Role, Scope, metadata
+from cadre.model import Account, AccountKind, Level, Role, Scope, metadata
 from cadre.shapes.common import RecordRef
 from cadre.shapes.regime import RegimeWrite, RuleLink, RuleWrite
 from cadre.shapes.territory import TerritoryWrite
@@ -64,6 +68,25 @@ async def client() -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=create_app())
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+
+
+@pytest_asyncio.fixture
+async def credentials(conn: AsyncConnection) -> tuple[Account, str]:
+    """A job account and its secret, committed so that the API sees them."""
+    created = await create_account(conn, AccountKind.job)
+    await conn.commit()
+    return created
+
+
+@pytest.fixture
+def account(credentials: tuple[Account, str]) -> Account:
+    return credentials[0]
+
+
+@pytest.fixture
+def token(credentials: tuple[Account, str]) -> str:
+    """The account's job secret, to send as bearer token."""
+    return credentials[1]
 
 
 @pytest_asyncio.fixture

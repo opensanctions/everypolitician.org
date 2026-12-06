@@ -28,6 +28,13 @@ class InvalidWrite(CadreError):
     type = "invalid"
 
 
+class Unauthorized(CadreError):
+    """The call needs an account, and its bearer token is missing or not valid."""
+
+    status = 401
+    type = "unauthorized"
+
+
 class NotFound(CadreError):
     """No resource or record matches the address."""
 

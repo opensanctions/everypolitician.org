@@ -51,6 +51,21 @@ Writes
   still refers to the resource (a child territory, a body in it, a regime it issues),
   by ID or by one of its records (a tenure naming a person).
 
+Authentication
+
+- A call that needs an account sends `Authorization: Bearer <token>`. Only fact
+  writes need one; every other route is open.
+- A token starting with `cadre_` is a job secret: `cadre_` and 32 random bytes,
+  stored only as its SHA-256 digest in `account.secret`. Any other token is an HS256
+  JWT signed with the server's `CADRE_SECRET_KEY` and naming the account as `sub`. The
+  API verifies JWTs but does not issue them. Both kinds resolve to the same account.
+- A missing or malformed token, an unknown secret, a JWT that fails verification or
+  names no account, or any JWT while no secret key is set, is 401. An empty key does
+  not affect secrets.
+- `cadre account create --kind job [--email ...]` makes an account and prints its id
+  and its secret, once. `cadre account rotate <id>` replaces the secret and prints the
+  new one; the old one stops working.
+
 Reads
 
 - Every read includes the resource's `records`, each with `created_at` and
@@ -75,7 +90,7 @@ Errors
   breaking an integrity rule: a code already in use, a territory as its own parent, a
   key that fails the format check. 404 is an address nothing matches. 409 is a record
   held by another resource. 405 is the wrong method. 500 says nothing beyond "internal
-  server error".
+  server error". 401 is a call that needs an account and has no valid bearer token.
 
 Territories
 
@@ -174,6 +189,10 @@ Reference resources
   longer list.
 
 ## Open
+
+Authentication
+
+- JWT expiry and revocation: JWTs carry no expiry for now.
 
 Writes
 

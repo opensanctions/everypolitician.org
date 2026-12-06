@@ -1,11 +1,19 @@
 """Command line entry point."""
 
+import asyncio
+from collections.abc import Awaitable, Callable
+
 import click
 import uvicorn
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
 from cadre.app import create_app
+from cadre.db import get_engine
+from cadre.exc import CadreError
+from cadre.logic import account as account_logic
 from cadre.logs import configure_logging
+from cadre.model import AccountKind
 
 
 @click.group()
@@ -27,3 +35,45 @@ def serve(host: str, port: int) -> None:
         server_header=False,
     )
     uvicorn.Server(config).run()
+
+
+@cli.group()
+def account() -> None:
+    """Manage the accounts that author facts, and their secrets."""
+
+
+def in_transaction[T](func: Callable[[AsyncConnection], Awaitable[T]]) -> T:
+    async def run() -> T:
+        try:
+            async with get_engine().begin() as conn:
+                return await func(conn)
+        finally:
+            await get_engine().dispose()
+
+    try:
+        return asyncio.run(run())
+    except CadreError as exc:
+        raise click.ClickException(exc.detail) from exc
+
+
+@account.command("create")
+@click.option(
+    "--kind", type=click.Choice([k.value for k in AccountKind]), required=True
+)
+@click.option("--email", default=None)
+def create_account(kind: str, email: str | None) -> None:
+    """Create an account and print its id and its secret, which is shown only once."""
+    created, secret = in_transaction(
+        lambda conn: account_logic.create_account(conn, AccountKind(kind), email)
+    )
+    click.echo(f"id: {created.id}")
+    click.echo(f"secret: {secret}")
+
+
+@account.command("rotate")
+@click.argument("account_id", type=int)
+def rotate_secret(account_id: int) -> None:
+    """Replace an account's secret and print the new one; the old one stops working."""
+    click.echo(
+        in_transaction(lambda conn: account_logic.rotate_secret(conn, account_id))
+    )
