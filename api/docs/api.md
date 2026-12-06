@@ -106,8 +106,8 @@ Territories
 - Columns: `code`, `label`, `level` (rigour's six plus `submunicipal`), `is_country`,
   `status` (`active`, `dissolved`, `historical`), `population`, `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
   all of rigour's territories with their Wikidata QID as a second record, and
-  rigour's names as facts of rank `research`: the name as `name`, the full name and
-  strong names as `alias`, the weak names as `weakAlias`. rigour is the truth for
+  rigour's names as facts of rank `research`: the name and the full name as `name`,
+  the strong names as `alias`, the weak names as `weakAlias`. rigour is the truth for
   territory names: after each write the job retires every live fact of those three
   properties that the write didn't send, whoever wrote it, and leaves other
   properties alone.

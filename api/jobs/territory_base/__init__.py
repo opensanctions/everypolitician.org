@@ -50,8 +50,8 @@ def names(territory: Territory) -> dict[str, list[str]]:
     """Return the territory's names by FtM property, each value once."""
     strong, weak = rigour_names().get(territory.code, ([], []))
     by_prop = {
-        "name": [territory.name],
-        "alias": [territory.full_name, *strong],
+        "name": [territory.name, territory.full_name],
+        "alias": strong,
         "weakAlias": weak,
     }
     return {
