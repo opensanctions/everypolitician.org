@@ -1,7 +1,7 @@
 """Load rigour's territory set into cadre through the API.
 
-Every territory becomes a fixed territory addressed by the `rigour` namespace, with its
-Wikidata QID attached as a second record. Parents are written before their children.
+Every territory is addressed by the `rigour` namespace, with its Wikidata QID attached
+as a second record. Parents are written before their children.
 Re-running the job updates what changed and leaves the rest alone.
 """
 
@@ -26,7 +26,6 @@ def payload(territory: Territory) -> dict[str, Any]:
         "label": territory.name,
         "level": territory.level,
         "is_country": territory.is_country,
-        "is_fixed": True,
         "status": "historical" if territory.is_historical else "active",
         "same_as": [{"namespace": "wikidata", "key": territory.qid}],
     }

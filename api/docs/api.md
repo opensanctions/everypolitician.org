@@ -69,8 +69,7 @@ Errors
 Territories
 
 - Columns: `code`, `label`, `level` (rigour's six plus `submunicipal`), `is_country`,
-  `is_fixed` (controlled by rigour), `status` (`active`, `dissolved`, `historical`),
-  `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
+  `status` (`active`, `dissolved`, `historical`), `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
   all of rigour's territories with their Wikidata QID as a second record.
 
 Reference resources

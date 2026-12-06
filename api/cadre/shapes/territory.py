@@ -13,8 +13,6 @@ class TerritoryWrite(BaseModel):
     label: str = Field(examples=["Baden-Württemberg"])
     level: Level
     is_country: bool = False
-    # Controlled by rigour: never merged away, its code is rigour's.
-    is_fixed: bool = False
     status: Status = Status.active
     parent: RecordRef | None = None
     # Further records to attach to the territory this write addresses.

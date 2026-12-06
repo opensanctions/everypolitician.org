@@ -35,7 +35,6 @@ territory_table = Table(
     Column("code", Text, unique=True),
     Column("label", Text, nullable=False),
     Column("level", Text, nullable=False),
-    Column("is_fixed", Boolean, nullable=False),
     Column("is_country", Boolean, nullable=False),
     Column("parent_id", Integer, ForeignKey("territory.id"), index=True),
     Column("status", Text, nullable=False),
@@ -50,7 +49,6 @@ class Territory(BaseModel):
     code: str | None
     label: str
     level: Level
-    is_fixed: bool
     is_country: bool
     parent_id: int | None
     status: Status

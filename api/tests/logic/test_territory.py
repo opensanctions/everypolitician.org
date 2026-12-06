@@ -33,7 +33,6 @@ async def test_write_creates_territory_with_its_records(conn: AsyncConnection) -
     territory, created = await write_territory(conn, "rigour", "de", germany())
     assert created
     assert territory.code == "de"
-    assert territory.is_fixed is False
     assert territory.status == Status.active
     read = await read_territory(conn, territory)
     assert {(r.namespace, r.key) for r in read.records} == {

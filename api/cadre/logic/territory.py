@@ -82,7 +82,6 @@ async def write_territory(
         "label": data.label,
         "level": data.level.value,
         "is_country": data.is_country,
-        "is_fixed": data.is_fixed,
         "status": data.status.value,
         "parent_id": parent_id,
     }

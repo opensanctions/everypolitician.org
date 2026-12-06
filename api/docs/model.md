@@ -24,7 +24,6 @@ Wikidata and other sources.
         # rigour codes only; finer units have none
     label - default label
     level - enum from rigour.territory.levels, plus submunicipal
-    is_fixed - bool: is this territory controlled by rigour
     is_country - bool
     parent_id - fk territory
     merged_into - fk territory, nullable

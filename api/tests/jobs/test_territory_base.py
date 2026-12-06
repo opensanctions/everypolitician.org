@@ -15,7 +15,7 @@ async def test_job_loads_rigour_territories_once(client: AsyncClient) -> None:
     de = (await client.get("/api/1/territories/r/rigour/de")).json()
     bw = (await client.get("/api/1/territories/r/rigour/de-bw")).json()
     assert bw["parent_id"] == de["id"]
-    assert bw["level"] == "regional" and bw["is_fixed"] is True
+    assert bw["level"] == "regional"
     assert {"namespace": "wikidata", "key": "Q985"} in [
         {"namespace": r["namespace"], "key": r["key"]} for r in bw["records"]
     ]
