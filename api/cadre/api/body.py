@@ -2,10 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import OptionalAccountDep
 from cadre.db import ConnDep
 from cadre.logic import body as logic
-from cadre.shapes.body import BodyRead, BodyWrite
+from cadre.model import body_table
+from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
 from cadre.shapes.common import Page
 
 router = APIRouter(prefix="/bodies", tags=["Bodies"])
@@ -39,12 +42,12 @@ async def list_bodies(
 
 
 @router.get("/{body_id}", summary="Get a body by id")
-async def get_body(conn: ConnDep, body_id: int) -> BodyRead:
+async def get_body(conn: ConnDep, body_id: int) -> BodyDetail:
     return await logic.read_body(conn, await logic.get_body(conn, body_id))
 
 
 @router.get("/r/{namespace}/{key}", summary="Get a body by record key")
-async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyRead:
+async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyDetail:
     body = await logic.get_body_by_key(conn, namespace, key)
     return await logic.read_body(conn, body)
 
@@ -52,12 +55,17 @@ async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyRead:
 @router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a body by record key",
-    responses={status.HTTP_201_CREATED: {"model": BodyRead}},
+    responses={status.HTTP_201_CREATED: {"model": BodyDetail}},
 )
 async def write_body(
-    conn: ConnDep, namespace: str, key: str, data: BodyWrite, response: Response
-) -> BodyRead:
-    body, created = await logic.write_body(conn, namespace, key, data)
+    conn: ConnDep,
+    namespace: str,
+    key: str,
+    data: BodyWrite,
+    response: Response,
+    account: OptionalAccountDep,
+) -> BodyDetail:
+    body, created = await logic.write_body(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
@@ -81,3 +89,6 @@ async def delete_body_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     body = await logic.get_body_by_key(conn, namespace, key)
     await logic.delete_body(conn, body.id)
     await conn.commit()
+
+
+add_fact_routes(router, body_table)

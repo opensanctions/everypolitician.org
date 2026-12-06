@@ -99,6 +99,15 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
         ),
         ("DELETE", "/api/1/territories/r/rigour/xx", None, 404, None),
         ("GET", "/api/1/rules/NOTHING", None, 404, None),
+        (
+            "PATCH",
+            "/api/1/territories/r/rigour/de",
+            {**GERMANY, "facts": {"name": [{"value": "Germany"}]}},
+            401,
+            None,
+        ),
+        ("DELETE", "/api/1/facts/1", None, 401, None),
+        ("GET", "/api/1/territories/r/rigour/xx/facts", None, 404, ["path"]),
         ("DELETE", "/api/1/regimes/NOTHING", None, 404, None),
     ],
 )

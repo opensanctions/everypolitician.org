@@ -3,6 +3,7 @@
 from cadre.model.account import Account, AccountKind, account_table
 from cadre.model.base import metadata
 from cadre.model.body import Body, body_table
+from cadre.model.fact import Fact, Rank, fact_table
 from cadre.model.person import Person, person_table
 from cadre.model.position import (
     Position,
@@ -36,6 +37,7 @@ __all__ = [
     "AccountKind",
     "Body",
     "BodyType",
+    "Fact",
     "Level",
     "PageStatus",
     "Person",
@@ -44,6 +46,7 @@ __all__ = [
     "PositionSuccessor",
     "PositionType",
     "PositionTypeRule",
+    "Rank",
     "Record",
     "Regime",
     "Role",
@@ -56,6 +59,7 @@ __all__ = [
     "account_table",
     "body_table",
     "body_type_table",
+    "fact_table",
     "metadata",
     "person_table",
     "position_page_table",

@@ -2,12 +2,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import OptionalAccountDep
 from cadre.db import ConnDep
 from cadre.logic import position as logic
-from cadre.model import PositionSuccessor
+from cadre.model import PositionSuccessor, position_table
 from cadre.shapes.common import Page
-from cadre.shapes.position import PositionRead, PositionWrite, SuccessorWrite
+from cadre.shapes.position import (
+    PositionDetail,
+    PositionRead,
+    PositionWrite,
+    SuccessorWrite,
+)
 
 router = APIRouter(prefix="/positions", tags=["Positions"])
 
@@ -44,13 +51,15 @@ async def list_positions(
 
 
 @router.get("/{position_id}", summary="Get a position by id")
-async def get_position(conn: ConnDep, position_id: int) -> PositionRead:
+async def get_position(conn: ConnDep, position_id: int) -> PositionDetail:
     position = await logic.get_position(conn, position_id)
     return await logic.read_position(conn, position)
 
 
 @router.get("/r/{namespace}/{key}", summary="Get a position by record key")
-async def get_position_by_key(conn: ConnDep, namespace: str, key: str) -> PositionRead:
+async def get_position_by_key(
+    conn: ConnDep, namespace: str, key: str
+) -> PositionDetail:
     position = await logic.get_position_by_key(conn, namespace, key)
     return await logic.read_position(conn, position)
 
@@ -58,12 +67,17 @@ async def get_position_by_key(conn: ConnDep, namespace: str, key: str) -> Positi
 @router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a position by record key",
-    responses={status.HTTP_201_CREATED: {"model": PositionRead}},
+    responses={status.HTTP_201_CREATED: {"model": PositionDetail}},
 )
 async def write_position(
-    conn: ConnDep, namespace: str, key: str, data: PositionWrite, response: Response
-) -> PositionRead:
-    position, created = await logic.write_position(conn, namespace, key, data)
+    conn: ConnDep,
+    namespace: str,
+    key: str,
+    data: PositionWrite,
+    response: Response,
+    account: OptionalAccountDep,
+) -> PositionDetail:
+    position, created = await logic.write_position(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
@@ -124,3 +138,6 @@ async def write_successor(
 async def delete_successor(conn: ConnDep, position_id: int, successor_id: int) -> None:
     await logic.delete_successor(conn, position_id, successor_id)
     await conn.commit()
+
+
+add_fact_routes(router, position_table)

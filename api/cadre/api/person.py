@@ -1,10 +1,13 @@
 from fastapi import APIRouter, Response, status
 
+from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import OptionalAccountDep
 from cadre.db import ConnDep
 from cadre.logic import person as logic
+from cadre.model import person_table
 from cadre.shapes.common import Page
-from cadre.shapes.person import PersonRead, PersonWrite
+from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
 router = APIRouter(prefix="/persons", tags=["Persons"])
 
@@ -19,13 +22,13 @@ async def list_persons(
 
 
 @router.get("/{person_id}", summary="Get a person by id")
-async def get_person(conn: ConnDep, person_id: int) -> PersonRead:
+async def get_person(conn: ConnDep, person_id: int) -> PersonDetail:
     person = await logic.get_person(conn, person_id)
     return await logic.read_person(conn, person)
 
 
 @router.get("/r/{namespace}/{key}", summary="Get a person by record key")
-async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonRead:
+async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonDetail:
     person = await logic.get_person_by_key(conn, namespace, key)
     return await logic.read_person(conn, person)
 
@@ -33,12 +36,17 @@ async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonRe
 @router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a person by record key",
-    responses={status.HTTP_201_CREATED: {"model": PersonRead}},
+    responses={status.HTTP_201_CREATED: {"model": PersonDetail}},
 )
 async def write_person(
-    conn: ConnDep, namespace: str, key: str, data: PersonWrite, response: Response
-) -> PersonRead:
-    person, created = await logic.write_person(conn, namespace, key, data)
+    conn: ConnDep,
+    namespace: str,
+    key: str,
+    data: PersonWrite,
+    response: Response,
+    account: OptionalAccountDep,
+) -> PersonDetail:
+    person, created = await logic.write_person(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
@@ -64,3 +72,6 @@ async def delete_person_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     person = await logic.get_person_by_key(conn, namespace, key)
     await logic.delete_person(conn, person.id)
     await conn.commit()
+
+
+add_fact_routes(router, person_table)

@@ -2,6 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.record import (
     delete_resource,
     find_target,
@@ -9,10 +10,9 @@ from cadre.logic.record import (
     get_resource_by_key,
     page_resources,
     records_for,
-    save_resource,
 )
-from cadre.model import Person, person_table
-from cadre.shapes.person import PersonRead, PersonWrite
+from cadre.model import Account, Person, person_table
+from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
 RESOURCE = person_table.name
 
@@ -33,13 +33,25 @@ async def list_persons(
 
 
 async def write_person(
-    conn: AsyncConnection, namespace: str, key: str, data: PersonWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: PersonWrite,
+    account: Account | None = None,
 ) -> tuple[Person, bool]:
     """Create or update the person holding a record; returns it and whether created."""
     existing_id = await find_target(conn, person_table, namespace, key, data.same_as)
     columns = data.given(creating=existing_id is None)
-    row, created = await save_resource(
-        conn, person_table, existing_id, columns, namespace, key, data.same_as
+    row, created = await save_with_facts(
+        conn,
+        person_table,
+        existing_id,
+        columns,
+        namespace,
+        key,
+        data.same_as,
+        data.facts,
+        account,
     )
     return Person(**row), created
 
@@ -57,5 +69,8 @@ async def read_persons(
     return [PersonRead.of(p, records[p.id]) for p in persons]
 
 
-async def read_person(conn: AsyncConnection, person: Person) -> PersonRead:
-    return (await read_persons(conn, [person]))[0]
+async def read_person(conn: AsyncConnection, person: Person) -> PersonDetail:
+    """Build the read shape of one person, with its live facts."""
+    read = (await read_persons(conn, [person]))[0]
+    facts = await facts_of(conn, RESOURCE, person.id)
+    return PersonDetail(**read.model_dump(), facts=facts)

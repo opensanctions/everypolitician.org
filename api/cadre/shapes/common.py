@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from cadre.exc import InvalidWrite
+from cadre.shapes.fact import FactsWrite
 
 
 class RecordRef(BaseModel):
@@ -55,6 +56,18 @@ class WriteModel(BaseModel):
                 value = [v.value if isinstance(v, StrEnum) else v for v in value]
             values[name] = value
         return values
+
+
+class ResourceWrite(WriteModel):
+    """The body of a write to a record-addressed resource."""
+
+    APPLIED = frozenset({"same_as", "facts"})
+
+    # Further records to attach to the resource this write addresses.
+    same_as: list[RecordRef] = Field(default_factory=list)
+    # Facts to add to the record this write addresses, never to `same_as`; a write
+    # that carries them needs a bearer token.
+    facts: FactsWrite | None = None
 
 
 class Page[T](BaseModel):

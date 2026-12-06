@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic import coded
+from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.record import (
     delete_resource,
     find_target,
@@ -15,9 +16,9 @@ from cadre.logic.record import (
     records_for,
     resolve_ref,
     resolve_refs,
-    save_resource,
 )
 from cadre.model import (
+    Account,
     Position,
     PositionSuccessor,
     body_table,
@@ -26,7 +27,12 @@ from cadre.model import (
     position_type_table,
     territory_table,
 )
-from cadre.shapes.position import PositionRead, PositionWrite, SuccessorWrite
+from cadre.shapes.position import (
+    PositionDetail,
+    PositionRead,
+    PositionWrite,
+    SuccessorWrite,
+)
 
 RESOURCE = position_table.name
 
@@ -71,7 +77,11 @@ async def list_positions(
 
 
 async def write_position(
-    conn: AsyncConnection, namespace: str, key: str, data: PositionWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: PositionWrite,
+    account: Account | None = None,
 ) -> tuple[Position, bool]:
     """Create or update the position holding a record; returns it and whether created.
 
@@ -86,8 +96,16 @@ async def write_position(
     }
     await resolve_refs(conn, columns, refs)
     await coded.check_codes(conn, columns, {"position_type_code": position_type_table})
-    row, created = await save_resource(
-        conn, position_table, existing_id, columns, namespace, key, data.same_as
+    row, created = await save_with_facts(
+        conn,
+        position_table,
+        existing_id,
+        columns,
+        namespace,
+        key,
+        data.same_as,
+        data.facts,
+        account,
     )
     return Position(**row), created
 
@@ -105,8 +123,11 @@ async def read_positions(
     return [PositionRead.of(p, records[p.id]) for p in positions]
 
 
-async def read_position(conn: AsyncConnection, position: Position) -> PositionRead:
-    return (await read_positions(conn, [position]))[0]
+async def read_position(conn: AsyncConnection, position: Position) -> PositionDetail:
+    """Build the read shape of one position, with its live facts."""
+    read = (await read_positions(conn, [position]))[0]
+    facts = await facts_of(conn, RESOURCE, position.id)
+    return PositionDetail(**read.model_dump(), facts=facts)
 
 
 async def write_successor(

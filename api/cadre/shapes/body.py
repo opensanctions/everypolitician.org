@@ -5,10 +5,11 @@ from collections.abc import Sequence
 from pydantic import Field
 
 from cadre.model import Body, Record, Status
-from cadre.shapes.common import RecordRead, RecordRef, WriteModel
+from cadre.shapes.common import RecordRead, RecordRef, ResourceWrite
+from cadre.shapes.fact import FactsRead
 
 
-class BodyWrite(WriteModel):
+class BodyWrite(ResourceWrite):
     REQUIRED = frozenset({"label", "territory"})
 
     label: str | None = Field(default=None, examples=["Deutsche Bundesbank"])
@@ -21,8 +22,6 @@ class BodyWrite(WriteModel):
     parent: RecordRef | None = None
     status: Status | None = Status.active
     expected_size: int | None = Field(default=None, ge=0)
-    # Further records to attach to the body this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
 
 
 class BodyRead(Body):
@@ -35,3 +34,9 @@ class BodyRead(Body):
             **body.model_dump(),
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class BodyDetail(BodyRead):
+    """A body with its live facts, as single reads and writes answer."""
+
+    facts: FactsRead

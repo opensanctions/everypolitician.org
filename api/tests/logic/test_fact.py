@@ -1,0 +1,227 @@
+from collections.abc import Sequence
+from typing import Any
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.account import create_account
+from cadre.logic.fact import (
+    clean_facts,
+    facts_of,
+    get_property,
+    list_record_facts,
+    retire_facts,
+    retire_record_facts,
+)
+from cadre.logic.territory import get_territory_by_key, write_territory
+from cadre.model import Account, AccountKind, Level, Rank, territory_table
+from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactsRead, FactWrite
+from cadre.shapes.territory import TerritoryWrite
+
+
+def facts(**props: Sequence[str | dict[str, Any]]) -> dict[str, list[FactWrite]]:
+    return {
+        name: [
+            FactWrite(value=v) if isinstance(v, str) else FactWrite(**v) for v in values
+        ]
+        for name, values in props.items()
+    }
+
+
+async def write(
+    conn: AsyncConnection,
+    account: Account,
+    namespace: str = "rigour",
+    key: str = "de",
+    **props: Sequence[str | dict[str, Any]],
+) -> int:
+    data = TerritoryWrite(
+        label="Germany",
+        level=Level.national,
+        same_as=[RecordRef(namespace="wikidata", key="Q183")],
+        facts=facts(**props),
+    )
+    territory, _ = await write_territory(conn, namespace, key, data, account)
+    return territory.id
+
+
+def values(read: FactsRead) -> dict[str, list[str]]:
+    return {prop: [f.value for f in found] for prop, found in read.items()}
+
+
+@pytest.mark.parametrize(
+    ("prop", "sent", "value"),
+    [
+        ("country", {"value": "Germany"}, "de"),
+        ("name", {"value": "  Baden  Württemberg "}, "Baden Württemberg"),
+        ("country", {"value": "de", "original_value": "Deutschland"}, "de"),
+        ("sourceUrl", {"value": "example.org"}, "http://example.org/"),
+    ],
+)
+def test_values_are_cleaned_and_keep_what_was_sent(
+    prop: str, sent: dict[str, Any], value: str
+) -> None:
+    (row,) = clean_facts("territory", facts(**{prop: [sent]}))
+    assert row["value"] == value
+    assert row["original_value"] == sent.get("original_value", sent["value"])
+    assert row["rank"] == Rank.unsourced
+
+
+@pytest.mark.asyncio
+async def test_a_value_that_fails_cleaning_rejects_the_write(
+    conn: AsyncConnection, account: Account
+) -> None:
+    with pytest.raises(InvalidWrite) as raised:
+        await write(conn, account, country=["de", "Atlantis"])
+    assert raised.value.loc == ("body", "facts", "country", 1)
+    await conn.rollback()
+    with pytest.raises(NotFound):
+        await get_territory_by_key(conn, "rigour", "de")
+
+
+@pytest.mark.parametrize(
+    ("resource", "prop", "allowed"),
+    [
+        ("territory", "weakAlias", True),
+        ("territory", "partOf", False),
+        ("territory", "birthDate", False),
+        ("body", "name", True),
+        ("body", "capital", True),
+        ("body", "birthDate", False),
+        ("body", "parent", False),
+        ("position", "inceptionDate", True),
+        ("position", "holders", False),
+        ("person", "birthDate", True),
+        ("person", "capital", False),
+        ("tenure", "sourceUrl", True),
+        ("tenure", "holder", False),
+    ],
+)
+def test_properties_are_checked_per_resource(
+    resource: str, prop: str, allowed: bool
+) -> None:
+    if allowed:
+        assert get_property(resource, prop).name == prop
+    else:
+        with pytest.raises(InvalidWrite) as raised:
+            get_property(resource, prop)
+        assert raised.value.loc == ("body", "facts", prop)
+
+
+@pytest.mark.asyncio
+async def test_an_identical_live_fact_is_bumped(
+    conn: AsyncConnection, account: Account
+) -> None:
+    other, _ = await create_account(conn, AccountKind.user)
+    territory_id = await write(conn, account, name=[{"value": "X", "rank": "web"}])
+    await conn.commit()
+    (first,) = (await facts_of(conn, "territory", territory_id))["name"]
+
+    resent = {"value": "X", "rank": "authority", "origin": "manual"}
+    await write(conn, account, name=[resent])
+    await conn.commit()
+    (bumped,) = (await facts_of(conn, "territory", territory_id))["name"]
+    assert bumped.id == first.id and bumped.created_at == first.created_at
+    assert bumped.updated_at > first.updated_at
+    assert bumped.rank == Rank.web and bumped.origin is None
+
+    await write(conn, account, name=[{"value": "X", "lang": "deu"}])
+    await write(conn, account, name=[{"value": "X", "source_url": "https://a.de"}])
+    await write(conn, other, name=["X"])
+    names = (await facts_of(conn, "territory", territory_id))["name"]
+    assert len(names) == 4
+    assert {f.author for f in names} == {account.id, other.id}
+
+
+@pytest.mark.asyncio
+async def test_writes_only_add_facts(conn: AsyncConnection, account: Account) -> None:
+    territory_id = await write(conn, account, name=["Germany"], alias=["BRD"])
+    await write(conn, account, alias=["Deutschland"])
+    await write(conn, account)
+    read = await facts_of(conn, "territory", territory_id)
+    assert values(read) == {"alias": ["BRD", "Deutschland"], "name": ["Germany"]}
+
+
+@pytest.mark.parametrize(
+    ("how", "left"),
+    [
+        ("id", {"alias": ["BRD", "Bund"]}),
+        ("batch", {"alias": ["Bund"]}),
+        ("record", {"alias": ["Bund"]}),
+    ],
+)
+@pytest.mark.asyncio
+async def test_facts_are_retired_by_id_batch_or_record(
+    conn: AsyncConnection, account: Account, how: str, left: dict[str, list[str]]
+) -> None:
+    territory_id = await write(conn, account, name=["Germany"], alias=["BRD"])
+    await write(conn, account, "wikidata", "Q183", alias=["Bund"])
+    read = await facts_of(conn, "territory", territory_id)
+    germany, brd = read["name"][0].id, read["alias"][0].id
+
+    for _ in range(2):
+        if how == "id":
+            await retire_facts(conn, [germany], batch=False)
+        elif how == "batch":
+            await retire_facts(conn, [germany, brd])
+        else:
+            await retire_record_facts(conn, territory_table, "rigour", "de")
+
+    assert values(await facts_of(conn, "territory", territory_id)) == left
+    listed = await list_record_facts(
+        conn, territory_table, "rigour", "de", include_deleted=True
+    )
+    assert listed["name"][0].deleted_at is not None
+    assert await list_record_facts(conn, territory_table, "wikidata", "Q183") != {}
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_id_fails_the_whole_batch(
+    conn: AsyncConnection, account: Account
+) -> None:
+    territory_id = await write(conn, account, name=["Germany"])
+    (germany,) = (await facts_of(conn, "territory", territory_id))["name"]
+    with pytest.raises(NotFound) as raised:
+        await retire_facts(conn, [germany.id, 999])
+    assert raised.value.loc == ("body", "ids", 1)
+    assert values(await facts_of(conn, "territory", territory_id)) == {
+        "name": ["Germany"]
+    }
+
+
+@pytest.mark.asyncio
+async def test_new_and_retired_facts_move_changed_at_and_bumps_do_not(
+    conn: AsyncConnection, account: Account
+) -> None:
+    async def changed_at() -> object:
+        await conn.commit()
+        return (await get_territory_by_key(conn, "rigour", "de")).changed_at
+
+    territory_id = await write(conn, account, name=["Germany"])
+    created = await changed_at()
+    await write(conn, account, name=["Germany"])
+    assert await changed_at() == created
+    await write(conn, account, alias=["BRD"])
+    added = await changed_at()
+    assert added != created
+    (brd,) = (await facts_of(conn, "territory", territory_id))["alias"]
+    await retire_facts(conn, [brd.id])
+    assert await changed_at() != added
+
+
+@pytest.mark.asyncio
+async def test_reads_group_live_facts_across_records(
+    conn: AsyncConnection, account: Account
+) -> None:
+    territory_id = await write(conn, account, name=["Germany"], alias=["BRD"])
+    await write(conn, account, "wikidata", "Q183", alias=["Bund"], country=["de"])
+    await retire_record_facts(conn, territory_table, "rigour", "de")
+    await write(conn, account, alias=["Deutschland"])
+    read = await facts_of(conn, "territory", territory_id)
+    assert values(read) == {"alias": ["Bund", "Deutschland"], "country": ["de"]}
+    assert [(f.namespace, f.key) for f in read["alias"]] == [
+        ("wikidata", "Q183"),
+        ("rigour", "de"),
+    ]

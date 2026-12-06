@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite
+from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.record import (
     delete_resource,
     find_target,
@@ -12,10 +13,9 @@ from cadre.logic.record import (
     page_resources,
     records_for,
     resolve_refs,
-    save_resource,
 )
-from cadre.model import Territory, territory_table
-from cadre.shapes.territory import TerritoryRead, TerritoryWrite
+from cadre.model import Account, Territory, territory_table
+from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
 RESOURCE = territory_table.name
 
@@ -39,7 +39,11 @@ async def list_territories(
 
 
 async def write_territory(
-    conn: AsyncConnection, namespace: str, key: str, data: TerritoryWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: TerritoryWrite,
+    account: Account | None = None,
 ) -> tuple[Territory, bool]:
     """Create or update the territory holding a record; returns it and whether created.
 
@@ -54,8 +58,16 @@ async def write_territory(
         )
     if columns.get("code") is not None:
         await check_code_free(conn, columns["code"], existing_id)
-    row, created = await save_resource(
-        conn, territory_table, existing_id, columns, namespace, key, data.same_as
+    row, created = await save_with_facts(
+        conn,
+        territory_table,
+        existing_id,
+        columns,
+        namespace,
+        key,
+        data.same_as,
+        data.facts,
+        account,
     )
     return Territory(**row), created
 
@@ -78,8 +90,13 @@ async def read_territories(
     return [TerritoryRead.of(t, records[t.id]) for t in territories]
 
 
-async def read_territory(conn: AsyncConnection, territory: Territory) -> TerritoryRead:
-    return (await read_territories(conn, [territory]))[0]
+async def read_territory(
+    conn: AsyncConnection, territory: Territory
+) -> TerritoryDetail:
+    """Build the read shape of one territory, with its live facts."""
+    read = (await read_territories(conn, [territory]))[0]
+    facts = await facts_of(conn, RESOURCE, territory.id)
+    return TerritoryDetail(**read.model_dump(), facts=facts)
 
 
 async def delete_territory(conn: AsyncConnection, territory_id: int) -> None:

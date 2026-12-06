@@ -1,10 +1,13 @@
 from fastapi import APIRouter, Response, status
 
+from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import OptionalAccountDep
 from cadre.db import ConnDep
 from cadre.logic import territory as logic
+from cadre.model import territory_table
 from cadre.shapes.common import Page
-from cadre.shapes.territory import TerritoryRead, TerritoryWrite
+from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
 router = APIRouter(prefix="/territories", tags=["Territories"])
 
@@ -19,7 +22,7 @@ async def list_territories(
 
 
 @router.get("/{territory_id}", summary="Get a territory by id")
-async def get_territory(conn: ConnDep, territory_id: int) -> TerritoryRead:
+async def get_territory(conn: ConnDep, territory_id: int) -> TerritoryDetail:
     territory = await logic.get_territory(conn, territory_id)
     return await logic.read_territory(conn, territory)
 
@@ -27,7 +30,7 @@ async def get_territory(conn: ConnDep, territory_id: int) -> TerritoryRead:
 @router.get("/r/{namespace}/{key}", summary="Get a territory by record key")
 async def get_territory_by_key(
     conn: ConnDep, namespace: str, key: str
-) -> TerritoryRead:
+) -> TerritoryDetail:
     territory = await logic.get_territory_by_key(conn, namespace, key)
     return await logic.read_territory(conn, territory)
 
@@ -35,7 +38,7 @@ async def get_territory_by_key(
 @router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a territory by record key",
-    responses={status.HTTP_201_CREATED: {"model": TerritoryRead}},
+    responses={status.HTTP_201_CREATED: {"model": TerritoryDetail}},
 )
 async def write_territory(
     conn: ConnDep,
@@ -43,8 +46,11 @@ async def write_territory(
     key: str,
     data: TerritoryWrite,
     response: Response,
-) -> TerritoryRead:
-    territory, created = await logic.write_territory(conn, namespace, key, data)
+    account: OptionalAccountDep,
+) -> TerritoryDetail:
+    territory, created = await logic.write_territory(
+        conn, namespace, key, data, account
+    )
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
@@ -70,3 +76,6 @@ async def delete_territory_by_key(conn: ConnDep, namespace: str, key: str) -> No
     territory = await logic.get_territory_by_key(conn, namespace, key)
     await logic.delete_territory(conn, territory.id)
     await conn.commit()
+
+
+add_fact_routes(router, territory_table)

@@ -5,10 +5,11 @@ from collections.abc import Sequence
 from pydantic import Field
 
 from cadre.model import Level, Record, Status, Territory
-from cadre.shapes.common import RecordRead, RecordRef, WriteModel
+from cadre.shapes.common import RecordRead, RecordRef, ResourceWrite
+from cadre.shapes.fact import FactsRead
 
 
-class TerritoryWrite(WriteModel):
+class TerritoryWrite(ResourceWrite):
     REQUIRED = frozenset({"label", "level"})
 
     code: str | None = Field(default=None, examples=["de-bw"])
@@ -18,8 +19,6 @@ class TerritoryWrite(WriteModel):
     population: int | None = Field(default=None, ge=0)
     status: Status | None = Status.active
     parent: RecordRef | None = None
-    # Further records to attach to the territory this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
 
 
 class TerritoryRead(Territory):
@@ -32,3 +31,9 @@ class TerritoryRead(Territory):
             **territory.model_dump(),
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class TerritoryDetail(TerritoryRead):
+    """A territory with its live facts, as single reads and writes answer."""
+
+    facts: FactsRead

@@ -5,15 +5,14 @@ from collections.abc import Sequence
 from pydantic import Field
 
 from cadre.model import Person, Record
-from cadre.shapes.common import RecordRead, RecordRef, WriteModel
+from cadre.shapes.common import RecordRead, ResourceWrite
+from cadre.shapes.fact import FactsRead
 
 
-class PersonWrite(WriteModel):
+class PersonWrite(ResourceWrite):
     REQUIRED = frozenset({"label"})
 
     label: str | None = Field(default=None, examples=["Olaf Scholz"])
-    # Further records to attach to the person this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
 
 
 class PersonRead(Person):
@@ -26,3 +25,9 @@ class PersonRead(Person):
             **person.model_dump(),
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class PersonDetail(PersonRead):
+    """A person with its live facts, as single reads and writes answer."""
+
+    facts: FactsRead

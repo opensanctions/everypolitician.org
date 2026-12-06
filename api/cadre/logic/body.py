@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite
 from cadre.logic import coded
+from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.record import (
     delete_resource,
     find_target,
@@ -13,10 +14,9 @@ from cadre.logic.record import (
     page_resources,
     records_for,
     resolve_refs,
-    save_resource,
 )
-from cadre.model import Body, body_table, body_type_table, territory_table
-from cadre.shapes.body import BodyRead, BodyWrite
+from cadre.model import Account, Body, body_table, body_type_table, territory_table
+from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
 
 RESOURCE = body_table.name
 
@@ -53,7 +53,11 @@ async def list_bodies(
 
 
 async def write_body(
-    conn: AsyncConnection, namespace: str, key: str, data: BodyWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: BodyWrite,
+    account: Account | None = None,
 ) -> tuple[Body, bool]:
     """Create or update the body holding a record; returns it and whether created.
 
@@ -71,8 +75,16 @@ async def write_body(
     if existing_id is not None and columns.get("parent_id") == existing_id:
         raise InvalidWrite("A body cannot be its own parent", loc=("body", "parent"))
     await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
-    row, created = await save_resource(
-        conn, body_table, existing_id, columns, namespace, key, data.same_as
+    row, created = await save_with_facts(
+        conn,
+        body_table,
+        existing_id,
+        columns,
+        namespace,
+        key,
+        data.same_as,
+        data.facts,
+        account,
     )
     return Body(**row), created
 
@@ -83,8 +95,11 @@ async def read_bodies(conn: AsyncConnection, bodies: list[Body]) -> list[BodyRea
     return [BodyRead.of(b, records[b.id]) for b in bodies]
 
 
-async def read_body(conn: AsyncConnection, body: Body) -> BodyRead:
-    return (await read_bodies(conn, [body]))[0]
+async def read_body(conn: AsyncConnection, body: Body) -> BodyDetail:
+    """Build the read shape of one body, with its live facts."""
+    read = (await read_bodies(conn, [body]))[0]
+    facts = await facts_of(conn, RESOURCE, body.id)
+    return BodyDetail(**read.model_dump(), facts=facts)
 
 
 async def delete_body(conn: AsyncConnection, body_id: int) -> None:

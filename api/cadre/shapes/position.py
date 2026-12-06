@@ -5,10 +5,11 @@ from collections.abc import Sequence
 from pydantic import Field
 
 from cadre.model import Position, Record, Status
-from cadre.shapes.common import RecordRead, RecordRef, WriteModel
+from cadre.shapes.common import RecordRead, RecordRef, ResourceWrite, WriteModel
+from cadre.shapes.fact import FactsRead
 
 
-class PositionWrite(WriteModel):
+class PositionWrite(ResourceWrite):
     REQUIRED = frozenset({"label", "territory"})
 
     label: str | None = Field(default=None, examples=["Minister of Finance"])
@@ -20,8 +21,6 @@ class PositionWrite(WriteModel):
     body: RecordRef | None = None
     status: Status | None = Status.active
     expected_size: int | None = Field(default=None, ge=0)
-    # Further records to attach to the position this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
 
 
 class PositionRead(Position):
@@ -34,6 +33,12 @@ class PositionRead(Position):
             **position.model_dump(),
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class PositionDetail(PositionRead):
+    """A position with its live facts, as single reads and writes answer."""
+
+    facts: FactsRead
 
 
 class SuccessorWrite(WriteModel):

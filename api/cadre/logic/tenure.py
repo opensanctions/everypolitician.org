@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.record import (
     delete_resource,
     find_target,
@@ -19,9 +20,9 @@ from cadre.logic.record import (
     records_for,
     resolve_records,
     resolve_ref,
-    save_resource,
 )
 from cadre.model import (
+    Account,
     Tenure,
     TenureStatus,
     person_table,
@@ -30,7 +31,7 @@ from cadre.model import (
     tenure_table,
 )
 from cadre.shapes.common import RecordRef
-from cadre.shapes.tenure import TenureRead, TenureWrite
+from cadre.shapes.tenure import TenureDetail, TenureRead, TenureWrite
 
 RESOURCE = tenure_table.name
 # Each end: the field of the write, the resource it names, and its stored columns.
@@ -80,7 +81,11 @@ async def list_tenures(
 
 
 async def write_tenure(
-    conn: AsyncConnection, namespace: str, key: str, data: TenureWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: TenureWrite,
+    account: Account | None = None,
 ) -> tuple[Tenure, bool]:
     """Create or update the tenure holding a record; returns it and whether created.
 
@@ -89,8 +94,16 @@ async def write_tenure(
     existing_id = await find_target(conn, tenure_table, namespace, key, data.same_as)
     columns = data.given(creating=existing_id is None)
     await store_ends(conn, columns)
-    row, created = await save_resource(
-        conn, tenure_table, existing_id, columns, namespace, key, data.same_as
+    row, created = await save_with_facts(
+        conn,
+        tenure_table,
+        existing_id,
+        columns,
+        namespace,
+        key,
+        data.same_as,
+        data.facts,
+        account,
     )
     return Tenure(**row), created
 
@@ -138,5 +151,8 @@ async def read_tenures(
     ]
 
 
-async def read_tenure(conn: AsyncConnection, tenure: Tenure) -> TenureRead:
-    return (await read_tenures(conn, [tenure]))[0]
+async def read_tenure(conn: AsyncConnection, tenure: Tenure) -> TenureDetail:
+    """Build the read shape of one tenure, with its live facts."""
+    read = (await read_tenures(conn, [tenure]))[0]
+    facts = await facts_of(conn, RESOURCE, tenure.id)
+    return TenureDetail(**read.model_dump(), facts=facts)

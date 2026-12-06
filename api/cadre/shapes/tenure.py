@@ -7,12 +7,13 @@ from followthemoney.types import registry
 from pydantic import BaseModel, Field, field_validator
 
 from cadre.model import Record, Tenure, TenureStatus
-from cadre.shapes.common import RecordRead, RecordRef, WriteModel
+from cadre.shapes.common import RecordRead, RecordRef, ResourceWrite
+from cadre.shapes.fact import FactsRead
 
 DATE_FIELDS = ("start_date", "end_date", "term_start", "term_end", "declaration_date")
 
 
-class TenureWrite(WriteModel):
+class TenureWrite(ResourceWrite):
     REQUIRED = frozenset({"person", "position"})
 
     person: RecordRef | None = None
@@ -23,8 +24,6 @@ class TenureWrite(WriteModel):
     term_end: str | None = None
     declaration_date: str | None = None
     status: TenureStatus | None = TenureStatus.unknown
-    # Further records to attach to the tenure this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
 
     @field_validator(*DATE_FIELDS)
     @classmethod
@@ -79,3 +78,9 @@ class TenureRead(BaseModel):
             position_id=position_id,
             records=[RecordRead.model_validate(r) for r in records],
         )
+
+
+class TenureDetail(TenureRead):
+    """A tenure with its live facts, as single reads and writes answer."""
+
+    facts: FactsRead

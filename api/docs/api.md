@@ -54,7 +54,7 @@ Writes
 Authentication
 
 - A call that needs an account sends `Authorization: Bearer <token>`. Only fact
-  writes need one; every other route is open.
+  writes and retirements need one; every other route is open.
 - A token starting with `cadre_` is a job secret: `cadre_` and 32 random bytes,
   stored only as its SHA-256 digest in `account.secret`. Any other token is an HS256
   JWT signed with the server's `CADRE_SECRET_KEY` and naming the account as `sub`. The
@@ -165,6 +165,34 @@ Tenures
   filters match the tenures whose end names any record of the resource; `status`
   matches the stored value.
 - A person or position is not deleted while a tenure end names one of its records.
+
+Facts
+
+- Territories, bodies, positions, persons and tenures carry facts (`facts.md`). Their
+  writes take a `facts` block, by FtM property, of `{value, original_value, lang,
+  source_url, origin, rank}`; only `value` is required and `rank` defaults to
+  `unsourced`. The facts attach to the record in the path, never to `same_as`, and the
+  account of the bearer token is their author. A write that carries `facts` without a
+  token is 401; a write without them needs none.
+- Properties: territory → `Territory`, body → `Organization` or `Company`, position →
+  `Position`, person → `Person`, tenure → `Occupancy`. An unknown property, or one
+  of FtM type entity, is 400 on `["body", "facts", "<prop>"]`. Each value is cleaned
+  by its property type; one that fails is 400 on `["body", "facts", "<prop>", i]`
+  and the write is rejected whole.
+- The block only adds. A live fact with the same record, property, value, `lang`,
+  `source_url` and author has its `updated_at` bumped and nothing else changes, rank
+  and origin included; anything else is a new row. A new or retired fact moves the
+  resource's `changed_at`; a bump does not.
+- Single reads and write responses embed `facts`: the resource's live facts across all
+  its records, by property, each with `id`, `namespace`, `key`, `value`,
+  `original_value`, `lang`, `source_url`, `origin`, `rank`, `author`, `created_at` and
+  `updated_at`. Lists don't embed facts.
+- `GET /<resource>/r/{namespace}/{key}/facts?include_deleted=` lists one record's
+  facts by property, each with `deleted_at`. `DELETE` on the same path retires that
+  record's live facts. `DELETE /facts/{id}` retires one fact; an unknown ID is 404, an
+  already retired fact a no-op. `POST /facts/_delete` with `{"ids": [...]}` retires
+  them all; an unknown ID is 404 on `["body", "ids", i]` and nothing is retired. All
+  answer 204, need a bearer token, and any account may retire any fact.
 
 Reference resources
 

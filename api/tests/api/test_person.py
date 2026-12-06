@@ -17,7 +17,8 @@ async def test_patch_creates_updates_and_deletes(client: AsyncClient) -> None:
     by_id = (await client.get(f"/api/1/persons/{person_id}")).json()
     assert by_key == by_id == updated.json()
     page = (await client.get("/api/1/persons")).json()
-    assert page["total"] == 1 and page["results"] == [by_id]
+    listed = {k: v for k, v in by_id.items() if k != "facts"}
+    assert page["total"] == 1 and page["results"] == [listed]
 
     deleted = await client.delete("/api/1/persons/r/wikidata/Q61053")
     assert deleted.status_code == 204

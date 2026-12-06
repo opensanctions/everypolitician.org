@@ -39,7 +39,7 @@ async def test_patch_creates_updates_lists_and_deletes(client: AsyncClient) -> N
 
     params = {"person": [person.json()["id"], 999], "status": "ended"}
     page = (await client.get("/api/1/tenures", params=params)).json()
-    assert page["results"] == [by_key]
+    assert page["results"] == [{k: v for k, v in by_key.items() if k != "facts"}]
     refused = await client.delete(f"/api/1/persons/{person.json()['id']}")
     assert refused.status_code == 400
     assert (await client.delete("/api/1/tenures/r/test/1")).status_code == 204

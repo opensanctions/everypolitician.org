@@ -2,12 +2,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.auth import OptionalAccountDep
 from cadre.db import ConnDep
 from cadre.logic import tenure as logic
-from cadre.model import TenureStatus
+from cadre.model import TenureStatus, tenure_table
 from cadre.shapes.common import Page
-from cadre.shapes.tenure import TenureRead, TenureWrite
+from cadre.shapes.tenure import TenureDetail, TenureRead, TenureWrite
 
 router = APIRouter(prefix="/tenures", tags=["Tenures"])
 
@@ -41,13 +43,13 @@ async def list_tenures(
 
 
 @router.get("/{tenure_id}", summary="Get a tenure by id")
-async def get_tenure(conn: ConnDep, tenure_id: int) -> TenureRead:
+async def get_tenure(conn: ConnDep, tenure_id: int) -> TenureDetail:
     tenure = await logic.get_tenure(conn, tenure_id)
     return await logic.read_tenure(conn, tenure)
 
 
 @router.get("/r/{namespace}/{key}", summary="Get a tenure by record key")
-async def get_tenure_by_key(conn: ConnDep, namespace: str, key: str) -> TenureRead:
+async def get_tenure_by_key(conn: ConnDep, namespace: str, key: str) -> TenureDetail:
     tenure = await logic.get_tenure_by_key(conn, namespace, key)
     return await logic.read_tenure(conn, tenure)
 
@@ -55,12 +57,17 @@ async def get_tenure_by_key(conn: ConnDep, namespace: str, key: str) -> TenureRe
 @router.patch(
     "/r/{namespace}/{key}",
     summary="Create or update a tenure by record key",
-    responses={status.HTTP_201_CREATED: {"model": TenureRead}},
+    responses={status.HTTP_201_CREATED: {"model": TenureDetail}},
 )
 async def write_tenure(
-    conn: ConnDep, namespace: str, key: str, data: TenureWrite, response: Response
-) -> TenureRead:
-    tenure, created = await logic.write_tenure(conn, namespace, key, data)
+    conn: ConnDep,
+    namespace: str,
+    key: str,
+    data: TenureWrite,
+    response: Response,
+    account: OptionalAccountDep,
+) -> TenureDetail:
+    tenure, created = await logic.write_tenure(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
@@ -86,3 +93,6 @@ async def delete_tenure_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     tenure = await logic.get_tenure_by_key(conn, namespace, key)
     await logic.delete_tenure(conn, tenure.id)
     await conn.commit()
+
+
+add_fact_routes(router, tenure_table)

@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from cadre.api import (
     body,
+    fact,
     person,
     position,
     position_page,
@@ -21,6 +22,7 @@ router.include_router(position.router)
 router.include_router(position_page.router)
 router.include_router(person.router)
 router.include_router(tenure.router)
+router.include_router(fact.router)
 router.include_router(types.body_type_router)
 router.include_router(types.position_type_router)
 router.include_router(regime.regime_router)
