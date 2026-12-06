@@ -25,8 +25,8 @@ Authentication
 Authorization
 
 - A permission is a whole resource and an action; roles never cover part of a resource
-  (some facts, certain ranks). The actions are `read` and `write`; `write`
-  covers every change: create, update, delete, merge.
+  (some facts, certain ranks). The actions are `read` and `write`; `write` covers every
+  change: create, update, delete, merge.
 - Facts, records, successor links and pages are subsidiary to their resource and take
   its permission: adding an alias to a person is writing the person.
 - The roles:
@@ -39,8 +39,8 @@ Authorization
 - Roles exist only in code: the mapping from role to permissions is hard-coded in its
   own module (`cadre/authz.py`), not in settings, and there is no roles table.
 - An account carries its roles as slugs in a text array (`account.roles`, e.g.
-  `["data-editor"]`); its permissions are the union of theirs. Roles are read from the database on each request, not from the token, so a
-  change takes effect at once.
+  `["data-editor"]`); its permissions are the union of theirs. Roles are read from the
+  database on each request, not from the token, so a change takes effect at once.
 - An `Authz` object, injected like the account, knows the caller's roles and answers
   yes or no for a resource and an action. Routes ask it for plain cases; logic asks it
   where the resource is only known after a lookup, as for `DELETE /facts/{id}`.
