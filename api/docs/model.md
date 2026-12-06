@@ -12,12 +12,12 @@ source URLs; records hold external identifiers. Resource IDs are serial per tabl
 API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position
 and body types are in `data/types.yml`, the regimes and their rules in `data/regimes/`.
 
-Timestamps are set by the database. Resources, records, facts and rule links carry
-`created_at` and `updated_at`; `updated_at` moves on every write that names the row,
-whether or not anything changed. Resources also have `changed_at`, which moves only
-when a column value, a record or a fact of the resource actually changes. Records,
-facts and rule links have no `changed_at`. The audit log is append-only and carries
-`created_at` only.
+Timestamps are set by the database. Resources, records, facts, links (position_type_rule,
+position_successor) and position pages carry `created_at` and `updated_at`;
+`updated_at` moves on every write that names the row, whether or not anything changed.
+Resources also have `changed_at`, which moves only when a column value, a record or a
+fact of the resource actually changes; the others have none. The audit log is
+append-only and carries `created_at` only.
 
 ## Reference data
 
@@ -117,17 +117,19 @@ A regulatory regime mandating the capture of PEP data on specific entities.
 ### body
 
     id - serial pk
-    body_type_code - fk body_type
+    body_type_code - fk body_type, nullable
+        # null until the body is aligned to a type
     territory_id - fk territory
-        # the territory that entrusts the function, or for a non-state body the area it
-        # governs; seat is where it sits
+        # the jurisdiction, for state and non-state bodies alike: a party's or a
+        # church's subnational organisation is a body of its own in its territory;
+        # seat is where it sits
     seat_id - fk territory, nullable
     label -
     merged_into_id - fk body, nullable
         # as on person
     status - enum (active, dissolved, historical)
         # as on territory
-    expected_size - int
+    expected_size - int, nullable
     created_at - ts
     updated_at - ts
     changed_at - ts
@@ -139,14 +141,15 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     id - serial pk
     position_type_code - fk position_type, nullable
     territory_id - fk territory
-        # equals the body's territory_id when body_id is set
+        # always set; most positions have no body, and when body_id is set it equals
+        # the body's territory_id
     body_id - fk body, nullable
     label -
     merged_into_id - fk position, nullable
         # as on person
     status - enum (active, dissolved, historical)
         # as on territory
-    expected_size - int
+    expected_size - int, nullable
     created_at - ts
     updated_at - ts
     changed_at - ts
@@ -161,6 +164,11 @@ be modelled. Records that the two are distinct positions, so they are never merg
 
     predecessor_id - fk position
     successor_id - fk position
+        # pk (predecessor_id, successor_id)
+    source_url - nullable
+    note - text, nullable
+    created_at - ts
+    updated_at - ts
 
 ### position_page
 
@@ -177,7 +185,6 @@ its current holders. Used by an agentic workflow to try and extract them.
     created_at - ts
     created_by - fk account
     updated_at - ts
-    changed_at - ts
 
 ### person
 
@@ -293,3 +300,11 @@ A user or a job. The author of every fact and audit entry.
 
 Merges and splits are audit entries listing the records moved, from and to; there is no
 separate merge log.
+
+## Open
+
+- Committees: `data/types.yml` makes a committee a body of its parent's type, but a
+  body has no `parent_id`, so a committee does not know its parent body.
+- Position territory with a body: does the API reject a `territory_id` that differs
+  from the body's, or copy the body's?
+- Position pages are an internal artefact: do `created_by` and `method` stay, or go?
