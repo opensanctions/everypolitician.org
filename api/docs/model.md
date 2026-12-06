@@ -9,8 +9,14 @@ tags: [model, schema, territory, regime, rule, position, body, person, tenure, f
 An early draft. Resources are named in the singular. Columns hold what logic queries
 on; facts hold descriptive and multi-valued data such as names in other languages and
 source URLs; records hold external identifiers. Resource IDs are serial per table; the
-API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position and body types are in
-`data/types.yml`, the regimes and their rules in `data/regimes/`.
+API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position
+and body types are in `data/types.yml`, the regimes and their rules in `data/regimes/`.
+
+Timestamps are set by the database. Resources, records and rule links carry
+`created_at` and `updated_at`; `updated_at` moves on every write that names the row,
+whether or not anything changed. Resources also have `changed_at`, which moves only
+when a column value, a record or a fact of the resource actually changes. Records and
+rule links have no `changed_at`.
 
 ## Reference data
 
@@ -26,7 +32,7 @@ Wikidata and other sources.
     level - enum from rigour.territory.levels, plus submunicipal
     is_country - bool
     parent_id - fk territory
-    merged_into - fk territory, nullable
+    merged_into_id - fk territory, nullable
         # as on person; never set on a rigour territory
     population - int
     status - enum (active, dissolved, historical)
@@ -34,6 +40,7 @@ Wikidata and other sources.
         # historical: ceased before our temporal scope, set by hand, not from dates
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
     facts: altCode, name, alias, weakAlias
 
@@ -50,6 +57,7 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     source_url -
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
 ### rule
 
@@ -68,6 +76,7 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     scope - enum (domestic, foreign, io, any)
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
 ### body_type
 
@@ -78,6 +87,7 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     examples - text[] of instance names
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
 ### position_type
 
@@ -90,6 +100,7 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     examples - text[] of instance names
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
 ### position_type_rule
 
@@ -97,6 +108,8 @@ A regulatory regime mandating the capture of PEP data on specific entities.
     rule_code - fk rule
         # pk (position_type_code, rule_code); written with the rule
     note - text
+    created_at - ts
+    updated_at - ts
 
 ## Instances
 
@@ -109,13 +122,14 @@ A regulatory regime mandating the capture of PEP data on specific entities.
         # governs; seat is where it sits
     seat_id - fk territory, nullable
     label -
-    merged_into - fk body, nullable
+    merged_into_id - fk body, nullable
         # as on person
     status - enum (active, dissolved, historical)
         # as on territory
     expected_size - int
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
     facts: name, alias, website
 
@@ -127,13 +141,14 @@ A regulatory regime mandating the capture of PEP data on specific entities.
         # equals the body's territory_id when body_id is set
     body_id - fk body, nullable
     label -
-    merged_into - fk position, nullable
+    merged_into_id - fk position, nullable
         # as on person
     status - enum (active, dissolved, historical)
         # as on territory
-    expected_holders - int
+    expected_size - int
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
     facts: name, alias, inceptionDate, dissolutionDate
 
@@ -156,17 +171,18 @@ its current holders. Used by an agentic workflow to try and extract them.
     url -
         # the same URL can link to several positions
     status - enum (candidate, attached, rejected, broken)
-    origin - free text (wikipedia reference, search result, ...)
+    method - how the URL was found (wikipedia reference, search result, ...)
     read_at - ts
     created_at - ts
     created_by - fk account
     updated_at - ts
+    changed_at - ts
 
 ### person
 
     id - serial pk
     label -
-    merged_into - fk person, nullable
+    merged_into_id - fk person, nullable
         # tombstone of a merged-away row, permanent; the lower id survives (identity.md)
     suppressed_at - ts, nullable
     suppressed_reason - enum (expired, dead, nonpep), nullable
@@ -174,6 +190,7 @@ its current holders. Used by an agentic workflow to try and extract them.
         # scrubs them from audit_log, clears label and deletes their tenures
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
     facts: name, alias, birthDate, deathDate, gender, birthPlace, nationality, country,
            sourceUrl
@@ -188,7 +205,7 @@ from two sources is folded by a tenure merge. How a record states the two ends i
     id - serial pk
     person_id - fk person, derived from the records
     position_id - fk position, derived from the records
-    merged_into - fk tenure, nullable
+    merged_into_id - fk tenure, nullable
         # as on person
     start_date - text, partial ISO date (2019, 2019-05)
     end_date - text, partial ISO date
@@ -197,9 +214,9 @@ from two sources is folded by a tenure merge. How a record states the two ends i
     declaration_date - text, partial ISO date
     status - enum (current, ended, unknown), nullable
         # null = derived from dates, as in zavod's occupancy_status
-    origin - free text (e.g. an extraction process)
     created_at - ts
     updated_at - ts
+    changed_at - ts
 
     facts: sourceUrl
 
@@ -216,8 +233,9 @@ by external ID and every write land here. See `identity.md`.
     key - text
         # pk (resource, namespace, key)
     resource_id - fk to the resource table
-    first_seen - ts
-    last_seen - ts
+    created_at - ts
+    updated_at - ts
+        # moves whenever a write names the record; an old one marks a stale key
 
 ### fact
 
@@ -241,8 +259,8 @@ turns them into statements. Rules and open questions in `facts.md`.
         # deprecated: a value we decided we don't want, kept to suppress it
         # (unlike deleted_at, which marks a value replaced by a newer one, a
         # deprecated value must not be reinstated when an import finds it again)
-    first_seen - ts
-    last_seen - ts, bumped when the same fact is written again
+    first_seen_at - ts
+    last_seen_at - ts, bumped when the same fact is written again
     created_by - fk account
     checked_at - ts, a person confirmed the value is still true
     checked_by - fk account

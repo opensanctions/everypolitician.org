@@ -38,6 +38,22 @@ async def test_write_creates_then_replaces_by_code(conn: AsyncConnection) -> Non
     assert (await list_body_types(conn, 10, 0))[1] == 1
 
 
+@pytest.mark.asyncio
+async def test_changed_at_moves_only_when_a_value_changes(
+    conn: AsyncConnection,
+) -> None:
+    data = BodyTypeWrite(label="Court", topics=["gov.judicial"])
+    first, _ = await write_body_type(conn, "court", data)
+    await conn.commit()
+    same, _ = await write_body_type(conn, "court", data)
+    await conn.commit()
+    assert same.updated_at > first.updated_at
+    assert same.changed_at == first.changed_at
+    data.topics = []
+    emptied, _ = await write_body_type(conn, "court", data)
+    assert emptied.changed_at > same.changed_at
+
+
 @pytest.mark.parametrize(
     "topics",
     [["gov.head"], ["gov.financial", "role.pep"], []],

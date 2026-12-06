@@ -42,7 +42,7 @@ survives merges and can be moved out again.
 - Facts join on (resource type, namespace, key), not on the resource row.
 - Lookup by external ID is a record lookup: "the person for Q7747".
 - A re-keyed crawler, or a QID that Wikidata merged away, is a new record beside a stale
-  one; `last_seen` shows the staleness. The API holds no Wikidata logic: sending the new
+  one; its `updated_at` shows the staleness. The API holds no Wikidata logic: sending the new
   key and deprecating the old is the job's business. QIDs are a namespace like any other
   and never become a resource's ID.
 
@@ -52,7 +52,7 @@ Writes address record keys, never the application's IDs:
 
     POST /api/1/persons/r/wikidata/Q7747
     {
-      "caption": "X",
+      "label": "X",
       "same_as": [["zavod", "..."]],
       "facts": {"<prop>": [{"value": "...", "rank": "primary", "source_url": "..."}]}
     }
@@ -69,7 +69,7 @@ audit-logged as one.
 - Merge is a job action as much as a human one. The application does not build an entity
   resolution pipeline; resolution is a job that calls reconciliation and then merges.
 - A merge moves the loser's records to the survivor, tombstones the loser with
-  `merged_into`, and touches no facts. The lower ID survives. Diverging facts on the
+  `merged_into_id`, and touches no facts. The lower ID survives. Diverging facts on the
   survivor, two dates of birth, are fine; picking decides the columns.
 - Split is the primitive: some records move to a new resource with a fresh ID.
   Tombstones are permanent and never revived. A `GET` on a tombstone redirects to the
@@ -116,7 +116,7 @@ Attach and merge rules
 Records over time
 
 - Do stale records ever get retired, or stay on the resource forever with an old
-  `last_seen`?
+  `updated_at`?
 - Namespace conventions, since they are uncontrolled. For zavod: one namespace with
   canonical IDs, or one per dataset with source entity IDs.
 - Expected merge rate once imports run, which decides whether record moves need to be

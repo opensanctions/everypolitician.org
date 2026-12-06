@@ -4,7 +4,7 @@ Body types, position types, regimes and rules carry no records: their code is th
 primary key and the only address.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import (
@@ -61,19 +61,33 @@ async def fetch_page(
 
 
 async def upsert(
-    conn: AsyncConnection, table: Table, code: str, columns: dict[str, Any]
+    conn: AsyncConnection,
+    table: Table,
+    code: str,
+    columns: dict[str, Any],
+    changed: bool = False,
 ) -> tuple[RowMapping, bool]:
-    """Create or replace the row with a code; returns it and whether it was created."""
-    created = not await exists(conn, table, code)
-    if created:
-        stmt = insert(table).values(code=code, **columns).returning(table)
-        result = await conn.execute(stmt)
-    else:
-        update_stmt = (
-            update(table).where(table.c.code == code).values(**columns).returning(table)
-        )
-        result = await conn.execute(update_stmt)
-    return result.one()._mapping, created
+    """Create or replace the row with a code; returns it and whether it was created.
+
+    `changed_at` moves when a column differs from what is stored, or when the caller
+    says that something beyond the columns changed.
+    """
+    stmt = select(table).where(table.c.code == code)
+    existing = (await conn.execute(stmt)).one_or_none()
+    if existing is None:
+        insert_stmt = insert(table).values(code=code, **columns).returning(table)
+        return (await conn.execute(insert_stmt)).one()._mapping, True
+    if changed or differs(existing._mapping, columns):
+        columns = {**columns, "changed_at": func.now()}
+    update_stmt = (
+        update(table).where(table.c.code == code).values(**columns).returning(table)
+    )
+    return (await conn.execute(update_stmt)).one()._mapping, False
+
+
+def differs(row: Mapping[Any, Any], columns: dict[str, Any]) -> bool:
+    """Tell whether any of the columns holds a value other than the stored row's."""
+    return any(row[name] != value for name, value in columns.items())
 
 
 async def remove(conn: AsyncConnection, table: Table, code: str) -> None:

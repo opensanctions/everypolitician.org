@@ -16,8 +16,8 @@ class RecordRef(BaseModel):
 class RecordRead(RecordRef):
     model_config = ConfigDict(from_attributes=True)
 
-    first_seen: datetime
-    last_seen: datetime
+    created_at: datetime
+    updated_at: datetime
 
 
 class Page[T](BaseModel):

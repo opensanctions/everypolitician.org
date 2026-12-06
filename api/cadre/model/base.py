@@ -29,3 +29,14 @@ def timestamp_columns() -> tuple[Column[datetime], Column[datetime]]:
         onupdate=func.now(),
     )
     return created_at, updated_at
+
+
+def changed_at_column() -> Column[datetime]:
+    """Return a fresh `changed_at` column for resources whose content can change.
+
+    Unlike `updated_at`, which moves on every write, it moves only when a value, a
+    record or a fact of the resource actually changes.
+    """
+    return Column(
+        "changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

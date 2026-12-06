@@ -50,12 +50,16 @@ async def test_write_updates_the_territory_holding_the_key(
 ) -> None:
     first, _ = await write_territory(conn, "rigour", "de", germany())
     second, created = await write_territory(
-        conn, "rigour", "de", germany(label="Deutschland", is_country=True)
+        conn,
+        "rigour",
+        "de",
+        germany(label="Deutschland", is_country=True, population=83_000_000),
     )
     assert not created
     assert second.id == first.id
     assert second.label == "Deutschland"
     assert second.is_country is True
+    assert second.population == 83_000_000
     assert (await list_territories(conn, 10, 0))[1] == 1
 
 
@@ -144,3 +148,24 @@ async def test_list_pages_in_id_order(conn: AsyncConnection) -> None:
     rows, total = await list_territories(conn, limit=2, offset=1)
     assert total == 3
     assert [r.code for r in rows] == ["fr", "it"]
+
+
+@pytest.mark.asyncio
+async def test_changed_at_moves_on_new_values_and_records(
+    conn: AsyncConnection,
+) -> None:
+    first, _ = await write_territory(conn, "rigour", "de", germany())
+    await conn.commit()
+    same, _ = await write_territory(conn, "rigour", "de", germany())
+    await conn.commit()
+    assert same.updated_at > first.updated_at
+    assert same.changed_at == first.changed_at
+    relabeled, _ = await write_territory(conn, "rigour", "de", germany(label="DE"))
+    await conn.commit()
+    assert relabeled.changed_at > same.changed_at
+    data = germany(label="DE", same_as=[ref("wikidata", "Q183")])
+    linked, _ = await write_territory(conn, "rigour", "de", data)
+    await conn.commit()
+    assert linked.changed_at > relabeled.changed_at
+    again, _ = await write_territory(conn, "rigour", "de", data)
+    assert again.changed_at == linked.changed_at

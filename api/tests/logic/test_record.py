@@ -7,13 +7,16 @@ from cadre.shapes.common import RecordRef
 
 
 @pytest.mark.asyncio
-async def test_attach_is_idempotent_and_bumps_last_seen(conn: AsyncConnection) -> None:
-    first = await attach_record(conn, "territory", "rigour", "de", 1)
-    first_seen, last_seen = first.first_seen, first.last_seen
+async def test_attach_is_idempotent_and_bumps_updated_at(
+    conn: AsyncConnection,
+) -> None:
+    first, added = await attach_record(conn, "territory", "rigour", "de", 1)
+    assert added
     await conn.commit()
-    again = await attach_record(conn, "territory", "rigour", "de", 1)
-    assert again.first_seen == first_seen
-    assert again.last_seen > last_seen
+    again, added = await attach_record(conn, "territory", "rigour", "de", 1)
+    assert not added
+    assert again.created_at == first.created_at
+    assert again.updated_at > first.updated_at
 
 
 @pytest.mark.asyncio

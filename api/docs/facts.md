@@ -23,8 +23,8 @@ OpenSanctions database are built on this.
 
 ## Rules
 
-- Resources with facts: territory, body, position, person, tenure. None on regime, rule or
-  role.
+- Resources with facts: territory, body, position, person, tenure. None on regime, rule,
+  body type or position type.
 - Properties are FollowTheMoney property names: person → Person, position → Position,
   tenure → Occupancy, body → Organization with Company properties allowed as well. Bodies
   are not exported, so their validation need not be strict. External identifiers are not
@@ -34,7 +34,7 @@ OpenSanctions database are built on this.
 
       POST /api/1/persons/r/wikidata/Q7747
       {
-        "caption": "X",
+        "label": "X",
         "facts": {
           "<prop>": [{"value": "...", "rank": "primary", "source_url": "..."}]
         }
@@ -44,10 +44,9 @@ OpenSanctions database are built on this.
 - `rank` is the quality axis: primary (a government page), secondary (Wikipedia, the
   press), unsourced, deprecated.
 - A fact is identified by resource type, namespace, key, property, value, lang, source
-  URL and author. Facts
-  carry `first_seen` and `last_seen`; writing a fact that exists bumps `last_seen` and
-  changes nothing else. Facts are never updated otherwise: a replacement retires the old
-  row and inserts a new one.
+  URL and author. Facts carry `first_seen_at` and `last_seen_at`; writing a fact that
+  exists bumps `last_seen_at` and changes nothing else. Facts are never updated
+  otherwise: a replacement retires the old row and inserts a new one.
 - Known-false facts are kept with rank deprecated, so a wrong date of birth or an outdated
   QID is not reinstated when a job finds it again.
 - The author of a fact is an account, which is a user or a job.
@@ -76,7 +75,7 @@ Scope and vocabulary
 Backfill and columns
 
 - When picking runs: on every write to the resource, on read, or as a sweep.
-- If a job sets `caption` explicitly, does it override the picked label, or is the
+- If a job sets `label` explicitly, does it override the picked label, or is the
   explicit value just another name fact with primary rank?
 - Which columns are picked and which are job-set only. Candidates: label on all five
   resources, position inception and dissolution, tenure dates.

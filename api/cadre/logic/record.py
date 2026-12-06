@@ -36,8 +36,10 @@ async def attach_record(
     key: str,
     resource_id: int,
     loc: Loc | None = None,
-) -> Record:
-    """Attach a record to a resource, or bump `last_seen` if it is attached already.
+) -> tuple[Record, bool]:
+    """Attach a record to a resource, or bump `updated_at` if it is attached already.
+
+    Returns the record and whether it was newly attached.
 
     A record attached to another resource of the same type is a conflict: whether the
     write should merge the two instead is open, so it is rejected.
@@ -63,11 +65,11 @@ async def attach_record(
                 record_table.c.namespace == namespace,
                 record_table.c.key == key,
             )
-            .values(last_seen=func.now())
+            .values(updated_at=func.now())
             .returning(record_table)
         )
         result = await conn.execute(update_stmt)
-    return Record(**result.one()._mapping)
+    return Record(**result.one()._mapping), record is None
 
 
 async def attach_own_record(

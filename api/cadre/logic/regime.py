@@ -3,7 +3,8 @@
 from collections import defaultdict
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement, delete, insert, select
+from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
@@ -84,19 +85,34 @@ async def write_rule(
         if not await coded.exists(conn, position_type_table, link.type):
             raise NotFound(f"No position type with code {link.type!r}", loc=loc)
 
+    links = position_type_rule_table
+    stmt = select(links.c.position_type_code, links.c.note).where(
+        links.c.rule_code == code
+    )
+    stored = {row.position_type_code: row.note for row in await conn.execute(stmt)}
+    wanted = {link.type: link.note for link in data.position_types}
+
     columns = data.model_dump(exclude={"position_types"})
     columns["levels"] = [level.value for level in data.levels]
     columns["scope"] = data.scope.value
-    row, created = await coded.upsert(conn, rule_table, code, columns)
+    changed = stored != wanted
+    row, created = await coded.upsert(conn, rule_table, code, columns, changed)
 
-    links = position_type_rule_table
-    await conn.execute(delete(links).where(links.c.rule_code == code))
-    if data.position_types:
+    unlinked = delete(links).where(
+        links.c.rule_code == code, links.c.position_type_code.notin_(wanted)
+    )
+    await conn.execute(unlinked)
+    if wanted:
         values = [
-            {"rule_code": code, "position_type_code": link.type, "note": link.note}
-            for link in data.position_types
+            {"rule_code": code, "position_type_code": type_, "note": note}
+            for type_, note in wanted.items()
         ]
-        await conn.execute(insert(links), values)
+        upsert_links = pg_insert(links).values(values)
+        upsert_links = upsert_links.on_conflict_do_update(
+            index_elements=[links.c.position_type_code, links.c.rule_code],
+            set_={"note": upsert_links.excluded.note, "updated_at": func.now()},
+        )
+        await conn.execute(upsert_links)
     return Rule(**row), created
 
 

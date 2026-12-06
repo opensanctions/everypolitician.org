@@ -13,6 +13,7 @@ class TerritoryWrite(BaseModel):
     label: str = Field(examples=["Baden-Württemberg"])
     level: Level
     is_country: bool = False
+    population: int | None = Field(default=None, ge=0)
     status: Status = Status.active
     parent: RecordRef | None = None
     # Further records to attach to the territory this write addresses.

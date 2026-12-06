@@ -1,9 +1,9 @@
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import Column, DateTime, Index, Integer, Table, Text, func
+from sqlalchemy import Column, Index, Integer, Table, Text
 
-from cadre.model.base import metadata
+from cadre.model.base import metadata, timestamp_columns
 
 record_table = Table(
     "record",
@@ -13,12 +13,9 @@ record_table = Table(
     Column("key", Text, primary_key=True),
     # No foreign key: the table it points into depends on `resource`.
     Column("resource_id", Integer, nullable=False),
-    Column(
-        "first_seen", DateTime(timezone=True), nullable=False, server_default=func.now()
-    ),
-    Column(
-        "last_seen", DateTime(timezone=True), nullable=False, server_default=func.now()
-    ),
+    # `updated_at` moves whenever a write names the record, so an old one marks a
+    # stale external ID.
+    *timestamp_columns(),
     Index("ix_record_resource_id", "resource", "resource_id"),
 )
 
@@ -30,5 +27,5 @@ class Record(BaseModel):
     namespace: str
     key: str
     resource_id: int
-    first_seen: datetime
-    last_seen: datetime
+    created_at: datetime
+    updated_at: datetime

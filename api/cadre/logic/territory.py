@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.keys import NAMESPACE_EP, validate_record_key
+from cadre.logic.coded import differs
 from cadre.logic.record import (
     attach_own_record,
     attach_record,
@@ -83,28 +84,45 @@ async def write_territory(
         "level": data.level.value,
         "is_country": data.is_country,
         "status": data.status.value,
+        "population": data.population,
         "parent_id": parent_id,
     }
     if existing_id is None:
         stmt = insert(territory_table).values(**columns).returning(territory_table)
-        result = await conn.execute(stmt)
-    else:
-        update_stmt = (
-            update(territory_table)
-            .where(territory_table.c.id == existing_id)
-            .values(**columns)
-            .returning(territory_table)
-        )
-        result = await conn.execute(update_stmt)
-    territory = Territory(**result.one()._mapping)
-
-    if existing_id is None:
+        territory = Territory(**(await conn.execute(stmt)).one()._mapping)
         await attach_own_record(conn, RESOURCE, territory.id)
-    await attach_record(conn, RESOURCE, namespace, key, territory.id, loc=("path",))
+    else:
+        existing = await get_territory(conn, existing_id)
+        if differs(existing.model_dump(mode="json"), columns):
+            columns["changed_at"] = func.now()
+        territory = await update_territory(conn, existing_id, columns)
+
+    # A newly attached record is a change to the territory, a repeated one is not.
+    _, added = await attach_record(
+        conn, RESOURCE, namespace, key, territory.id, loc=("path",)
+    )
     for i, ref in enumerate(data.same_as):
         loc = ("body", "same_as", i)
-        await attach_record(conn, RESOURCE, ref.namespace, ref.key, territory.id, loc)
+        _, ref_added = await attach_record(
+            conn, RESOURCE, ref.namespace, ref.key, territory.id, loc
+        )
+        added = added or ref_added
+    if added and existing_id is not None and "changed_at" not in columns:
+        changed_at = {"changed_at": func.now()}
+        territory = await update_territory(conn, existing_id, changed_at)
     return territory, existing_id is None
+
+
+async def update_territory(
+    conn: AsyncConnection, territory_id: int, columns: dict[str, Any]
+) -> Territory:
+    stmt = (
+        update(territory_table)
+        .where(territory_table.c.id == territory_id)
+        .values(**columns)
+        .returning(territory_table)
+    )
+    return Territory(**(await conn.execute(stmt)).one()._mapping)
 
 
 async def check_code_free(

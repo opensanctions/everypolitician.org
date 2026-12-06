@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import Column, ForeignKey, Table, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 
-from cadre.model.base import metadata, timestamp_columns
+from cadre.model.base import changed_at_column, metadata, timestamp_columns
 
 
 class Role(StrEnum):
@@ -30,6 +30,7 @@ body_type_table = Table(
     Column("topics", ARRAY(Text), nullable=False),
     Column("examples", ARRAY(Text), nullable=False),
     *timestamp_columns(),
+    changed_at_column(),
 )
 
 position_type_table = Table(
@@ -43,6 +44,7 @@ position_type_table = Table(
     Column("topics", ARRAY(Text), nullable=False),
     Column("examples", ARRAY(Text), nullable=False),
     *timestamp_columns(),
+    changed_at_column(),
 )
 
 
@@ -56,6 +58,7 @@ class BodyType(BaseModel):
     examples: list[str]
     created_at: datetime
     updated_at: datetime
+    changed_at: datetime
 
 
 class PositionType(BaseModel):
@@ -70,3 +73,4 @@ class PositionType(BaseModel):
     examples: list[str]
     created_at: datetime
     updated_at: datetime
+    changed_at: datetime

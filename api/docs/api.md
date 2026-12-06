@@ -45,8 +45,11 @@ Writes
 
 Reads
 
-- Every read includes the resource's `records`, each with `first_seen` and
-  `last_seen`. `last_seen` moves whenever a write names the record again.
+- Every read includes the resource's `records`, each with `created_at` and
+  `updated_at`. A record's `updated_at` moves whenever a write names it again.
+- `updated_at` on a resource moves on every write; `changed_at` only when a value
+  differs from what was stored or a record is newly attached. For a rule, a change to
+  its position-type links counts.
 - Every timestamp is the database's, so the timestamps of one write agree.
 - Lists take `limit` (1 to 1000, default 100) and `offset` and answer `results`,
   `total`, `limit`, `offset`, in ID order.
@@ -69,7 +72,7 @@ Errors
 Territories
 
 - Columns: `code`, `label`, `level` (rigour's six plus `submunicipal`), `is_country`,
-  `status` (`active`, `dissolved`, `historical`), `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
+  `status` (`active`, `dissolved`, `historical`), `population`, `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
   all of rigour's territories with their Wikidata QID as a second record.
 
 Reference resources

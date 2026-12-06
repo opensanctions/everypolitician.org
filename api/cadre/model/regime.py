@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import Column, ForeignKey, Integer, Table, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 
-from cadre.model.base import metadata, timestamp_columns
+from cadre.model.base import changed_at_column, metadata, timestamp_columns
 from cadre.model.territory import Level
 
 
@@ -28,6 +28,7 @@ regime_table = Table(
     Column("issuer_id", Integer, ForeignKey("territory.id"), nullable=False),
     Column("source_url", Text),
     *timestamp_columns(),
+    changed_at_column(),
 )
 
 rule_table = Table(
@@ -46,6 +47,7 @@ rule_table = Table(
     Column("max_retention", Integer),
     Column("scope", Text, nullable=False),
     *timestamp_columns(),
+    changed_at_column(),
 )
 
 position_type_rule_table = Table(
@@ -65,6 +67,7 @@ position_type_rule_table = Table(
         index=True,
     ),
     Column("note", Text),
+    *timestamp_columns(),
 )
 
 
@@ -79,6 +82,7 @@ class Regime(BaseModel):
     source_url: str | None
     created_at: datetime
     updated_at: datetime
+    changed_at: datetime
 
 
 class Rule(BaseModel):
@@ -96,6 +100,7 @@ class Rule(BaseModel):
     scope: Scope
     created_at: datetime
     updated_at: datetime
+    changed_at: datetime
 
 
 class PositionTypeRule(BaseModel):
@@ -104,3 +109,5 @@ class PositionTypeRule(BaseModel):
     position_type_code: str
     rule_code: str
     note: str | None
+    created_at: datetime
+    updated_at: datetime
