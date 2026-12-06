@@ -16,7 +16,8 @@ Timestamps are set by the database. Resources, records and rule links carry
 `created_at` and `updated_at`; `updated_at` moves on every write that names the row,
 whether or not anything changed. Resources also have `changed_at`, which moves only
 when a column value, a record or a fact of the resource actually changes. Records and
-rule links have no `changed_at`.
+rule links have no `changed_at`. Append-only tables such as audit_log carry
+`created_at` only.
 
 ## Reference data
 
@@ -276,8 +277,9 @@ turns them into statements. Rules and open questions in `facts.md`.
     action -
     before - jsonb
     after - jsonb
-    account - fk account
-    at - ts
+    account_id - fk account
+    created_at - ts
+        # append-only: entries are never updated
 
 ### account
 
