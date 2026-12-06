@@ -42,6 +42,10 @@ Writes
   whole.
 - Write routes commit once, after the logic ran; a failure anywhere leaves nothing
   behind.
+- `DELETE /<resource>/{id}` and `DELETE /<resource>/r/{namespace}/{key}` remove the
+  resource and all its records and answer 204. The keys are free afterwards: a later
+  write to one creates a new resource with a new ID. A delete is 400 while any row
+  still refers to the resource (a child territory, a body in it, a regime it issues).
 
 Reads
 
@@ -113,7 +117,7 @@ Writes
 - How a record leaves a resource: a `DELETE` on the record, or only through a split.
 - Whether a write may omit columns and keep what is stored, once facts carry the
   descriptive data and columns are picked from them.
-- `DELETE` on resources, if ever: suppression on persons is a status, not a delete.
+- Whether persons get `DELETE` at all, or only suppression, which is a status.
 
 Reads
 

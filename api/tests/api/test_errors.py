@@ -55,6 +55,7 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
             ["body", "territory"],
         ),
         ("GET", "/api/1/bodies/999", None, 404, None),
+        ("DELETE", "/api/1/territories/r/rigour/xx", None, 404, None),
         ("GET", "/api/1/rules/NOTHING", None, 404, None),
         ("DELETE", "/api/1/regimes/NOTHING", None, 404, None),
     ],

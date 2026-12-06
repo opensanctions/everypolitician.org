@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite
 from cadre.logic.record import (
+    delete_resource,
     find_target,
     get_resource,
     get_resource_by_key,
@@ -89,3 +90,8 @@ async def read_territories(
 
 async def read_territory(conn: AsyncConnection, territory: Territory) -> TerritoryRead:
     return (await read_territories(conn, [territory]))[0]
+
+
+async def delete_territory(conn: AsyncConnection, territory_id: int) -> None:
+    """Delete a territory and its records, unless something still refers to it."""
+    await delete_resource(conn, territory_table, territory_id)

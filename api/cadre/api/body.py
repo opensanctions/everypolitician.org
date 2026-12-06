@@ -62,3 +62,22 @@ async def write_body(
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_body(conn, body)
+
+
+@router.delete(
+    "/{body_id}", summary="Delete a body by id", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_body(conn: ConnDep, body_id: int) -> None:
+    await logic.delete_body(conn, body_id)
+    await conn.commit()
+
+
+@router.delete(
+    "/r/{namespace}/{key}",
+    summary="Delete a body by record key",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_body_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+    body = await logic.get_body_by_key(conn, namespace, key)
+    await logic.delete_body(conn, body.id)
+    await conn.commit()

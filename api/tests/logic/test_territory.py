@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite, NotFound
 from cadre.logic.territory import (
+    delete_territory,
     get_territory,
     get_territory_by_key,
     list_territories,
@@ -169,3 +170,24 @@ async def test_changed_at_moves_on_new_values_and_records(
     assert linked.changed_at > relabeled.changed_at
     again, _ = await write_territory(conn, "rigour", "de", data)
     assert again.changed_at == linked.changed_at
+
+
+@pytest.mark.asyncio
+async def test_delete_frees_the_keys_unless_referred_to(conn: AsyncConnection) -> None:
+    de, _ = await write_territory(
+        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q183")])
+    )
+    bw_data = germany(code="de-bw", parent=ref("rigour", "de"))
+    bw, _ = await write_territory(conn, "rigour", "de-bw", bw_data)
+    with pytest.raises(InvalidWrite):
+        await delete_territory(conn, de.id)
+    await delete_territory(conn, bw.id)
+    await delete_territory(conn, de.id)
+    with pytest.raises(NotFound):
+        await get_territory(conn, de.id)
+    with pytest.raises(NotFound):
+        await get_territory_by_key(conn, "wikidata", "Q183")
+    with pytest.raises(NotFound):
+        await delete_territory(conn, de.id)
+    again, created = await write_territory(conn, "rigour", "de", germany())
+    assert created and again.id != de.id

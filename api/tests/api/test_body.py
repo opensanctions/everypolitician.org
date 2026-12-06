@@ -11,7 +11,7 @@ BUNDESTAG: dict[str, Any] = {
 
 
 @pytest.mark.asyncio
-async def test_write_by_key_creates_then_updates(client: AsyncClient) -> None:
+async def test_write_by_key_creates_updates_and_deletes(client: AsyncClient) -> None:
     await client.put("/api/1/territories/r/rigour/de", json=GERMANY)
     created = await client.put("/api/1/bodies/r/wikidata/Q154797", json=BUNDESTAG)
     assert created.status_code == 201, created.text
@@ -30,6 +30,11 @@ async def test_write_by_key_creates_then_updates(client: AsyncClient) -> None:
     by_id = (await client.get(f"/api/1/bodies/{body['id']}")).json()
     by_key = (await client.get("/api/1/bodies/r/wikidata/Q154797")).json()
     assert by_id == by_key == updated.json()
+
+    deleted = await client.delete("/api/1/bodies/r/wikidata/Q154797")
+    assert deleted.status_code == 204
+    assert (await client.get(f"/api/1/bodies/{body['id']}")).status_code == 404
+    assert (await client.delete(f"/api/1/bodies/{body['id']}")).status_code == 404
 
 
 @pytest.mark.asyncio

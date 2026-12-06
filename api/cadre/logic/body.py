@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic import coded
 from cadre.logic.record import (
+    delete_resource,
     find_target,
     get_resource,
     get_resource_by_key,
@@ -100,3 +101,8 @@ async def read_bodies(conn: AsyncConnection, bodies: list[Body]) -> list[BodyRea
 
 async def read_body(conn: AsyncConnection, body: Body) -> BodyRead:
     return (await read_bodies(conn, [body]))[0]
+
+
+async def delete_body(conn: AsyncConnection, body_id: int) -> None:
+    """Delete a body and its records, unless something still refers to it."""
+    await delete_resource(conn, body_table, body_id)

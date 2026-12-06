@@ -49,3 +49,24 @@ async def write_territory(
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_territory(conn, territory)
+
+
+@router.delete(
+    "/{territory_id}",
+    summary="Delete a territory by id",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_territory(conn: ConnDep, territory_id: int) -> None:
+    await logic.delete_territory(conn, territory_id)
+    await conn.commit()
+
+
+@router.delete(
+    "/r/{namespace}/{key}",
+    summary="Delete a territory by record key",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_territory_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+    territory = await logic.get_territory_by_key(conn, namespace, key)
+    await logic.delete_territory(conn, territory.id)
+    await conn.commit()

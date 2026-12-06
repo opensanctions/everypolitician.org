@@ -4,13 +4,18 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.body import (
+    delete_body,
     get_body,
     get_body_by_key,
     list_bodies,
     read_body,
     write_body,
 )
-from cadre.logic.territory import get_territory_by_key, write_territory
+from cadre.logic.territory import (
+    delete_territory,
+    get_territory_by_key,
+    write_territory,
+)
 from cadre.logic.types import write_body_type
 from cadre.model import Level, Status
 from cadre.shapes.body import BodyWrite
@@ -118,6 +123,23 @@ async def test_body_cannot_be_its_own_parent(
             conn, "wikidata", "Q1", body("Bundestag", parent=ref("wikidata", "Q1"))
         )
     assert exc.value.loc == ("body", "parent")
+
+
+@pytest.mark.asyncio
+async def test_delete_waits_for_child_bodies(
+    conn: AsyncConnection, bodies: None
+) -> None:
+    parent = await get_body_by_key(conn, "wikidata", "Q1")
+    child = await get_body_by_key(conn, "wikidata", "Q2")
+    with pytest.raises(InvalidWrite):
+        await delete_body(conn, parent.id)
+    fr = await get_territory_by_key(conn, "rigour", "fr")
+    with pytest.raises(InvalidWrite):
+        await delete_territory(conn, fr.id)
+    await delete_body(conn, child.id)
+    await delete_body(conn, parent.id)
+    with pytest.raises(NotFound):
+        await get_body_by_key(conn, "wikidata", "Q1")
 
 
 @pytest.mark.parametrize(

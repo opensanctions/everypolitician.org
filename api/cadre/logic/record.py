@@ -12,10 +12,20 @@ from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, RowMapping, Table, func, insert, select, update
+from sqlalchemy import (
+    Column,
+    ColumnElement,
+    RowMapping,
+    Table,
+    delete,
+    func,
+    insert,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import Conflict, Loc, NotFound
+from cadre.exc import Conflict, InvalidWrite, Loc, NotFound
 from cadre.keys import NAMESPACE_EP, validate_record_key
 from cadre.logic.coded import differs, noun
 from cadre.model import Record, record_table
@@ -230,3 +240,38 @@ async def update_resource(
     )
     row: RowMapping = (await conn.execute(stmt)).one()._mapping
     return row
+
+
+async def delete_resource(
+    conn: AsyncConnection, table: Table, resource_id: int
+) -> None:
+    """Delete a resource and its records, unless a row anywhere still refers to it.
+
+    The referring rows are found from the foreign keys on the metadata, so a new table
+    pointing at the resource is covered without a change here. The records go with the
+    resource, so their keys are free to create a new one.
+    """
+    await get_resource(conn, table, resource_id)
+    for column in referring_columns(table):
+        stmt = select(column).where(column == resource_id).limit(1)
+        if await conn.scalar(stmt) is not None:
+            name = f"{column.table.name}.{column.name}"
+            msg = f"{noun(table).capitalize()} {resource_id} is referred to by {name}"
+            raise InvalidWrite(msg)
+    await conn.execute(
+        delete(record_table).where(
+            record_table.c.resource == table.name,
+            record_table.c.resource_id == resource_id,
+        )
+    )
+    await conn.execute(delete(table).where(table.c.id == resource_id))
+
+
+def referring_columns(table: Table) -> list[Column[Any]]:
+    """Return every foreign key column, on any table, that points at the table's id."""
+    columns: list[Column[Any]] = []
+    for other in table.metadata.sorted_tables:
+        for fk in other.foreign_keys:
+            if fk.column is table.c.id:
+                columns.append(fk.parent)
+    return columns
