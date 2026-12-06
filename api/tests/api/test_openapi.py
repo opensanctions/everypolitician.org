@@ -22,6 +22,7 @@ async def test_openapi_lists_the_routes(client: AsyncClient) -> None:
         "/api/1/positions/{position_id}/successors",
         "/api/1/positions/{position_id}/successors/{successor_id}",
         "/api/1/positions/{position_id}/predecessors",
+        "/api/1/positions/r/{namespace}/{key}/predecessors",
         "/api/1/positions/r/{namespace}/{key}/pages",
         "/api/1/positions/{position_id}/pages",
         "/api/1/position-pages",

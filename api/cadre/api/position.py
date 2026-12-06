@@ -136,6 +136,30 @@ async def list_predecessors(conn: ConnDep, position_id: int) -> list[PositionSuc
     return await logic.list_predecessors(conn, position_id)
 
 
+@router.get(
+    "/r/{namespace}/{key}/successors",
+    summary="List a position's successors by record key",
+    dependencies=[POSITION_READ],
+)
+async def list_successors_by_key(
+    conn: ConnDep, namespace: str, key: str
+) -> list[PositionSuccessor]:
+    position = await logic.get_position_by_key(conn, namespace, key)
+    return await logic.list_successors(conn, position.id)
+
+
+@router.get(
+    "/r/{namespace}/{key}/predecessors",
+    summary="List a position's predecessors by record key",
+    dependencies=[POSITION_READ],
+)
+async def list_predecessors_by_key(
+    conn: ConnDep, namespace: str, key: str
+) -> list[PositionSuccessor]:
+    position = await logic.get_position_by_key(conn, namespace, key)
+    return await logic.list_predecessors(conn, position.id)
+
+
 @router.patch(
     "/r/{namespace}/{key}/successors",
     summary="Link a position to its successor",

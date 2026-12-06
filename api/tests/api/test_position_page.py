@@ -25,11 +25,12 @@ async def test_pages_are_written_and_queued(client: AsyncClient) -> None:
     assert updated.status_code == 200
     assert updated.json()["status"] == "candidate"
 
-    listed = await client.get(f"/api/1/positions/{position.json()['id']}/pages")
-    assert [p["url"] for p in listed.json()] == [
-        "https://a.example",
-        "https://b.example",
-    ]
+    for address in (position.json()["id"], "r/wikidata/Q1"):
+        listed = await client.get(f"/api/1/positions/{address}/pages")
+        assert [p["url"] for p in listed.json()] == [
+            "https://a.example",
+            "https://b.example",
+        ]
     queue = await client.get(
         "/api/1/position-pages", params={"status": ["candidate", "rejected"]}
     )

@@ -7,6 +7,7 @@ from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import position_page as logic
+from cadre.logic.position import get_position_by_key
 from cadre.model import PageStatus, PositionPage
 from cadre.shapes.common import Page
 from cadre.shapes.position_page import PositionPageWrite
@@ -40,6 +41,18 @@ async def list_pages(
 )
 async def list_position_pages(conn: ConnDep, position_id: int) -> list[PositionPage]:
     return await logic.list_position_pages(conn, position_id)
+
+
+@router.get(
+    "/positions/r/{namespace}/{key}/pages",
+    summary="List a position's pages by record key",
+    dependencies=[POSITION_READ],
+)
+async def list_position_pages_by_key(
+    conn: ConnDep, namespace: str, key: str
+) -> list[PositionPage]:
+    position = await get_position_by_key(conn, namespace, key)
+    return await logic.list_position_pages(conn, position.id)
 
 
 @router.patch(

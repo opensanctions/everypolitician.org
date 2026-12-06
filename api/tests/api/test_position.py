@@ -54,9 +54,10 @@ async def test_successor_links_are_written_listed_and_deleted(
     assert updated.status_code == 200
     assert updated.json()["note"] == "renamed"
 
-    successors = (await client.get(f"/api/1/positions/{ids[0]}/successors")).json()
-    predecessors = (await client.get(f"/api/1/positions/{ids[1]}/predecessors")).json()
-    assert successors == predecessors == [updated.json()]
+    for q1, q2 in [(ids[0], ids[1]), ("r/wikidata/Q1", "r/wikidata/Q2")]:
+        successors = (await client.get(f"/api/1/positions/{q1}/successors")).json()
+        predecessors = (await client.get(f"/api/1/positions/{q2}/predecessors")).json()
+        assert successors == predecessors == [updated.json()]
 
     unlink = f"/api/1/positions/{ids[0]}/successors/{ids[1]}"
     assert (await client.delete(unlink)).status_code == 204
