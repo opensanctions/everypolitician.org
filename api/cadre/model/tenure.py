@@ -61,23 +61,3 @@ class Tenure(BaseModel):
     created_at: datetime
     updated_at: datetime
     changed_at: datetime
-
-
-# The dates two tenures must agree on to describe one term.
-DATED = ("start_date", "end_date", "term_start", "term_end")
-
-
-def compatible_dates(a: Tenure, b: Tenure) -> bool:
-    """Tell whether two tenures can describe the same term, by their dates.
-
-    No date may contradict: each is missing on one side or agrees at the coarser
-    precision given, so 2021 beside 2021-12-08 is compatible and 2018 beside 2021 is
-    not. Partial ISO dates make that a prefix test.
-    """
-    for name in DATED:
-        x, y = getattr(a, name), getattr(b, name)
-        if x is None or y is None:
-            continue
-        if not (x.startswith(y) or y.startswith(x)):
-            return False
-    return True

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite, NotFound
+from cadre.exc import Conflict, InvalidWrite, NotFound
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
@@ -92,7 +92,7 @@ async def write_position(
     leaves the type an alignment set alone.
     """
     existing_id = await resolve_target(
-        conn, position_table, namespace, key, data.same_as
+        conn, position_table, namespace, key, data.same_as, check_merge
     )
     columns = data.given(creating=existing_id is None)
     refs = {
@@ -122,7 +122,7 @@ async def delete_position(conn: AsyncConnection, position_id: int) -> None:
 
 async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
     """Merge the positions holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, position_table, refs)
+    survivor = await merge_by_refs(conn, position_table, refs, check_merge)
     return Position(**await get_resource(conn, position_table, survivor))
 
 
@@ -205,3 +205,17 @@ async def delete_successor(
         msg = f"Position {successor_id} is not a successor of position {position_id}"
         raise NotFound(msg)
     await mark_changed(conn, position_table, [position_id, successor_id])
+
+
+async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse to merge a position with its successor, a position distinct by rule."""
+    table = position_successor_table
+    stmt = (
+        select(table.c.predecessor_id, table.c.successor_id)
+        .where(table.c.predecessor_id.in_(ids), table.c.successor_id.in_(ids))
+        .limit(1)
+    )
+    link = (await conn.execute(stmt)).first()
+    if link is not None:
+        msg = f"Position {link.successor_id} succeeds position {link.predecessor_id}"
+        raise Conflict(msg)

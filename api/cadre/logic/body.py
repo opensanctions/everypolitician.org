@@ -10,6 +10,7 @@ from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
+    check_no_ancestors,
     delete_resource,
     get_resource,
     get_resource_by_key,
@@ -66,7 +67,9 @@ async def write_body(
 
     Only the fields the write gives are changed.
     """
-    existing_id = await resolve_target(conn, body_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(
+        conn, body_table, namespace, key, data.same_as, check_merge
+    )
     columns = data.given(creating=existing_id is None)
     territories = territory_table.name
     refs = {
@@ -112,5 +115,10 @@ async def delete_body(conn: AsyncConnection, body_id: int) -> None:
 
 async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body:
     """Merge the bodies holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, body_table, refs)
+    survivor = await merge_by_refs(conn, body_table, refs, check_merge)
     return Body(**await get_resource(conn, body_table, survivor))
+
+
+async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse to merge a body with one of its ancestors."""
+    await check_no_ancestors(conn, body_table, ids)

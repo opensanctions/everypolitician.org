@@ -11,6 +11,7 @@ from followthemoney.types import registry
 from cadre.exc import InvalidWrite, Loc
 
 NAMESPACE_EP = "ep"
+NAMESPACE_RIGOUR = "rigour"
 NAMESPACE_WIKIDATA = "wikidata"
 NAMESPACE_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 QID_RE = re.compile(r"^Q[1-9][0-9]*$")

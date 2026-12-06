@@ -5,11 +5,14 @@ on every read, so a merge that moves the records moves the tenure with no update
 """
 
 from collections.abc import Sequence
+from itertools import combinations
 from typing import Any
 
-from sqlalchemy import ColumnElement, tuple_
+from sqlalchemy import ColumnElement, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.exc import Conflict
+from cadre.logic import dates
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
@@ -40,6 +43,17 @@ ENDS = {
     "person": (person_table.name, "person_namespace", "person_key"),
     "position": (position_table.name, "position_namespace", "position_key"),
 }
+# The dates two tenures must agree on to describe one term.
+DATED = ("start_date", "end_date", "term_start", "term_end")
+
+
+def compatible_tenures(a: Tenure, b: Tenure) -> bool:
+    """Tell whether two tenures can describe the same term, by their dates.
+
+    Each date is compared with the same date of the other tenure only; the
+    declaration date, a day the office was held, never contradicts.
+    """
+    return all(dates.compatible(getattr(a, n), getattr(b, n)) for n in DATED)
 
 
 async def get_tenure(conn: AsyncConnection, tenure_id: int) -> Tenure:
@@ -92,7 +106,9 @@ async def write_tenure(
 
     Each end given must name a record of an existing person or position.
     """
-    existing_id = await resolve_target(conn, tenure_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(
+        conn, tenure_table, namespace, key, data.same_as, check_merge
+    )
     columns = data.given(creating=existing_id is None)
     await store_ends(conn, columns)
     row, created = await save_with_facts(
@@ -125,7 +141,7 @@ async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
 
 async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:
     """Merge the tenures holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, tenure_table, refs)
+    survivor = await merge_by_refs(conn, tenure_table, refs, check_merge)
     return Tenure(**await get_resource(conn, tenure_table, survivor))
 
 
@@ -134,6 +150,25 @@ async def read_tenures(
 ) -> list[TenureRead]:
     """Build read shapes for several tenures, resolving their ends in two queries."""
     records = await records_for(conn, RESOURCE, [t.id for t in tenures])
+    ends = await resolve_ends(conn, tenures)
+    return [TenureRead.of(t, records[t.id], *ends[t.id]) for t in tenures]
+
+
+async def read_tenure(conn: AsyncConnection, tenure: Tenure) -> TenureDetail:
+    """Build the read shape of one tenure, with its live facts."""
+    read = (await read_tenures(conn, [tenure]))[0]
+    facts = await facts_of(conn, RESOURCE, tenure.id)
+    return TenureDetail(**read.model_dump(), facts=facts)
+
+
+async def resolve_ends(
+    conn: AsyncConnection, tenures: Sequence[Tenure]
+) -> dict[int, tuple[int | None, int | None]]:
+    """Map each tenure's id to the person and position its ends resolve to.
+
+    Two queries for any number of tenures. An end whose record no resource holds
+    resolves to None.
+    """
     persons = await resolve_records(
         conn,
         person_table.name,
@@ -147,19 +182,23 @@ async def read_tenures(
             for t in tenures
         ],
     )
-    return [
-        TenureRead.of(
-            t,
-            records[t.id],
+    return {
+        t.id: (
             persons.get((t.person_namespace, t.person_key)),
             positions.get((t.position_namespace, t.position_key)),
         )
         for t in tenures
-    ]
+    }
 
 
-async def read_tenure(conn: AsyncConnection, tenure: Tenure) -> TenureDetail:
-    """Build the read shape of one tenure, with its live facts."""
-    read = (await read_tenures(conn, [tenure]))[0]
-    facts = await facts_of(conn, RESOURCE, tenure.id)
-    return TenureDetail(**read.model_dump(), facts=facts)
+async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse to merge tenures of different ends, or with contradicting dates."""
+    stmt = select(tenure_table).where(tenure_table.c.id.in_(ids))
+    tenures = [Tenure(**row._mapping) for row in await conn.execute(stmt)]
+    ends = await resolve_ends(conn, tenures)
+    if len(set(ends.values())) > 1:
+        raise Conflict("The tenures name different persons or positions")
+    for a, b in combinations(tenures, 2):
+        if not compatible_tenures(a, b):
+            msg = f"Tenure {a.id} and tenure {b.id} have contradicting dates"
+            raise Conflict(msg)

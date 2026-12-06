@@ -3,12 +3,12 @@
 The resource with the lowest id survives. The records of the others move to it, so
 their facts and the tenure ends that name them follow with no change; rows that name
 a loser by id are repointed; each loser becomes a tombstone pointing at the survivor.
-The judgement that two resources are one is a job's or a person's; the checks here
-only keep apart what a rule says is distinct. Merges are logged, not yet audited.
+The judgement that two resources are one is a job's or a person's; the check each
+resource module passes in only keeps apart what a rule says is distinct. Merges are
+logged, not yet audited.
 """
 
 from collections.abc import Callable, Coroutine, Sequence
-from itertools import combinations
 from typing import Any
 
 from sqlalchemy import (
@@ -24,29 +24,22 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import Conflict, NotFound
+from cadre.exc import NotFound
 from cadre.keys import NAMESPACE_EP, validate_record_key
 from cadre.logic.coded import noun, referring_columns
 from cadre.logic.record import mark_changed, resolve_records, resolve_ref
 from cadre.logs import get_logger
-from cadre.model import (
-    Tenure,
-    body_table,
-    compatible_dates,
-    person_table,
-    position_successor_table,
-    position_table,
-    record_table,
-    tenure_table,
-    territory_table,
-)
+from cadre.model import record_table
 from cadre.shapes.common import RecordRef
 
 log = get_logger(__name__)
 
-NAMESPACE_RIGOUR = "rigour"
 # Columns a merge never copies from the loser.
 OWN = frozenset({"id", "merged_into_id", "created_at", "updated_at", "changed_at"})
+
+# A resource's rule that keeps some of the resources distinct: it raises `Conflict` to
+# refuse the merge. The ids come sorted, so the first is the survivor.
+MergeCheck = Callable[[AsyncConnection, Sequence[int]], Coroutine[Any, Any, None]]
 
 
 async def resolve_target(
@@ -55,6 +48,7 @@ async def resolve_target(
     namespace: str,
     key: str,
     same_as: Sequence[RecordRef],
+    check: MergeCheck | None = None,
 ) -> int | None:
     """Return the id of the resource a write addresses, or None to create one.
 
@@ -73,22 +67,28 @@ async def resolve_target(
     ids = sorted(set(held.values()))
     if not ids:
         return None
-    return await merge_resources(conn, table, ids)
+    return await merge_resources(conn, table, ids, check)
 
 
 async def merge_by_refs(
-    conn: AsyncConnection, table: Table, refs: Sequence[RecordRef]
+    conn: AsyncConnection,
+    table: Table,
+    refs: Sequence[RecordRef],
+    check: MergeCheck | None = None,
 ) -> int:
     """Merge the resources holding the records; returns the survivor's id."""
     ids: list[int] = []
     for i, ref in enumerate(refs):
         loc = ("body", "records", i)
         ids.append(await resolve_ref(conn, table.name, ref, loc))
-    return await merge_resources(conn, table, ids)
+    return await merge_resources(conn, table, ids, check)
 
 
 async def merge_resources(
-    conn: AsyncConnection, table: Table, ids: Sequence[int]
+    conn: AsyncConnection,
+    table: Table,
+    ids: Sequence[int],
+    check: MergeCheck | None = None,
 ) -> int:
     """Merge the resources into the one with the lowest id; returns that id.
 
@@ -99,7 +99,6 @@ async def merge_resources(
     survivor, losers = distinct[0], distinct[1:]
     if not losers:
         return survivor
-    check = CHECKS.get(table.name)
     if check is not None:
         await check(conn, distinct)
     for loser in losers:
@@ -191,101 +190,3 @@ async def drop_collisions(
         else:
             condition = select(column).where(column == survivor).exists()
         await conn.execute(delete(other).where(column == loser, condition))
-
-
-async def check_hierarchy(
-    conn: AsyncConnection, table: Table, ids: Sequence[int]
-) -> None:
-    """Refuse to merge a resource with one of its ancestors.
-
-    Repointing the loser's children would make the survivor its own ancestor.
-    """
-    for start in ids:
-        current, seen = start, {start}
-        while True:
-            stmt = select(table.c.parent_id).where(table.c.id == current)
-            parent = await conn.scalar(stmt)
-            if parent is None or parent in seen:
-                break
-            if parent in ids:
-                what = noun(table)
-                msg = f"{what.capitalize()} {parent} is an ancestor of {what} {start}"
-                raise Conflict(msg)
-            seen.add(parent)
-            current = parent
-
-
-async def check_territories(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    await check_hierarchy(conn, territory_table, ids)
-    stmt = (
-        select(record_table.c.resource_id)
-        .where(
-            record_table.c.resource == territory_table.name,
-            record_table.c.namespace == NAMESPACE_RIGOUR,
-            record_table.c.resource_id.in_(ids[1:]),
-        )
-        .limit(1)
-    )
-    rigour = await conn.scalar(stmt)
-    if rigour is not None:
-        msg = f"Territory {rigour} is one of rigour's and is never merged away"
-        raise Conflict(msg)
-
-
-async def check_bodies(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    await check_hierarchy(conn, body_table, ids)
-
-
-async def check_positions(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    table = position_successor_table
-    stmt = (
-        select(table.c.predecessor_id, table.c.successor_id)
-        .where(table.c.predecessor_id.in_(ids), table.c.successor_id.in_(ids))
-        .limit(1)
-    )
-    link = (await conn.execute(stmt)).first()
-    if link is not None:
-        msg = f"Position {link.successor_id} succeeds position {link.predecessor_id}"
-        raise Conflict(msg)
-
-
-async def check_tenures(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    stmt = select(tenure_table).where(tenure_table.c.id.in_(ids))
-    tenures = [Tenure(**row._mapping) for row in await conn.execute(stmt)]
-    persons = await resolve_records(
-        conn,
-        person_table.name,
-        [RecordRef(namespace=t.person_namespace, key=t.person_key) for t in tenures],
-    )
-    positions = await resolve_records(
-        conn,
-        position_table.name,
-        [
-            RecordRef(namespace=t.position_namespace, key=t.position_key)
-            for t in tenures
-        ],
-    )
-    ends = {
-        (
-            persons.get((t.person_namespace, t.person_key)),
-            positions.get((t.position_namespace, t.position_key)),
-        )
-        for t in tenures
-    }
-    if len(ends) > 1:
-        raise Conflict("The tenures name different persons or positions")
-    for a, b in combinations(tenures, 2):
-        if not compatible_dates(a, b):
-            msg = f"Tenure {a.id} and tenure {b.id} have contradicting dates"
-            raise Conflict(msg)
-
-
-Check = Callable[[AsyncConnection, Sequence[int]], Coroutine[Any, Any, None]]
-# The rules that keep resources distinct, by resource; the ids come sorted, so the
-# first is the survivor.
-CHECKS: dict[str, Check] = {
-    territory_table.name: check_territories,
-    body_table.name: check_bodies,
-    position_table.name: check_positions,
-    tenure_table.name: check_tenures,
-}

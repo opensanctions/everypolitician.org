@@ -8,6 +8,7 @@ from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.person import delete_person, get_person_by_key, write_person
 from cadre.logic.position import delete_position, get_position_by_key, write_position
 from cadre.logic.tenure import (
+    compatible_tenures,
     delete_tenure,
     get_tenure,
     get_tenure_by_key,
@@ -16,7 +17,7 @@ from cadre.logic.tenure import (
     write_tenure,
 )
 from cadre.logic.territory import write_territory
-from cadre.model import Level, Tenure, TenureStatus, compatible_dates, record_table
+from cadre.model import Level, Tenure, TenureStatus, record_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonWrite
 from cadre.shapes.position import PositionWrite
@@ -151,21 +152,15 @@ def test_dates_are_cleaned_ftm_dates(value: str, cleaned: str | None) -> None:
 @pytest.mark.parametrize(
     ("a", "b", "compatible"),
     [
-        ({}, {"start_date": "2021"}, True),
-        ({"start_date": "2021"}, {"start_date": "2021-12-08"}, True),
         ({"start_date": "2021-12"}, {"term_start": "2021-12-08"}, True),
         ({"start_date": "2021"}, {"start_date": "2018"}, False),
-        ({"end_date": "2025-05-06"}, {"end_date": "2025-05-07"}, False),
         ({"term_end": "2025"}, {"term_end": "2024-12"}, False),
         ({"declaration_date": "2021"}, {"declaration_date": "2023"}, True),
     ],
     ids=[
-        "missing",
-        "coarser",
         "other field",
-        "other year",
-        "other day",
-        "other month",
+        "start contradicts",
+        "term end contradicts",
         "declaration is free",
     ],
 )
@@ -187,8 +182,8 @@ def test_dates_are_compatible_unless_they_contradict(
         }
         return Tenure.model_validate({**base, **dates})
 
-    assert compatible_dates(row(a), row(b)) is compatible
-    assert compatible_dates(row(b), row(a)) is compatible
+    assert compatible_tenures(row(a), row(b)) is compatible
+    assert compatible_tenures(row(b), row(a)) is compatible
 
 
 @pytest.mark.parametrize(

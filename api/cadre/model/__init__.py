@@ -22,7 +22,7 @@ from cadre.model.regime import (
     regime_table,
     rule_table,
 )
-from cadre.model.tenure import Tenure, TenureStatus, compatible_dates, tenure_table
+from cadre.model.tenure import Tenure, TenureStatus, tenure_table
 from cadre.model.territory import Level, Status, Territory, territory_table
 from cadre.model.types import (
     BodyType,
@@ -59,7 +59,6 @@ __all__ = [
     "account_table",
     "body_table",
     "body_type_table",
-    "compatible_dates",
     "fact_table",
     "metadata",
     "person_table",

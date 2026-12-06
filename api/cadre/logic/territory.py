@@ -5,10 +5,12 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite
+from cadre.exc import Conflict, InvalidWrite
+from cadre.keys import NAMESPACE_RIGOUR
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
+    check_no_ancestors,
     delete_resource,
     get_resource,
     get_resource_by_key,
@@ -16,7 +18,7 @@ from cadre.logic.record import (
     records_for,
     resolve_refs,
 )
-from cadre.model import Account, Territory, territory_table
+from cadre.model import Account, Territory, record_table, territory_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
@@ -53,7 +55,7 @@ async def write_territory(
     Only the fields the write gives are changed.
     """
     existing_id = await resolve_target(
-        conn, territory_table, namespace, key, data.same_as
+        conn, territory_table, namespace, key, data.same_as, check_merge
     )
     columns = data.given(creating=existing_id is None)
     await resolve_refs(conn, columns, {"parent": (RESOURCE, "parent_id")})
@@ -113,5 +115,23 @@ async def merge_territories(
     conn: AsyncConnection, refs: Sequence[RecordRef]
 ) -> Territory:
     """Merge the territories holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, territory_table, refs)
+    survivor = await merge_by_refs(conn, territory_table, refs, check_merge)
     return Territory(**await get_resource(conn, territory_table, survivor))
+
+
+async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse a merge with an ancestor, or one that would merge away rigour's own."""
+    await check_no_ancestors(conn, territory_table, ids)
+    stmt = (
+        select(record_table.c.resource_id)
+        .where(
+            record_table.c.resource == RESOURCE,
+            record_table.c.namespace == NAMESPACE_RIGOUR,
+            record_table.c.resource_id.in_(ids[1:]),
+        )
+        .limit(1)
+    )
+    rigour = await conn.scalar(stmt)
+    if rigour is not None:
+        msg = f"Territory {rigour} is one of rigour's and is never merged away"
+        raise Conflict(msg)
