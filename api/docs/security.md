@@ -33,10 +33,10 @@ Authorization
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
   - `data-editor`: persons, positions, bodies and tenures.
-- The mapping from roles to permissions is a static table in its own module
-  (`cadre/authz.py`), not in settings.
-- An account carries an array of roles (`account.roles`); its permissions are the union
-  of theirs. Roles are read from the database on each request, not from the token, so a
+- Roles exist only in code: the mapping from role to permissions is hard-coded in its
+  own module (`cadre/authz.py`), not in settings, and there is no roles table.
+- An account carries its roles as slugs in a text array (`account.roles`, e.g.
+  `["data-editor"]`); its permissions are the union of theirs. Roles are read from the database on each request, not from the token, so a
   change takes effect at once.
 - An `Authz` object, injected like the account, knows the caller's roles and answers
   yes or no for a resource and an action. Routes ask it for plain cases; logic asks it
