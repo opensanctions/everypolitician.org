@@ -49,8 +49,10 @@ OpenSanctions database are built on this.
   `POST /facts/_delete` with a list of IDs retires them all, failing the whole batch on
   an unknown ID. Retiring sets `deleted_at` and keeps the row.
 - A job drops the values its source no longer has by diffing: it writes its facts, reads
-  the facts in the response, and retires the ones it holds that it did not send. In the
-  common case of an unchanged source nothing is retired.
+  the facts in the response, and retires the ones it did not send. Which facts the diff
+  covers is the job's rule: `territory_base` treats rigour as the truth for territory
+  names, so it retires any `name`, `alias` or `weakAlias` rigour lacks, whoever wrote
+  it. In the common case of an unchanged source nothing is retired.
 - The API cleans each value by its FtM property type. `original_value` holds the value
   as sent unless the write gives one. A value that fails cleaning is 400 on its `loc`
   (`["body", "facts", "<prop>", 0]`) and the write is rejected whole.
