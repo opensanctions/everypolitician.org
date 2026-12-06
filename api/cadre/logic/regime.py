@@ -48,9 +48,6 @@ async def write_regime(
 
 async def delete_regime(conn: AsyncConnection, code: str) -> None:
     """Delete a regime, unless it still has rules."""
-    stmt = select(rule_table.c.code).where(rule_table.c.regime_code == code)
-    if (rule := await conn.scalar(stmt.limit(1))) is not None:
-        raise InvalidWrite(f"Regime {code!r} still has rule {rule!r}")
     await coded.remove(conn, regime_table, code)
 
 

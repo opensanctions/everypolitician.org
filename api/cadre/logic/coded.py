@@ -1,13 +1,15 @@
 """Reads and writes shared by the reference resources, which are addressed by code.
 
 Body types, position types, regimes and rules carry no records: their code is the
-primary key and the only address.
+primary key and the only address. The comparison and reference checks here serve the
+record-addressed resources as well.
 """
 
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import (
+    Column,
     ColumnElement,
     RowMapping,
     Table,
@@ -19,7 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import NotFound
+from cadre.exc import InvalidWrite, NotFound
 
 
 def noun(table: Table) -> str:
@@ -91,6 +93,36 @@ def differs(row: Mapping[Any, Any], columns: dict[str, Any]) -> bool:
 
 
 async def remove(conn: AsyncConnection, table: Table, code: str) -> None:
-    result = await conn.execute(delete(table).where(table.c.code == code))
-    if result.rowcount == 0:
-        raise NotFound(f"No {noun(table)} with code {code!r}")
+    """Delete the row with a code, unless a row anywhere still refers to it."""
+    await fetch(conn, table, code)
+    await check_unreferenced(conn, table, code)
+    await conn.execute(delete(table).where(table.c.code == code))
+
+
+async def check_unreferenced(conn: AsyncConnection, table: Table, key: Any) -> None:
+    """Raise `InvalidWrite` while any row still refers to the row with this key.
+
+    The referring columns come from the foreign keys on the metadata, so a new table
+    pointing at this one is covered without a change here. A foreign key that cascades
+    on delete does not hold the row back.
+    """
+    for column in referring_columns(table):
+        stmt = select(column).where(column == key).limit(1)
+        if await conn.scalar(stmt) is not None:
+            name = f"{column.table.name}.{column.name}"
+            msg = f"{noun(table).capitalize()} {key!r} is referred to by {name}"
+            raise InvalidWrite(msg)
+
+
+def referring_columns(table: Table) -> list[Column[Any]]:
+    columns: list[Column[Any]] = []
+    for other in table.metadata.sorted_tables:
+        for fk in other.foreign_keys:
+            target = fk.column
+            if (
+                target.table is table
+                and target.primary_key
+                and fk.ondelete != "CASCADE"
+            ):
+                columns.append(fk.parent)
+    return columns

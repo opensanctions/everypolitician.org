@@ -3,12 +3,11 @@
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite, NotFound
+from cadre.exc import NotFound
 from cadre.logic import coded
 from cadre.model import (
     BodyType,
     PositionType,
-    body_table,
     body_type_table,
     position_type_rule_table,
     position_type_table,
@@ -38,15 +37,6 @@ async def write_body_type(
 
 async def delete_body_type(conn: AsyncConnection, code: str) -> None:
     """Delete a body type, unless position types or bodies still use it."""
-    stmt = select(position_type_table.c.code).where(
-        position_type_table.c.body_type_code == code
-    )
-    if (user := await conn.scalar(stmt.limit(1))) is not None:
-        msg = f"Body type {code!r} is used by position type {user!r}"
-        raise InvalidWrite(msg)
-    body_stmt = select(body_table.c.id).where(body_table.c.body_type_code == code)
-    if (body_id := await conn.scalar(body_stmt.limit(1))) is not None:
-        raise InvalidWrite(f"Body type {code!r} is used by body {body_id}")
     await coded.remove(conn, body_type_table, code)
 
 
@@ -102,8 +92,4 @@ async def write_position_type(
 
 async def delete_position_type(conn: AsyncConnection, code: str) -> None:
     """Delete a position type, unless a rule still links it."""
-    link = position_type_rule_table
-    stmt = select(link.c.rule_code).where(link.c.position_type_code == code)
-    if (rule := await conn.scalar(stmt.limit(1))) is not None:
-        raise InvalidWrite(f"Position type {code!r} is linked by rule {rule!r}")
     await coded.remove(conn, position_type_table, code)
