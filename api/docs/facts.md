@@ -44,6 +44,12 @@ OpenSanctions database are built on this.
   fact is a separate call on the fact routes (a `DELETE` on one fact, or on all facts
   of a record), never a side effect of a resource write.
 - Inline facts attach to the record the path addresses, never to the `same_as` records.
+- Fact routes: `GET` and `DELETE` on `/<resource>/r/{namespace}/{key}/facts` read and
+  retire the fact set of one record; `DELETE /facts/{id}` retires one fact, and a bulk
+  call retires a list of IDs. Retiring sets `deleted_at` and keeps the row.
+- A job drops the values its source no longer has by diffing: it writes its facts, reads
+  the facts in the response, and retires the ones it holds that it did not send. In the
+  common case of an unchanged source nothing is retired.
 - The API cleans each value by its FtM property type. `original_value` holds the value
   as sent unless the write gives one. A value that fails cleaning is 400 on its `loc`
   (`["body", "facts", "<prop>", 0]`) and the write is rejected whole.
@@ -76,13 +82,11 @@ from its `inceptionDate` and `dissolutionDate` facts.
 
 Fact routes
 
-- The path: a record is unique per resource type, so `/facts/r/{namespace}/{key}` is
-  ambiguous. The resource in the path (`/facts/r/{resource}/{namespace}/{key}`), or
-  nested under the resource (`/persons/r/{namespace}/{key}/facts`)?
-- `DELETE` on a fact: remove the row, or retire it with `deleted_at` and keep the
-  history?
-- The author before there is authentication: none, named by a header, or no fact
-  writes until auth exists.
+- The bulk retire: `POST /facts/_delete` with a list of IDs, or another spelling; and
+  whether an unknown ID fails the batch or is skipped.
+- The author (`created_by`) before there is authentication: none, an account named by a
+  request header, or no fact writes until auth exists. A job's diff must cover only the
+  facts it holds, so it needs the author, or `origin` standing in for it.
 
 Scope and vocabulary
 
