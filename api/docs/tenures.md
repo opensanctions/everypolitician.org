@@ -64,6 +64,10 @@ Merge
 
 Folding
 
+- Auto-merging on write: beyond folding a write with an unknown key, does a write to a
+  known tenure merge it with the live tenures whose person, position and dates now
+  match? For example, when a new end date makes two tenures compatible, or a person
+  merge brings two tenures onto one pair.
 - Undated tenures: fold into the one dated tenure of the same pair, or never fold
   without a date. Leaning to fold; to be explored.
 - A source with one tenure spanning several terms, Wikidata's 2005 to 2021 against four
