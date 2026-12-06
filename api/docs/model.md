@@ -229,8 +229,7 @@ from two sources is folded by a tenure merge. The two ends are records, resolved
     term_start - text, partial ISO date
     term_end - text, partial ISO date
     declaration_date - text, partial ISO date
-    status - enum (current, ended, unknown), nullable
-        # null = derived from dates, as in zavod's occupancy_status
+    status - enum (current, ended, unknown), default unknown
     created_at - ts
     updated_at - ts
     changed_at - ts

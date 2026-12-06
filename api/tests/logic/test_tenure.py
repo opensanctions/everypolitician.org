@@ -81,7 +81,7 @@ async def test_write_creates_then_updates_by_key(
     created, is_new = await write_tenure(conn, "wikidata", "Q100", data)
     assert is_new
     assert (created.person_namespace, created.person_key) == ("zavod", "scholz")
-    assert created.status is None
+    assert created.status == TenureStatus.unknown
     read = await read_tenure(conn, created)
     assert read.person == ref("zavod", "scholz")
     assert read.person_id == await person_id(conn, "Q10")
@@ -148,7 +148,7 @@ def test_dates_are_partial_iso_dates(value: str, valid: bool) -> None:
         (["Q10"], None, None, ["T1", "T3"]),
         (["Q10", "Q11"], ["Q2"], None, ["T3", "T4"]),
         (None, ["Q1"], [TenureStatus.current], ["T2"]),
-        (None, None, [TenureStatus.ended, TenureStatus.unknown], ["T1", "T3"]),
+        (None, None, [TenureStatus.ended, TenureStatus.unknown], ["T1", "T3", "T4"]),
         (["Q11"], None, [TenureStatus.ended], []),
     ],
 )

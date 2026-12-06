@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -217,6 +219,32 @@ async def test_successor_write_upserts_on_the_pair(
     assert sourced.created_at == created.created_at
     reset, _ = await write_successor(conn, "wikidata", "Q1", successor("Q2", note=None))
     assert reset.note is None and reset.source_url == "https://example.org"
+
+
+@pytest.mark.asyncio
+async def test_link_changes_mark_both_positions_changed(
+    conn: AsyncConnection, positions: None
+) -> None:
+    async def changed() -> list[datetime]:
+        return [
+            (await get_position_by_key(conn, "wikidata", k)).changed_at
+            for k in ("Q1", "Q2", "Q3")
+        ]
+
+    await conn.commit()
+    before = await changed()
+    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"))
+    await conn.commit()
+    linked = await changed()
+    assert linked[0] > before[0] and linked[1] > before[1] and linked[2] == before[2]
+    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"))
+    await conn.commit()
+    assert await changed() == linked
+    q1, q2 = await position_id(conn, "Q1"), await position_id(conn, "Q2")
+    await delete_successor(conn, q1, q2)
+    await conn.commit()
+    unlinked = await changed()
+    assert unlinked[0] > linked[0] and unlinked[1] > linked[1]
 
 
 @pytest.mark.parametrize(

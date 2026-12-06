@@ -22,8 +22,7 @@ class TenureWrite(WriteModel):
     term_start: str | None = None
     term_end: str | None = None
     declaration_date: str | None = None
-    # Null means the status follows from the dates.
-    status: TenureStatus | None = None
+    status: TenureStatus | None = TenureStatus.unknown
     # Further records to attach to the tenure this write addresses.
     same_as: list[RecordRef] = Field(default_factory=list)
 
@@ -47,7 +46,7 @@ class TenureRead(BaseModel):
     term_start: str | None
     term_end: str | None
     declaration_date: str | None
-    status: TenureStatus | None
+    status: TenureStatus
     created_at: datetime
     updated_at: datetime
     changed_at: datetime

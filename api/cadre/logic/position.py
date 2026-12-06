@@ -10,6 +10,7 @@ from cadre.logic.record import (
     find_target,
     get_resource,
     get_resource_by_key,
+    mark_changed,
     page_resources,
     records_for,
     resolve_ref,
@@ -121,7 +122,10 @@ async def write_successor(
     if successor_id == predecessor.id:
         raise InvalidWrite("A position cannot be its own successor", loc=loc)
     pair = {"predecessor_id": predecessor.id, "successor_id": successor_id}
-    row, created = await coded.upsert_by(conn, position_successor_table, pair, data)
+    table = position_successor_table
+    row, created, changed = await coded.upsert_by(conn, table, pair, data)
+    if changed:
+        await mark_changed(conn, position_table, [predecessor.id, successor_id])
     return PositionSuccessor(**row), created
 
 
@@ -168,3 +172,4 @@ async def delete_successor(
     if (await conn.execute(stmt)).one_or_none() is None:
         msg = f"Position {successor_id} is not a successor of position {position_id}"
         raise NotFound(msg)
+    await mark_changed(conn, position_table, [position_id, successor_id])

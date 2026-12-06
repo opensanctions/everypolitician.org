@@ -330,3 +330,13 @@ async def delete_resource(
         )
     )
     await conn.execute(delete(table).where(table.c.id == resource_id))
+
+
+async def mark_changed(
+    conn: AsyncConnection, table: Table, resource_ids: Sequence[int]
+) -> None:
+    """Move `changed_at` on resources whose links or pages changed."""
+    stmt = (
+        update(table).where(table.c.id.in_(resource_ids)).values(changed_at=func.now())
+    )
+    await conn.execute(stmt)

@@ -113,6 +113,7 @@ Position successors
   the links, unpaged.
 - `DELETE /positions/{id}/successors/{successor_id}` answers 204, 404 when there is no
   such link. A position is not deleted while a link names it at either end.
+- A new, changed or deleted link moves `changed_at` on both positions.
 
 Position pages
 
@@ -125,6 +126,7 @@ Position pages
 - Reads: `GET /positions/{id}/pages` lists a position's pages, unpaged.
   `GET /position-pages?status=` is the paged queue of the agentic workflow.
 - There is no delete. Deleting a position deletes its pages.
+- A new or changed page moves its position's `changed_at`.
 
 Persons
 
@@ -137,7 +139,7 @@ Tenures
 - Columns: `person` and `position`, both records and required on create; `start_date`,
   `end_date`, `term_start`, `term_end`, `declaration_date`, partial ISO dates (`2019`,
   `2019-05`, `2019-05-03`) checked by FollowTheMoney's date type; `status` (`current`,
-  `ended`, `unknown`), null when it follows from the dates.
+  `ended`, `unknown`), `unknown` by default.
 - The ends are stored as the records written, not as IDs, and resolved through the
   record table on every read: a read shows `person` and `position` as written and the
   `person_id` and `position_id` holding those records now. A merge that moves the

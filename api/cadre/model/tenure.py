@@ -30,8 +30,7 @@ tenure_table = Table(
     Column("term_start", Text),
     Column("term_end", Text),
     Column("declaration_date", Text),
-    # Null means it is derived from the dates.
-    Column("status", Text),
+    Column("status", Text, nullable=False),
     *timestamp_columns(),
     changed_at_column(),
     Index("ix_tenure_person", "person_namespace", "person_key"),
@@ -52,7 +51,7 @@ class Tenure(BaseModel):
     term_start: str | None
     term_end: str | None
     declaration_date: str | None
-    status: TenureStatus | None
+    status: TenureStatus
     created_at: datetime
     updated_at: datetime
     changed_at: datetime

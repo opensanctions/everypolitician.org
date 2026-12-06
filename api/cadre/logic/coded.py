@@ -101,26 +101,28 @@ async def upsert(
 
 async def upsert_by(
     conn: AsyncConnection, table: Table, address: dict[str, Any], data: WriteModel
-) -> tuple[RowMapping, bool]:
-    """Create or change the row a set of columns addresses; returns it and if created.
+) -> tuple[RowMapping, bool, bool]:
+    """Create or change the row a set of columns addresses.
 
     For rows without an id of their own, a link or a page, whose natural key is the
     address. The write changes only the fields it gives, and `updated_at` moves on
-    every write.
+    every write. Returns the row, whether it was created, and whether it was created
+    or a value differs from what was stored, for the caller to mark its owner changed.
     """
     match = [table.c[name] == value for name, value in address.items()]
     existing = (await conn.execute(select(table).where(*match))).one_or_none()
     columns = data.given(creating=existing is None)
     if existing is None:
         insert_stmt = insert(table).values(**address, **columns).returning(table)
-        return (await conn.execute(insert_stmt)).one()._mapping, True
+        return (await conn.execute(insert_stmt)).one()._mapping, True, True
+    changed = differs(existing._mapping, columns)
     update_stmt = (
         update(table)
         .where(*match)
         .values(**columns, updated_at=func.now())
         .returning(table)
     )
-    return (await conn.execute(update_stmt)).one()._mapping, False
+    return (await conn.execute(update_stmt)).one()._mapping, False, changed
 
 
 def differs(row: Mapping[Any, Any], columns: dict[str, Any]) -> bool:

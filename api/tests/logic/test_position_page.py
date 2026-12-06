@@ -64,6 +64,24 @@ async def test_write_upserts_on_position_and_url(
 
 
 @pytest.mark.asyncio
+async def test_page_changes_mark_the_position_changed(
+    conn: AsyncConnection, positions: None
+) -> None:
+    await conn.commit()
+    before = (await get_position_by_key(conn, "wikidata", "Q1")).changed_at
+    await write_page(conn, "wikidata", "Q1", page("https://a.example"))
+    await conn.commit()
+    added = (await get_position_by_key(conn, "wikidata", "Q1")).changed_at
+    assert added > before
+    await write_page(conn, "wikidata", "Q1", page("https://a.example"))
+    await conn.commit()
+    assert (await get_position_by_key(conn, "wikidata", "Q1")).changed_at == added
+    await write_page(conn, "wikidata", "Q1", page("https://a.example", status="broken"))
+    await conn.commit()
+    assert (await get_position_by_key(conn, "wikidata", "Q1")).changed_at > added
+
+
+@pytest.mark.asyncio
 async def test_pages_belong_to_a_known_position(
     conn: AsyncConnection, positions: None
 ) -> None:
