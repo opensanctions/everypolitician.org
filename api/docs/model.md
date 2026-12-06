@@ -212,12 +212,16 @@ its current holders. Used by an agentic workflow to try and extract them.
 ### tenure
 
 Exported as FtM Occupancy. A resource of its own with records per source; the same term
-from two sources is folded by a tenure merge. How a record states the two ends is open in
-`identity.md`.
+from two sources is folded by a tenure merge. The two ends are records, resolved on read
+(`identity.md`).
 
     id - serial pk
-    person_id - fk person, derived from the records
-    position_id - fk position, derived from the records
+    person_namespace - text
+    person_key - text
+        # a record of the person; no foreign key, indexed together
+    position_namespace - text
+    position_key - text
+        # a record of the position; no foreign key, indexed together
     merged_into_id - fk tenure, nullable
         # as on person
     start_date - text, partial ISO date (2019, 2019-05)

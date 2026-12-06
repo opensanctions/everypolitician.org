@@ -48,7 +48,8 @@ Writes
 - `DELETE /<resource>/{id}` and `DELETE /<resource>/r/{namespace}/{key}` remove the
   resource and all its records and answer 204. The keys are free afterwards: a later
   write to one creates a new resource with a new ID. A delete is 400 while any row
-  still refers to the resource (a child territory, a body in it, a regime it issues).
+  still refers to the resource (a child territory, a body in it, a regime it issues),
+  by ID or by one of its records (a tenure naming a person).
 
 Reads
 
@@ -130,6 +131,22 @@ Persons
 - Columns: `label`, required. Persons are record-addressed like positions; merging and
   suppression are not built yet.
 - No filters yet.
+
+Tenures
+
+- Columns: `person` and `position`, both records and required on create; `start_date`,
+  `end_date`, `term_start`, `term_end`, `declaration_date`, partial ISO dates (`2019`,
+  `2019-05`, `2019-05-03`) checked by FollowTheMoney's date type; `status` (`current`,
+  `ended`, `unknown`), null when it follows from the dates.
+- The ends are stored as the records written, not as IDs, and resolved through the
+  record table on every read: a read shows `person` and `position` as written and the
+  `person_id` and `position_id` holding those records now. A merge that moves the
+  records so moves the tenure with no update. An end naming no record of its resource
+  is 404 on `["body", "person"]` or `["body", "position"]`.
+- Filters: `/tenures?person=<id>&position=<id>&status=`. The person and position
+  filters match the tenures whose end names any record of the resource; `status`
+  matches the stored value.
+- A person or position is not deleted while a tenure end names one of its records.
 
 Reference resources
 

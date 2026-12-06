@@ -80,6 +80,23 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
         ("GET", "/api/1/position-pages?status=read", None, 400, ["query", "status", 0]),
         ("PATCH", "/api/1/persons/r/wikidata/Q1", {}, 400, ["body", "label"]),
         ("DELETE", "/api/1/persons/r/wikidata/Q1", None, 404, None),
+        (
+            "PATCH",
+            "/api/1/tenures/r/test/1",
+            {"start_date": "yesterday"},
+            400,
+            ["body", "start_date"],
+        ),
+        (
+            "PATCH",
+            "/api/1/tenures/r/test/1",
+            {
+                "person": {"namespace": "wikidata", "key": "Q1"},
+                "position": {"namespace": "wikidata", "key": "Q2"},
+            },
+            404,
+            ["body", "person"],
+        ),
         ("DELETE", "/api/1/territories/r/rigour/xx", None, 404, None),
         ("GET", "/api/1/rules/NOTHING", None, 404, None),
         ("DELETE", "/api/1/regimes/NOTHING", None, 404, None),

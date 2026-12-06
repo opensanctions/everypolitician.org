@@ -13,22 +13,33 @@ from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import (
+    Column,
     ColumnElement,
     RowMapping,
+    Select,
     Table,
     delete,
     func,
     insert,
     select,
+    tuple_,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import Conflict, Loc, NotFound
+from cadre.exc import Conflict, InvalidWrite, Loc, NotFound
 from cadre.keys import NAMESPACE_EP, validate_record_key
 from cadre.logic.coded import check_unreferenced, differs, noun
-from cadre.model import Record, record_table
+from cadre.model import Record, record_table, tenure_table
 from cadre.shapes.common import RecordRef
+
+# Column pairs that name a resource by one of its records, by the resource they name.
+# A delete is refused while one names a record of the resource, which would otherwise
+# leave the reference dangling.
+RECORD_REFERENCES: dict[str, list[tuple[Column[str], Column[str]]]] = {
+    "person": [(tenure_table.c.person_namespace, tenure_table.c.person_key)],
+    "position": [(tenure_table.c.position_namespace, tenure_table.c.position_key)],
+}
 
 
 async def get_record(
@@ -259,6 +270,49 @@ async def update_resource(
     return row
 
 
+def record_columns(resource: str) -> Select[tuple[str, str]]:
+    """Select the (namespace, key) of every record of one resource type."""
+    return select(record_table.c.namespace, record_table.c.key).where(
+        record_table.c.resource == resource
+    )
+
+
+async def resolve_records(
+    conn: AsyncConnection, resource: str, refs: Sequence[RecordRef]
+) -> dict[tuple[str, str], int]:
+    """Map each of the records to the ID of the resource holding it, in one query.
+
+    A record no resource holds is left out.
+    """
+    if not refs:
+        return {}
+    pairs = {(ref.namespace, ref.key) for ref in refs}
+    stmt = select(
+        record_table.c.namespace, record_table.c.key, record_table.c.resource_id
+    ).where(
+        record_table.c.resource == resource,
+        tuple_(record_table.c.namespace, record_table.c.key).in_(pairs),
+    )
+    return {(r.namespace, r.key): r.resource_id for r in await conn.execute(stmt)}
+
+
+async def check_unnamed(conn: AsyncConnection, table: Table, resource_id: int) -> None:
+    """Raise `InvalidWrite` while a record reference names one of a resource's records.
+
+    The record-reference counterpart of `check_unreferenced`, for the columns listed in
+    `RECORD_REFERENCES`, which no foreign key covers.
+    """
+    own_records = record_columns(table.name).where(
+        record_table.c.resource_id == resource_id
+    )
+    for namespace, key in RECORD_REFERENCES.get(table.name, []):
+        stmt = select(namespace).where(tuple_(namespace, key).in_(own_records)).limit(1)
+        if await conn.scalar(stmt) is not None:
+            name = f"{namespace.table.name}.{namespace.name}/{key.name}"
+            msg = f"{noun(table).capitalize()} {resource_id!r} is named by {name}"
+            raise InvalidWrite(msg)
+
+
 async def delete_resource(
     conn: AsyncConnection, table: Table, resource_id: int
 ) -> None:
@@ -268,6 +322,7 @@ async def delete_resource(
     """
     await get_resource(conn, table, resource_id)
     await check_unreferenced(conn, table, resource_id)
+    await check_unnamed(conn, table, resource_id)
     await conn.execute(
         delete(record_table).where(
             record_table.c.resource == table.name,

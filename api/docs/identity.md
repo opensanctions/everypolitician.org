@@ -82,8 +82,11 @@ audit-logged as one.
   requirement.
 - A tenure is a resource of its own, with records per source. Folding the same term from
   Wikidata and a parliament crawler is a tenure merge. A person who holds a position for
-  several terms has one tenure per term, each with its own keys. Its person and position
-  ends are derived from what its records assert.
+  several terms has one tenure per term, each with its own keys.
+- A tenure states its person and position ends as (namespace, key) pairs, resolved to
+  resource rows through the record table on read. A merge that moves those records so
+  moves the tenure with no update. While a tenure names one of its records, a person or
+  position is not deleted.
 
 ## IDs
 
@@ -96,9 +99,6 @@ the exported Occupancy. The export writes no referents.
 
 Tenures
 
-- How a tenure record states its ends: as (namespace, key) pairs of the person and
-  position, resolved to resource rows and re-derived when those records move, or as
-  resource IDs fixed at write time.
 - On a person split, which tenures go with the split-off records: those whose person end
   names a moved record, automatically, or a per-tenure decision.
 - Tenure merge rules: same person and position resources required; what else.

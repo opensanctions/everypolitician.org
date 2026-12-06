@@ -8,6 +8,7 @@ from cadre.api import (
     position,
     position_page,
     regime,
+    tenure,
     territory,
     types,
 )
@@ -19,6 +20,7 @@ router.include_router(body.router)
 router.include_router(position.router)
 router.include_router(position_page.router)
 router.include_router(person.router)
+router.include_router(tenure.router)
 router.include_router(types.body_type_router)
 router.include_router(types.position_type_router)
 router.include_router(regime.regime_router)
