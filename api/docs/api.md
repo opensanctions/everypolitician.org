@@ -1,7 +1,7 @@
 ---
 description: Conventions of the HTTP API as built — addressing by id, record key or code, write semantics, pagination and filters, the error body — and the questions still open.
 date: 2026-12-06
-tags: [api, http, records, errors, pagination, territory, regime, rule, position_type, body_type]
+tags: [api, http, records, errors, pagination, territory, body, regime, rule, position_type, body_type]
 ---
 
 # API
@@ -74,6 +74,15 @@ Territories
 - Columns: `code`, `label`, `level` (rigour's six plus `submunicipal`), `is_country`,
   `status` (`active`, `dissolved`, `historical`), `population`, `parent`. The `rigour` namespace holds rigour's codes; `jobs/territory_base` writes
   all of rigour's territories with their Wikidata QID as a second record.
+
+Bodies
+
+- Columns: `label`, `body_type_code` (null until aligned), `territory` (the
+  jurisdiction), `seat`, `parent` (the body this one is part of), `status`,
+  `expected_size`. `territory`, `seat` and `parent` are written as records and read as
+  IDs; `body_type_code` is a code both ways. A body cannot be its own parent.
+- Filters: `/bodies?territory=<id>&body_type=<code>&parent=<id>`.
+- A body type is not deleted while bodies use it.
 
 Reference resources
 

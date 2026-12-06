@@ -1,0 +1,64 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+
+from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.db import ConnDep
+from cadre.logic import body as logic
+from cadre.shapes.body import BodyRead, BodyWrite
+from cadre.shapes.common import Page
+
+router = APIRouter(prefix="/bodies", tags=["Bodies"])
+
+
+@router.get("", summary="List bodies")
+async def list_bodies(
+    conn: ConnDep,
+    limit: LimitQuery = 100,
+    offset: OffsetQuery = 0,
+    territory: Annotated[
+        list[int] | None, Query(description="In any of these territories, by id")
+    ] = None,
+    body_type: Annotated[
+        list[str] | None, Query(description="Of any of these body types")
+    ] = None,
+    parent: Annotated[
+        list[int] | None, Query(description="Part of any of these bodies, by id")
+    ] = None,
+) -> Page[BodyRead]:
+    rows, total = await logic.list_bodies(
+        conn,
+        limit,
+        offset,
+        territories=territory,
+        body_types=body_type,
+        parents=parent,
+    )
+    results = await logic.read_bodies(conn, rows)
+    return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{body_id}", summary="Get a body by id")
+async def get_body(conn: ConnDep, body_id: int) -> BodyRead:
+    return await logic.read_body(conn, await logic.get_body(conn, body_id))
+
+
+@router.get("/r/{namespace}/{key}", summary="Get a body by record key")
+async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyRead:
+    body = await logic.get_body_by_key(conn, namespace, key)
+    return await logic.read_body(conn, body)
+
+
+@router.put(
+    "/r/{namespace}/{key}",
+    summary="Create or update a body by record key",
+    responses={status.HTTP_201_CREATED: {"model": BodyRead}},
+)
+async def write_body(
+    conn: ConnDep, namespace: str, key: str, data: BodyWrite, response: Response
+) -> BodyRead:
+    body, created = await logic.write_body(conn, namespace, key, data)
+    await conn.commit()
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return await logic.read_body(conn, body)

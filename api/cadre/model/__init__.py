@@ -1,6 +1,7 @@
 """The database model: tables on one metadata, and a typed row model per table."""
 
 from cadre.model.base import metadata
+from cadre.model.body import Body, body_table
 from cadre.model.record import Record, record_table
 from cadre.model.regime import (
     PositionTypeRule,
@@ -21,6 +22,7 @@ from cadre.model.types import (
 )
 
 __all__ = [
+    "Body",
     "BodyType",
     "Level",
     "PositionType",
@@ -32,6 +34,7 @@ __all__ = [
     "Scope",
     "Status",
     "Territory",
+    "body_table",
     "body_type_table",
     "metadata",
     "position_type_rule_table",
