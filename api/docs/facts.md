@@ -32,7 +32,7 @@ OpenSanctions database are built on this.
 - Writes address a record and carry facts inline; the API expands them into rows on that
   record:
 
-      POST /api/1/persons/r/wikidata/Q7747
+      PATCH /api/1/persons/r/wikidata/Q7747
       {
         "label": "X",
         "facts": {

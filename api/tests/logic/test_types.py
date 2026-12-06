@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.body import write_body
+from cadre.logic.position import write_position
 from cadre.logic.types import (
     delete_body_type,
     delete_position_type,
@@ -17,6 +18,7 @@ from cadre.logic.types import (
 from cadre.model import Role
 from cadre.shapes.body import BodyWrite
 from cadre.shapes.common import RecordRef
+from cadre.shapes.position import PositionWrite
 from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
 
 HEAD = "head_of_state"
@@ -109,6 +111,15 @@ async def test_delete_is_refused_while_referenced(
     await write_body(conn, "wikidata", "Q4951", court)
     with pytest.raises(InvalidWrite):
         await delete_body_type(conn, "court")
+    president = PositionWrite(
+        label="President", territory=territory, position_type_code="government.junior"
+    )
+    await write_position_type(
+        conn, "government.junior", PositionTypeWrite(role=Role.junior, label="Junior")
+    )
+    await write_position(conn, "wikidata", "Q1", president)
+    with pytest.raises(InvalidWrite):
+        await delete_position_type(conn, "government.junior")
 
 
 @pytest.mark.parametrize(

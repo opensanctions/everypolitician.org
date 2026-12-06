@@ -2,6 +2,7 @@
 
 from cadre.model.base import metadata
 from cadre.model.body import Body, body_table
+from cadre.model.position import Position, position_table
 from cadre.model.record import Record, record_table
 from cadre.model.regime import (
     PositionTypeRule,
@@ -25,6 +26,7 @@ __all__ = [
     "Body",
     "BodyType",
     "Level",
+    "Position",
     "PositionType",
     "PositionTypeRule",
     "Record",
@@ -37,6 +39,7 @@ __all__ = [
     "body_table",
     "body_type_table",
     "metadata",
+    "position_table",
     "position_type_rule_table",
     "position_type_table",
     "record_table",

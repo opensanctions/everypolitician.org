@@ -1,7 +1,7 @@
 ---
 description: Conventions of the HTTP API as built — addressing by id, record key or code, write semantics, pagination and filters, the error body — and the questions still open.
 date: 2026-12-06
-tags: [api, http, records, errors, pagination, territory, body, regime, rule, position_type, body_type]
+tags: [api, http, records, errors, pagination, territory, body, position, regime, rule, position_type, body_type]
 ---
 
 # API
@@ -90,6 +90,15 @@ Bodies
   IDs; `body_type_code` is a code both ways. A body cannot be its own parent.
 - Filters: `/bodies?territory=<id>&body_type=<code>&parent=<id>`.
 - A body type is not deleted while bodies use it.
+
+Positions
+
+- Columns: `label`, `position_type_code` (null until aligned), `territory` (the
+  territory that entrusts the function, independent of the body's), `body`, `status`,
+  `expected_size`. `territory` and `body` are written as records and read as IDs.
+- Filters: `/positions?territory=<id>&body=<id>&position_type=<code>&aligned=<bool>`;
+  `aligned=false` is the queue of positions without a type.
+- A position type is not deleted while positions are aligned to it.
 
 Reference resources
 

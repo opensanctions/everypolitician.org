@@ -1,0 +1,90 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+
+from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.db import ConnDep
+from cadre.logic import position as logic
+from cadre.shapes.common import Page
+from cadre.shapes.position import PositionRead, PositionWrite
+
+router = APIRouter(prefix="/positions", tags=["Positions"])
+
+
+@router.get("", summary="List positions")
+async def list_positions(
+    conn: ConnDep,
+    limit: LimitQuery = 100,
+    offset: OffsetQuery = 0,
+    territory: Annotated[
+        list[int] | None, Query(description="In any of these territories, by id")
+    ] = None,
+    body: Annotated[
+        list[int] | None, Query(description="In any of these bodies, by id")
+    ] = None,
+    position_type: Annotated[
+        list[str] | None, Query(description="Of any of these position types")
+    ] = None,
+    aligned: Annotated[
+        bool | None, Query(description="With a position type, or without one")
+    ] = None,
+) -> Page[PositionRead]:
+    rows, total = await logic.list_positions(
+        conn,
+        limit,
+        offset,
+        territories=territory,
+        bodies=body,
+        position_types=position_type,
+        aligned=aligned,
+    )
+    results = await logic.read_positions(conn, rows)
+    return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{position_id}", summary="Get a position by id")
+async def get_position(conn: ConnDep, position_id: int) -> PositionRead:
+    position = await logic.get_position(conn, position_id)
+    return await logic.read_position(conn, position)
+
+
+@router.get("/r/{namespace}/{key}", summary="Get a position by record key")
+async def get_position_by_key(conn: ConnDep, namespace: str, key: str) -> PositionRead:
+    position = await logic.get_position_by_key(conn, namespace, key)
+    return await logic.read_position(conn, position)
+
+
+@router.patch(
+    "/r/{namespace}/{key}",
+    summary="Create or update a position by record key",
+    responses={status.HTTP_201_CREATED: {"model": PositionRead}},
+)
+async def write_position(
+    conn: ConnDep, namespace: str, key: str, data: PositionWrite, response: Response
+) -> PositionRead:
+    position, created = await logic.write_position(conn, namespace, key, data)
+    await conn.commit()
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return await logic.read_position(conn, position)
+
+
+@router.delete(
+    "/{position_id}",
+    summary="Delete a position by id",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_position(conn: ConnDep, position_id: int) -> None:
+    await logic.delete_position(conn, position_id)
+    await conn.commit()
+
+
+@router.delete(
+    "/r/{namespace}/{key}",
+    summary="Delete a position by record key",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_position_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+    position = await logic.get_position_by_key(conn, namespace, key)
+    await logic.delete_position(conn, position.id)
+    await conn.commit()
