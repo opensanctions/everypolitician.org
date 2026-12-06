@@ -24,7 +24,8 @@ Authentication
 
 Authorization
 
-- A permission is a resource and an action. The actions are `read` and `write`; `write`
+- A permission is a whole resource and an action; roles never cover part of a resource
+  (some facts, certain ranks). The actions are `read` and `write`; `write`
   covers every change: create, update, delete, merge.
 - Facts, records, successor links and pages are subsidiary to their resource and take
   its permission: adding an alias to a person is writing the person.
@@ -33,6 +34,8 @@ Authorization
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
   - `data-editor`: persons, positions, bodies and tenures.
+- Jobs run with the editor roles: `territory_base` and `regime_data` as
+  `policy-editor`, a crawler of people and positions as `data-editor`.
 - Roles exist only in code: the mapping from role to permissions is hard-coded in its
   own module (`cadre/authz.py`), not in settings, and there is no roles table.
 - An account carries its roles as slugs in a text array (`account.roles`, e.g.
@@ -47,10 +50,7 @@ Authorization
 
 Roles
 
-- Which reads will later be restricted beyond accounts, and whether whole resources or
-  parts of one (facts, certain ranks).
-- Job roles: do `territory_base` and `regime_data` run with the editor roles, or do jobs
-  get roles of their own?
+- Which resources will later be closed to anonymous reads beyond accounts.
 
 Accounts and tokens
 
