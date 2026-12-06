@@ -265,8 +265,7 @@ turns them into statements. Rules and open questions in `facts.md`.
     resource - resource name
     namespace - fk record
     key - fk record
-    property - FtM property name where the resource maps to an FtM schema, else from a
-               controlled list per resource
+    property - FtM property name of the resource's schema
     value - text
     original_value - text, the raw value before cleaning
     lang -
@@ -309,7 +308,7 @@ A user or a job. The author of every fact and audit entry.
     email - text unique, nullable
     secret - text, nullable
         # a hash, never the plain secret
-    roles - text[] of role slugs
+    roles - text[] of role slugs, never empty, default {visitor}
     created_at - ts
     updated_at - ts
 

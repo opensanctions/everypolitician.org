@@ -35,7 +35,11 @@ Authorization
 - Facts, records, successor links and pages are subsidiary to their resource and take
   its permission: adding an alias to a person is writing the person.
 - The roles:
-  - `anonymous`: the caller without a token; reads every resource except accounts;
+  - `anonymous`: the caller without a token; reads every resource except accounts. It
+    is not a role an account can hold;
+  - `visitor`: the same reads as anonymous today, for an account that holds nothing
+    more. When some reads close to anonymous callers later, a signed-in visitor keeps
+    them;
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
   - `data-editor`: persons, positions, bodies and tenures.
@@ -44,22 +48,35 @@ Authorization
 - Roles exist only in code: the mapping from role to permissions is hard-coded in its
   own module (`cadre/authz.py`), not in settings, and there is no roles table.
 - An account carries its roles as slugs in a text array (`account.roles`, e.g.
-  `["data-editor"]`); its permissions are the union of theirs. Roles are read from the
+  `["data-editor"]`); its permissions are the union of theirs and anonymous's. Every
+  account holds at least one role, which the database enforces; `cadre account create`
+  gives `visitor` unless told otherwise. Roles are read from the
   database on each request, not from the token, so a change takes effect at once.
 - An `Authz` object, injected like the account, knows the caller's roles and answers
   yes or no for a resource and an action. Routes ask it for plain cases; logic asks it
   where the resource is only known after a lookup, as for `DELETE /facts/{id}`.
 - A denied request is 401 for an anonymous caller and 403 for an account.
+- The secret key signs and verifies JWTs only when it is at least 32 characters long;
+  a shorter or missing key refuses every JWT, and the server warns at startup.
 
 ## Open
 
 Roles
 
 - Which resources will later be closed to anonymous reads beyond accounts.
+- `include_deleted` shows retired facts to anonymous readers. Revisit with person
+  suppression and fact state.
+- The fact retire routes look facts up before checking permission, so an unknown ID is
+  404 even for a caller who may not write. That reveals nothing while facts are public;
+  if facts close to some readers, these routes must deny before the lookup.
+
+Deployment
+
+- CORS and rate limiting, once a browser client or a public deployment exists.
 
 Accounts and tokens
 
 - JWT expiry and revocation: JWTs carry no expiry yet.
-- Google IAP: users arrive through IAP and accounts are made on first sight. How an IAP
-  identity maps to an account, and which roles a new user gets.
+- Google IAP: users arrive through IAP and accounts are made on first sight, as
+  visitors. How an IAP identity maps to an account.
 - A CRUD API for job accounts: admin only, and whether it issues tokens.
