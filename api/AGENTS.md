@@ -38,6 +38,8 @@ The documents in `docs/` are written in conversation. The conventions that have 
   that the code cannot. It describes the current state, never its history: no
   "previously", "ported from", "changed to".
 - **Types everywhere, strictly.** Every function is annotated; mypy runs strict.
+- **Jobs are not tested.** `jobs/` sits outside the main codebase: `make check` lints
+  and type-checks it, but the suite tests the API, never a job.
 - **`make check` is the gate.** Ruff, mypy strict and pytest; it passes before work is
   reported done.
 - **Tests are a spec.** One test states one rule of the component and combines the
