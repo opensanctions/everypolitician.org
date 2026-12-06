@@ -88,9 +88,12 @@ OpenSanctions database are built on this.
 
 Lineage lives on the facts. A picking process derives the operational columns from them
 under the lineage rules, so that deprecated or false facts are never picked, and the
-columns stay simple for logic to query on. A missing `label` is picked from name and alias
-facts with rigour's name picking; a position's inception and dissolution columns come
-from its `inceptionDate` and `dissolutionDate` facts.
+columns stay simple for logic to query on. Rank only excludes deprecated values from
+picking; it is not an order of trust between the others. A missing `label` is picked
+from name and alias facts with rigour's name picking; a position's inception and
+dissolution columns come from its `inceptionDate` and `dissolutionDate` facts. Tenure
+dates are the first picked columns: `start_date`, `end_date`, the term dates and
+`declaration_date` come from the Occupancy date facts (`tenures.md`).
 
 ## Open
 
@@ -123,10 +126,8 @@ Backfill and columns (deferred)
 - If a job sets `label` explicitly, does it override the picked label, or is the
   explicit value just another name fact with authority rank? Whether `label` becomes
   optional on create when a name fact is given.
-- Which columns are picked and which are job-set only. Candidates: label on all five
-  resources, position inception and dissolution, tenure dates.
-- Does picking honour rank beyond excluding deprecated, as an order (authority, research,
-  media, web, unsourced?), or only exclusion?
+- Which further columns are picked and which are job-set only. Candidates: label on all
+  five resources, position inception and dissolution.
 
 Export
 

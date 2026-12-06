@@ -59,8 +59,8 @@ Writes address record keys, never the application's IDs:
 
 The write follows the record to whatever resource holds it now. A key with no record
 creates a resource and the record. With `same_as`, the new record is attached to the
-resource that holds the named records instead. Attach is a merge judgement and is
-audit-logged as one.
+resource that holds the named records instead, and records that sit on several
+resources merge them first. Attach is a merge judgement and is audit-logged as one.
 
 ## Merge and split
 
@@ -77,16 +77,14 @@ audit-logged as one.
 - The audit log is the merge log: a merge or split is logged as the records moved, from
   and to. Undoing an over-eager job's merges is a job that reads the log and splits, not
   an API feature. No judgement, score or reason fields.
-- `position_successor` is the merge block list for positions: a position is never merged
-  with its successor. A list of blocked merges written on split is a future option, not a
-  requirement.
-- A tenure is a resource of its own, with records per source. Folding the same term from
-  Wikidata and a parliament crawler is a tenure merge. A person who holds a position for
-  several terms has one tenure per term, each with its own keys.
+- `position_successor`, the temporal statement that one position replaced another
+  (`tenures.md`), also blocks merges: a position is never merged with its successor. A
+  list of blocked merges written on split is a future option, not a requirement.
 - A tenure states its person and position ends as (namespace, key) pairs, resolved to
-  resource rows through the record table on read. A merge that moves those records so
+  resource rows through the record table on read, so a merge that moves those records
   moves the tenure with no update. While a tenure names one of its records, a person or
-  position is not deleted.
+  position is not deleted. How tenures are identified, folded and merged is in
+  `tenures.md`.
 
 ## IDs
 
@@ -97,16 +95,8 @@ the exported Occupancy. The export writes no referents.
 
 ## Open
 
-Tenures
-
-- On a person split, which tenures go with the split-off records: those whose person end
-  names a moved record, automatically, or a per-tenure decision.
-- Tenure merge rules: same person and position resources required; what else.
-
 Attach and merge rules
 
-- `same_as` naming records that sit on two different resources: merge them as a side
-  effect, or reject the write. Rejected with 409 until decided.
 - Who may split: humans only, or jobs too.
 - Territory merges: what the hierarchy expansion checks. Position merges beyond the block
   list: same territory, same body, type mismatch.

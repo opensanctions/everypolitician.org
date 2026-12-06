@@ -161,9 +161,9 @@ A regulatory regime mandating the capture of PEP data on specific entities.
 
 ### position_successor
 
-Position A replaced position B. A table rather than a column, so splits and joins can
-be modelled. Records that the two are distinct positions, so they are never merged
-(minister of X becomes minister of X and Y).
+Position A replaced position B at a point in time: a temporal statement. A table rather
+than a column, so splits and joins can be modelled. As a consequence the two are distinct
+positions and never merged (minister of X becomes minister of X and Y).
 
     predecessor_id - fk position
     successor_id - fk position
@@ -213,7 +213,7 @@ its current holders. Used by an agentic workflow to try and extract them.
 
 Exported as FtM Occupancy. A resource of its own with records per source; the same term
 from two sources is folded by a tenure merge. The two ends are records, resolved on read
-(`identity.md`).
+(`identity.md`); the date columns are picked from facts (`tenures.md`).
 
     id - serial pk
     person_namespace - text

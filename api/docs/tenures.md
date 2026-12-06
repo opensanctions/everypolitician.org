@@ -1,0 +1,81 @@
+---
+description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time, with date columns picked from facts.
+date: 2026-12-06
+tags: [tenures, identity, merging, facts, succession, occupancy]
+---
+
+# Tenures
+
+A tenure is one person holding one position for one term, the Occupancy of the export.
+It is a resource of its own with records per source, and the resource where duplicates
+pile up: the same term arrives from Wikidata, a parliament crawler and EveryPolitician,
+each under a key of its own that no other job can know. A tenure cannot be folded by
+`same_as` the way a person with a QID is, so its identity is decided here, by structure.
+
+## Rules
+
+One per term
+
+- A person who holds a position over several terms has one tenure per term, each with
+  its own records.
+
+Ends
+
+- A tenure names its person and position as records, resolved to resources on every
+  read (`identity.md`). A merge that moves the records moves the tenure with no update.
+
+Identity
+
+- Tenures are not reconciled by text and do not use the full-text index of
+  `reconcile.md`. A candidate for a tenure is a live tenure whose person and position
+  resolve to the same resources, compared on the resolved IDs and never on the stored
+  keys, with compatible dates.
+- Dates are compatible when none contradicts: each of start, end, term start and term
+  end is missing on one side or agrees at the coarser precision given. A `start_date`
+  of 2011 against a `term_start` of 2011-04-23 is compatible. A real contradiction
+  blocks the fold and the merge.
+- The fold happens in the write. A tenure write with an unknown key looks for
+  candidates. Exactly one: the key attaches to it and the write updates it. None: a new
+  tenure. Several: a new tenure, and the duplicates wait for a merge job or a human.
+  This is the one place the application decides identity itself; the exception to
+  "resolution is a job" holds because the rule is structural, not a judgement.
+
+Dates
+
+- `startDate`, `endDate` and the term and declaration dates are Occupancy facts. The
+  date columns are picked from them (`facts.md`): rank only excludes deprecated
+  values, it is not an order of trust. Tenure dates are the first picked columns.
+
+Succession
+
+- `position_successor` is a temporal statement: position A replaced position B at a
+  point in time. That it also keeps the two from being merged is a consequence, not
+  its meaning.
+
+Merge
+
+- A tenure merge is the merge of `identity.md`: records move to the survivor, the loser
+  is tombstoned with `merged_into_id`, one audit entry lists the records moved.
+
+## Open
+
+Folding
+
+- Undated tenures: fold into the one dated tenure of the same pair, or never fold
+  without a date. Leaning to fold; to be explored.
+- A source with one tenure spanning several terms, Wikidata's 2005 to 2021 against four
+  per-term rows: a parent of the terms, split by their boundaries, or a tenure of its
+  own flagged as overlapping.
+- Negative decisions: what stops the next write from re-folding two tenures a human
+  split.
+
+Dates
+
+- Which value fills a date column when several compatible ones remain after excluding
+  deprecated, 2021 beside 2021-12-08: the most precise, or another rule.
+
+Merge
+
+- Whether a merged tenure keeps every end its losers named, so a later person split
+  takes the right tenures along, or the audit log is enough.
+- What the merge checks beyond the structural match.

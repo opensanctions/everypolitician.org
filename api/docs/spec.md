@@ -52,6 +52,8 @@ the application's own IDs are specified in `identity.md`.
 
 ## Tenures and succession
 
+- One tenure per term, identified by its ends and dates and folded at write time.
+  Specified in `tenures.md`.
 - Precisely dated tenures refine less precisely dated positions.
 - Tenures and position or body succession are rule-driven models. They need no lookups.
 - Wikidata relations beyond P39 become tenures too, for example SOE management.

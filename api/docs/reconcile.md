@@ -7,9 +7,11 @@ tags: [reconcile, lookup, postgres, fts, positions, people, territories]
 # Reconcile
 
 Reconciliation answers "do you know X?" for every resource: people, positions, bodies,
-position types, body types and territories ("do you know Munich?"). A job describes
-what it has and gets back a ranked list of candidates. This is the most clever
-component of the application and the one that most needs a coherent design.
+position types, body types and territories ("do you know Munich?"). Tenures are not
+among them: their identity is structural, decided by their ends and dates
+(`tenures.md`). A job describes what it has and gets back a ranked list of
+candidates. This is the most clever component of the application and the one that
+most needs a coherent design.
 
 It generates candidates. It does not decide. Deciding whether a candidate is the same
 thing is a job's work, by rules, a model or a person. That is how the application can
