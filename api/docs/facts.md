@@ -44,8 +44,8 @@ OpenSanctions database are built on this.
 - `rank` is the quality axis: primary (a government page), secondary (Wikipedia, the
   press), unsourced, deprecated.
 - A fact is identified by resource type, namespace, key, property, value, lang, source
-  URL and author. Facts carry `first_seen_at` and `last_seen_at`; writing a fact that
-  exists bumps `last_seen_at` and changes nothing else. Facts are never updated
+  URL and author. Facts carry `created_at` and `updated_at`; writing a fact that
+  exists bumps `updated_at` and changes nothing else. Facts are never updated
   otherwise: a replacement retires the old row and inserts a new one.
 - Known-false facts are kept with rank deprecated, so a wrong date of birth or an outdated
   QID is not reinstated when a job finds it again.

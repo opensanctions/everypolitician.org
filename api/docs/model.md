@@ -12,11 +12,11 @@ source URLs; records hold external identifiers. Resource IDs are serial per tabl
 API uses the integer, the export mints `ep-<resource>-<serial>`. The candidate position
 and body types are in `data/types.yml`, the regimes and their rules in `data/regimes/`.
 
-Timestamps are set by the database. Resources, records and rule links carry
+Timestamps are set by the database. Resources, records, facts and rule links carry
 `created_at` and `updated_at`; `updated_at` moves on every write that names the row,
 whether or not anything changed. Resources also have `changed_at`, which moves only
-when a column value, a record or a fact of the resource actually changes. Records and
-rule links have no `changed_at`. Append-only tables such as audit_log carry
+when a column value, a record or a fact of the resource actually changes. Records,
+facts and rule links have no `changed_at`. The audit log is append-only and carries
 `created_at` only.
 
 ## Reference data
@@ -260,8 +260,8 @@ turns them into statements. Rules and open questions in `facts.md`.
         # deprecated: a value we decided we don't want, kept to suppress it
         # (unlike deleted_at, which marks a value replaced by a newer one, a
         # deprecated value must not be reinstated when an import finds it again)
-    first_seen_at - ts
-    last_seen_at - ts, bumped when the same fact is written again
+    created_at - ts
+    updated_at - ts, bumped when the same fact is written again
     created_by - fk account
     checked_at - ts, a person confirmed the value is still true
     checked_by - fk account
