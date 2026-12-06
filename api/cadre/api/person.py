@@ -2,17 +2,21 @@ from fastapi import APIRouter, Response, status
 
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
-from cadre.auth import OptionalAccountDep
+from cadre.auth import AccountDep
+from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import person as logic
 from cadre.model import person_table
 from cadre.shapes.common import Page
 from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
+PERSON_READ = requires(Resource.person, Action.read)
+PERSON_WRITE = requires(Resource.person, Action.write)
+
 router = APIRouter(prefix="/persons", tags=["Persons"])
 
 
-@router.get("", summary="List persons")
+@router.get("", summary="List persons", dependencies=[PERSON_READ])
 async def list_persons(
     conn: ConnDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
 ) -> Page[PersonRead]:
@@ -21,13 +25,17 @@ async def list_persons(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@router.get("/{person_id}", summary="Get a person by id")
+@router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])
 async def get_person(conn: ConnDep, person_id: int) -> PersonDetail:
     person = await logic.get_person(conn, person_id)
     return await logic.read_person(conn, person)
 
 
-@router.get("/r/{namespace}/{key}", summary="Get a person by record key")
+@router.get(
+    "/r/{namespace}/{key}",
+    summary="Get a person by record key",
+    dependencies=[PERSON_READ],
+)
 async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonDetail:
     person = await logic.get_person_by_key(conn, namespace, key)
     return await logic.read_person(conn, person)
@@ -37,6 +45,7 @@ async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonDe
     "/r/{namespace}/{key}",
     summary="Create or update a person by record key",
     responses={status.HTTP_201_CREATED: {"model": PersonDetail}},
+    dependencies=[PERSON_WRITE],
 )
 async def write_person(
     conn: ConnDep,
@@ -44,7 +53,7 @@ async def write_person(
     key: str,
     data: PersonWrite,
     response: Response,
-    account: OptionalAccountDep,
+    account: AccountDep,
 ) -> PersonDetail:
     person, created = await logic.write_person(conn, namespace, key, data, account)
     await conn.commit()
@@ -57,6 +66,7 @@ async def write_person(
     "/{person_id}",
     summary="Delete a person by id",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[PERSON_WRITE],
 )
 async def delete_person(conn: ConnDep, person_id: int) -> None:
     await logic.delete_person(conn, person_id)
@@ -67,6 +77,7 @@ async def delete_person(conn: ConnDep, person_id: int) -> None:
     "/r/{namespace}/{key}",
     summary="Delete a person by record key",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[PERSON_WRITE],
 )
 async def delete_person_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     person = await logic.get_person_by_key(conn, namespace, key)

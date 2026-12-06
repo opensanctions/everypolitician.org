@@ -3,16 +3,22 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import position_page as logic
 from cadre.model import PageStatus, PositionPage
 from cadre.shapes.common import Page
 from cadre.shapes.position_page import PositionPageWrite
 
+POSITION_READ = requires(Resource.position, Action.read)
+POSITION_WRITE = requires(Resource.position, Action.write)
+
 router = APIRouter(tags=["Position pages"])
 
 
-@router.get("/position-pages", summary="List position pages")
+@router.get(
+    "/position-pages", summary="List position pages", dependencies=[POSITION_READ]
+)
 async def list_pages(
     conn: ConnDep,
     limit: LimitQuery = 100,
@@ -26,7 +32,11 @@ async def list_pages(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@router.get("/positions/{position_id}/pages", summary="List a position's pages")
+@router.get(
+    "/positions/{position_id}/pages",
+    summary="List a position's pages",
+    dependencies=[POSITION_READ],
+)
 async def list_position_pages(conn: ConnDep, position_id: int) -> list[PositionPage]:
     return await logic.list_position_pages(conn, position_id)
 
@@ -35,6 +45,7 @@ async def list_position_pages(conn: ConnDep, position_id: int) -> list[PositionP
     "/positions/r/{namespace}/{key}/pages",
     summary="Create or update a position's page by URL",
     responses={status.HTTP_201_CREATED: {"model": PositionPage}},
+    dependencies=[POSITION_WRITE],
 )
 async def write_page(
     conn: ConnDep,

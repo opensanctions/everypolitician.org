@@ -6,6 +6,9 @@ facts of rank `research`, since rigour is curated reference data. rigour is the 
 for territory names: after each write, any live name, alias or weak alias that the
 write didn't send is retired, whoever wrote it.
 Re-running the job updates what changed and leaves the rest alone.
+
+The job runs as an account with the `policy-editor` role, whose secret it sends as
+`CADRE_API_TOKEN`.
 """
 
 import asyncio

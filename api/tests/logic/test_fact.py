@@ -4,7 +4,8 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite, NotFound
+from cadre.authz import Authz
+from cadre.exc import CadreError, Forbidden, InvalidWrite, NotFound, Unauthorized
 from cadre.logic.account import create_account
 from cadre.logic.fact import (
     clean_facts,
@@ -14,10 +15,12 @@ from cadre.logic.fact import (
     retire_facts,
     retire_record_facts,
 )
+from cadre.logic.person import write_person
 from cadre.logic.territory import get_territory_by_key, write_territory
 from cadre.model import Account, AccountKind, Level, Rank, territory_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.fact import FactsRead, FactWrite
+from cadre.shapes.person import PersonWrite
 from cadre.shapes.territory import TerritoryWrite
 
 
@@ -163,9 +166,9 @@ async def test_facts_are_retired_by_id_batch_or_record(
 
     for _ in range(2):
         if how == "id":
-            await retire_facts(conn, [germany], batch=False)
+            await retire_facts(conn, Authz(account), [germany], batch=False)
         elif how == "batch":
-            await retire_facts(conn, [germany, brd])
+            await retire_facts(conn, Authz(account), [germany, brd])
         else:
             await retire_record_facts(conn, territory_table, "rigour", "de")
 
@@ -184,11 +187,43 @@ async def test_an_unknown_id_fails_the_whole_batch(
     territory_id = await write(conn, account, name=["Germany"])
     (germany,) = (await facts_of(conn, "territory", territory_id))["name"]
     with pytest.raises(NotFound) as raised:
-        await retire_facts(conn, [germany.id, 999])
+        await retire_facts(conn, Authz(account), [germany.id, 999])
     assert raised.value.loc == ("body", "ids", 1)
     assert values(await facts_of(conn, "territory", territory_id)) == {
         "name": ["Germany"]
     }
+
+
+@pytest.mark.parametrize(
+    ("caller_roles", "error"),
+    [
+        (None, Unauthorized),
+        (["policy-editor"], Forbidden),
+        (["data-editor"], Forbidden),
+    ],
+)
+@pytest.mark.asyncio
+async def test_retiring_needs_write_on_every_resource_of_the_batch(
+    conn: AsyncConnection,
+    account: Account,
+    caller_roles: list[str] | None,
+    error: type[CadreError],
+) -> None:
+    territory_id = await write(conn, account, name=["Germany"])
+    person = PersonWrite(label="Olaf Scholz", facts=facts(name=["Olaf Scholz"]))
+    olaf, _ = await write_person(conn, "wikidata", "Q61053", person, account)
+    (germany,) = (await facts_of(conn, "territory", territory_id))["name"]
+    (scholz,) = (await facts_of(conn, "person", olaf.id))["name"]
+    caller = None
+    if caller_roles is not None:
+        caller, _ = await create_account(conn, AccountKind.job, roles=caller_roles)
+
+    with pytest.raises(error):
+        await retire_facts(conn, Authz(caller), [scholz.id, germany.id])
+    assert values(await facts_of(conn, "territory", territory_id)) == {
+        "name": ["Germany"]
+    }
+    assert values(await facts_of(conn, "person", olaf.id)) == {"name": ["Olaf Scholz"]}
 
 
 @pytest.mark.asyncio
@@ -207,7 +242,7 @@ async def test_new_and_retired_facts_move_changed_at_and_bumps_do_not(
     added = await changed_at()
     assert added != created
     (brd,) = (await facts_of(conn, "territory", territory_id))["alias"]
-    await retire_facts(conn, [brd.id])
+    await retire_facts(conn, Authz(account), [brd.id])
     assert await changed_at() != added
 
 

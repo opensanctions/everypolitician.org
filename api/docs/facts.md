@@ -77,7 +77,7 @@ OpenSanctions database are built on this.
 - The author of a fact is an account, which is a user or a job, stored as `author`. A
   write that carries facts, and every call that retires facts, authenticates with a JWT
   bearer token signed with the server's secret key and naming the account; that account
-  is the author. Other writes need no token.
+  is the author. Every other write needs one too, as `security.md` sets out.
 - `origin` stays on the fact as the mechanism that produced the value, as in zavod. Its
   vocabulary is specified with the zavod integration, not here, and is not an open
   question of this document.

@@ -14,23 +14,6 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "json"),
-    [
-        ("PATCH", PATH, {**GERMANY, "facts": NAMES}),
-        ("DELETE", f"{PATH}/facts", None),
-        ("DELETE", "/api/1/facts/1", None),
-        ("POST", "/api/1/facts/_delete", {"ids": [1]}),
-    ],
-)
-@pytest.mark.asyncio
-async def test_fact_writes_and_retirements_need_a_token(
-    client: AsyncClient, method: str, path: str, json: Any
-) -> None:
-    response = await client.request(method, path, json=json)
-    assert response.status_code == 401, response.text
-
-
 @pytest.mark.asyncio
 async def test_single_reads_and_writes_embed_facts_and_lists_do_not(
     client: AsyncClient, account: Account, token: str

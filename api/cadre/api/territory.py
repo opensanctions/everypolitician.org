@@ -2,17 +2,21 @@ from fastapi import APIRouter, Response, status
 
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
-from cadre.auth import OptionalAccountDep
+from cadre.auth import AccountDep
+from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import territory as logic
 from cadre.model import territory_table
 from cadre.shapes.common import Page
 from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
+TERRITORY_READ = requires(Resource.territory, Action.read)
+TERRITORY_WRITE = requires(Resource.territory, Action.write)
+
 router = APIRouter(prefix="/territories", tags=["Territories"])
 
 
-@router.get("", summary="List territories")
+@router.get("", summary="List territories", dependencies=[TERRITORY_READ])
 async def list_territories(
     conn: ConnDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
 ) -> Page[TerritoryRead]:
@@ -21,13 +25,19 @@ async def list_territories(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@router.get("/{territory_id}", summary="Get a territory by id")
+@router.get(
+    "/{territory_id}", summary="Get a territory by id", dependencies=[TERRITORY_READ]
+)
 async def get_territory(conn: ConnDep, territory_id: int) -> TerritoryDetail:
     territory = await logic.get_territory(conn, territory_id)
     return await logic.read_territory(conn, territory)
 
 
-@router.get("/r/{namespace}/{key}", summary="Get a territory by record key")
+@router.get(
+    "/r/{namespace}/{key}",
+    summary="Get a territory by record key",
+    dependencies=[TERRITORY_READ],
+)
 async def get_territory_by_key(
     conn: ConnDep, namespace: str, key: str
 ) -> TerritoryDetail:
@@ -39,6 +49,7 @@ async def get_territory_by_key(
     "/r/{namespace}/{key}",
     summary="Create or update a territory by record key",
     responses={status.HTTP_201_CREATED: {"model": TerritoryDetail}},
+    dependencies=[TERRITORY_WRITE],
 )
 async def write_territory(
     conn: ConnDep,
@@ -46,7 +57,7 @@ async def write_territory(
     key: str,
     data: TerritoryWrite,
     response: Response,
-    account: OptionalAccountDep,
+    account: AccountDep,
 ) -> TerritoryDetail:
     territory, created = await logic.write_territory(
         conn, namespace, key, data, account
@@ -61,6 +72,7 @@ async def write_territory(
     "/{territory_id}",
     summary="Delete a territory by id",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[TERRITORY_WRITE],
 )
 async def delete_territory(conn: ConnDep, territory_id: int) -> None:
     await logic.delete_territory(conn, territory_id)
@@ -71,6 +83,7 @@ async def delete_territory(conn: ConnDep, territory_id: int) -> None:
     "/r/{namespace}/{key}",
     summary="Delete a territory by record key",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[TERRITORY_WRITE],
 )
 async def delete_territory_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     territory = await logic.get_territory_by_key(conn, namespace, key)

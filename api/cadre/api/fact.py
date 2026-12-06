@@ -2,16 +2,13 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 from sqlalchemy import Table
 
-from cadre.auth import require_account
+from cadre.authz import Action, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import fact as logic
 from cadre.shapes.fact import FactIds, RecordFactRead
-
-# Any account may retire any fact until fact state is designed.
-AUTHENTICATED = [Depends(require_account)]
 
 router = APIRouter(prefix="/facts", tags=["Facts"])
 
@@ -19,9 +16,12 @@ router = APIRouter(prefix="/facts", tags=["Facts"])
 def add_fact_routes(router: APIRouter, table: Table) -> None:
     """Add the routes on one record's facts to a record-addressed resource's router."""
     noun = table.name
+    resource = Resource(table.name)
 
     @router.get(
-        "/r/{namespace}/{key}/facts", summary=f"List the facts of a {noun} record"
+        "/r/{namespace}/{key}/facts",
+        summary=f"List the facts of a {noun} record",
+        dependencies=[requires(resource, Action.read)],
     )
     async def list_record_facts(
         conn: ConnDep,
@@ -39,7 +39,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
         "/r/{namespace}/{key}/facts",
         summary=f"Retire the facts of a {noun} record",
         status_code=status.HTTP_204_NO_CONTENT,
-        dependencies=AUTHENTICATED,
+        dependencies=[requires(resource, Action.write)],
     )
     async def retire_record_facts(conn: ConnDep, namespace: str, key: str) -> None:
         await logic.retire_record_facts(conn, table, namespace, key)
@@ -50,10 +50,9 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
     "/{fact_id}",
     summary="Retire a fact",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=AUTHENTICATED,
 )
-async def retire_fact(conn: ConnDep, fact_id: int) -> None:
-    await logic.retire_facts(conn, [fact_id], batch=False)
+async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
+    await logic.retire_facts(conn, authz, [fact_id], batch=False)
     await conn.commit()
 
 
@@ -61,8 +60,7 @@ async def retire_fact(conn: ConnDep, fact_id: int) -> None:
     "/_delete",
     summary="Retire several facts",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=AUTHENTICATED,
 )
-async def retire_facts(conn: ConnDep, data: FactIds) -> None:
-    await logic.retire_facts(conn, data.ids)
+async def retire_facts(conn: ConnDep, authz: AuthzDep, data: FactIds) -> None:
+    await logic.retire_facts(conn, authz, data.ids)
     await conn.commit()

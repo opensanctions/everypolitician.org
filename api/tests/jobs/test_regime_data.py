@@ -46,10 +46,10 @@ def judges_rule(code: str, *types: str) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_job_loads_the_files_once(client: AsyncClient) -> None:
+async def test_job_loads_the_files_once(client: AsyncClient, token: str) -> None:
     await seed_issuers(client, DATA_PATH)
     total = sum(len(items) for items in read_data(DATA_PATH).values())
-    assert await run(client) == {"created": total}
+    assert await run(client, token) == {"created": total}
 
     rule = (await client.get("/api/1/rules/EU-AMLR-EXECUTIVE")).json()
     assert rule["regime_code"] == "EU-AMLR"
@@ -66,12 +66,12 @@ async def test_job_loads_the_files_once(client: AsyncClient) -> None:
     body_type = (await client.get("/api/1/body-types/central_bank")).json()
     assert "Bundesbank" in body_type["examples"]
 
-    assert await run(client) == {"updated": total}
+    assert await run(client, token) == {"updated": total}
 
 
 @pytest.mark.asyncio
 async def test_job_clears_and_prunes_what_the_files_lack(
-    client: AsyncClient, tmp_path: Path
+    client: AsyncClient, token: str, tmp_path: Path
 ) -> None:
     write_data(
         tmp_path,
@@ -79,11 +79,11 @@ async def test_job_clears_and_prunes_what_the_files_lack(
         ["court.apex", "court.judge"],
     )
     await seed_issuers(client, tmp_path)
-    assert await run(client, tmp_path) == {"created": 6}
+    assert await run(client, token, tmp_path) == {"created": 6}
 
     rules = [judges_rule("XX-ALL", "court.judge")]
     write_data(tmp_path, rules, ["court.judge"], topics=False)
-    assert await run(client, tmp_path) == {"updated": 4, "deleted": 2}
+    assert await run(client, token, tmp_path) == {"updated": 4, "deleted": 2}
     assert (await client.get("/api/1/rules/XX-APEX")).status_code == 404
     assert (await client.get("/api/1/position-types/court.apex")).status_code == 404
     court = (await client.get("/api/1/body-types/court")).json()

@@ -2,8 +2,9 @@
 
 Writes are inline with a resource write and only ever add: a fact already live with
 the same identity is bumped, anything else is a new row. Retiring is a separate call
-that sets `deleted_at` and keeps the row. Fact state (who may retire whose facts, what
-a re-sent rank or a deprecated value does) is deferred.
+that sets `deleted_at` and keeps the row, and needs `write` on the fact's resource.
+Fact state (whether some may retire only their own facts, what a re-sent rank or a
+deprecated value does) is deferred.
 """
 
 from collections import defaultdict
@@ -26,6 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.authz import Action, Authz, Resource
 from cadre.exc import InvalidWrite, NotFound, Unauthorized
 from cadre.logic.record import get_record, get_resource, mark_changed, save_resource
 from cadre.model import (
@@ -256,18 +258,24 @@ async def retire_record_facts(
 
 
 async def retire_facts(
-    conn: AsyncConnection, ids: Sequence[int], batch: bool = True
+    conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
 ) -> None:
     """Retire facts by id; an unknown id fails them all, a retired one is a no-op.
 
-    `batch` places the error of an unknown id on the request body's `ids`.
+    The caller needs `write` on the resource of every fact, so that one denial
+    rejects the whole batch. `batch` places the error of an unknown id on the request
+    body's `ids`.
     """
-    found = select(fact_table.c.id).where(fact_table.c.id.in_(ids))
-    known = set((await conn.scalars(found)).all())
+    found = select(fact_table.c.id, fact_table.c.resource).where(
+        fact_table.c.id.in_(ids)
+    )
+    known = {row.id: row.resource for row in await conn.execute(found)}
     for i, fact_id in enumerate(ids):
         if fact_id not in known:
             loc = ("body", "ids", i) if batch else None
             raise NotFound(f"No fact with id {fact_id}", loc=loc)
+    for resource in sorted(set(known.values())):
+        authz.require(Resource(resource), Action.write)
     stmt = (
         update(fact_table)
         .where(fact_table.c.id.in_(ids), fact_table.c.deleted_at.is_(None))

@@ -309,6 +309,7 @@ A user or a job. The author of every fact and audit entry.
     email - text unique, nullable
     secret - text, nullable
         # a hash, never the plain secret
+    roles - text[] of role slugs
     created_at - ts
     updated_at - ts
 

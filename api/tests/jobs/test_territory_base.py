@@ -85,7 +85,7 @@ async def test_a_dropped_name_is_retired_on_the_next_run(
 async def write_as_other(
     client: AsyncClient, conn: AsyncConnection, facts: dict[str, Any]
 ) -> None:
-    _, secret = await create_account(conn, AccountKind.user)
+    _, secret = await create_account(conn, AccountKind.user, roles=["policy-editor"])
     await conn.commit()
     headers = {"Authorization": f"Bearer {secret}"}
     written = await client.patch(DE, json={"facts": facts}, headers=headers)

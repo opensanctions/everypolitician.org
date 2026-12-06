@@ -65,8 +65,8 @@ class ResourceWrite(WriteModel):
 
     # Further records to attach to the resource this write addresses.
     same_as: list[RecordRef] = Field(default_factory=list)
-    # Facts to add to the record this write addresses, never to `same_as`; a write
-    # that carries them needs a bearer token.
+    # Facts to add to the record this write addresses, never to `same_as`; the
+    # calling account is their author.
     facts: FactsWrite | None = None
 
 

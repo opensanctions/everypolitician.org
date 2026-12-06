@@ -6,9 +6,8 @@ tags: [security, auth, authz, accounts, roles, jwt, iap]
 
 # Security
 
-Who may call the API and what they may do. Authentication is being built with the first
-round of facts; authorization is decided here and built after it, then applied to every
-existing endpoint.
+Who may call the API and what they may do. Authentication and authorization are both
+built: every endpoint checks the caller's permission on its resource.
 
 ## Rules
 

@@ -3,17 +3,23 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import regime as logic
 from cadre.model import Regime
 from cadre.shapes.common import Page
 from cadre.shapes.regime import RegimeWrite, RuleRead, RuleWrite
 
+REGIME_READ = requires(Resource.regime, Action.read)
+REGIME_WRITE = requires(Resource.regime, Action.write)
+RULE_READ = requires(Resource.rule, Action.read)
+RULE_WRITE = requires(Resource.rule, Action.write)
+
 regime_router = APIRouter(prefix="/regimes", tags=["Regimes"])
 rule_router = APIRouter(prefix="/rules", tags=["Rules"])
 
 
-@regime_router.get("", summary="List regimes")
+@regime_router.get("", summary="List regimes", dependencies=[REGIME_READ])
 async def list_regimes(
     conn: ConnDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
 ) -> Page[Regime]:
@@ -21,7 +27,7 @@ async def list_regimes(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@regime_router.get("/{code}", summary="Get a regime")
+@regime_router.get("/{code}", summary="Get a regime", dependencies=[REGIME_READ])
 async def get_regime(conn: ConnDep, code: str) -> Regime:
     return await logic.get_regime(conn, code)
 
@@ -30,6 +36,7 @@ async def get_regime(conn: ConnDep, code: str) -> Regime:
     "/{code}",
     summary="Create or update a regime",
     responses={status.HTTP_201_CREATED: {"model": Regime}},
+    dependencies=[REGIME_WRITE],
 )
 async def write_regime(
     conn: ConnDep, code: str, data: RegimeWrite, response: Response
@@ -42,14 +49,17 @@ async def write_regime(
 
 
 @regime_router.delete(
-    "/{code}", summary="Delete a regime", status_code=status.HTTP_204_NO_CONTENT
+    "/{code}",
+    summary="Delete a regime",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[REGIME_WRITE],
 )
 async def delete_regime(conn: ConnDep, code: str) -> None:
     await logic.delete_regime(conn, code)
     await conn.commit()
 
 
-@rule_router.get("", summary="List rules")
+@rule_router.get("", summary="List rules", dependencies=[RULE_READ])
 async def list_rules(
     conn: ConnDep,
     limit: LimitQuery = 100,
@@ -63,7 +73,7 @@ async def list_rules(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@rule_router.get("/{code}", summary="Get a rule")
+@rule_router.get("/{code}", summary="Get a rule", dependencies=[RULE_READ])
 async def get_rule(conn: ConnDep, code: str) -> RuleRead:
     return await logic.read_rule(conn, await logic.get_rule(conn, code))
 
@@ -72,6 +82,7 @@ async def get_rule(conn: ConnDep, code: str) -> RuleRead:
     "/{code}",
     summary="Create or update a rule and its position types",
     responses={status.HTTP_201_CREATED: {"model": RuleRead}},
+    dependencies=[RULE_WRITE],
 )
 async def write_rule(
     conn: ConnDep, code: str, data: RuleWrite, response: Response
@@ -84,7 +95,10 @@ async def write_rule(
 
 
 @rule_router.delete(
-    "/{code}", summary="Delete a rule", status_code=status.HTTP_204_NO_CONTENT
+    "/{code}",
+    summary="Delete a rule",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[RULE_WRITE],
 )
 async def delete_rule(conn: ConnDep, code: str) -> None:
     await logic.delete_rule(conn, code)

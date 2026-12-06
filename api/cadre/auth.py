@@ -6,8 +6,8 @@ with `cadre_` and is looked up by its digest. Anything else is an HS256 JWT sign
 issue them. Both resolve to the same `Account`.
 
 Routes take the caller as an injected `Account`, never as an id or a header:
-`AccountDep` where a call needs an account, `OptionalAccountDep` where only some
-writes do, in which case logic decides and raises `Unauthorized`.
+`AccountDep` where a call needs an account, `OptionalAccountDep` where an anonymous
+caller is allowed too.
 
 What a caller may do is decided in `cadre.authz`, on top of the account resolved here.
 """

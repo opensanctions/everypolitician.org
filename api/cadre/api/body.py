@@ -4,17 +4,21 @@ from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import LimitQuery, OffsetQuery
-from cadre.auth import OptionalAccountDep
+from cadre.auth import AccountDep
+from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import body as logic
 from cadre.model import body_table
 from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
 from cadre.shapes.common import Page
 
+BODY_READ = requires(Resource.body, Action.read)
+BODY_WRITE = requires(Resource.body, Action.write)
+
 router = APIRouter(prefix="/bodies", tags=["Bodies"])
 
 
-@router.get("", summary="List bodies")
+@router.get("", summary="List bodies", dependencies=[BODY_READ])
 async def list_bodies(
     conn: ConnDep,
     limit: LimitQuery = 100,
@@ -41,12 +45,14 @@ async def list_bodies(
     return Page(results=results, total=total, limit=limit, offset=offset)
 
 
-@router.get("/{body_id}", summary="Get a body by id")
+@router.get("/{body_id}", summary="Get a body by id", dependencies=[BODY_READ])
 async def get_body(conn: ConnDep, body_id: int) -> BodyDetail:
     return await logic.read_body(conn, await logic.get_body(conn, body_id))
 
 
-@router.get("/r/{namespace}/{key}", summary="Get a body by record key")
+@router.get(
+    "/r/{namespace}/{key}", summary="Get a body by record key", dependencies=[BODY_READ]
+)
 async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyDetail:
     body = await logic.get_body_by_key(conn, namespace, key)
     return await logic.read_body(conn, body)
@@ -56,6 +62,7 @@ async def get_body_by_key(conn: ConnDep, namespace: str, key: str) -> BodyDetail
     "/r/{namespace}/{key}",
     summary="Create or update a body by record key",
     responses={status.HTTP_201_CREATED: {"model": BodyDetail}},
+    dependencies=[BODY_WRITE],
 )
 async def write_body(
     conn: ConnDep,
@@ -63,7 +70,7 @@ async def write_body(
     key: str,
     data: BodyWrite,
     response: Response,
-    account: OptionalAccountDep,
+    account: AccountDep,
 ) -> BodyDetail:
     body, created = await logic.write_body(conn, namespace, key, data, account)
     await conn.commit()
@@ -73,7 +80,10 @@ async def write_body(
 
 
 @router.delete(
-    "/{body_id}", summary="Delete a body by id", status_code=status.HTTP_204_NO_CONTENT
+    "/{body_id}",
+    summary="Delete a body by id",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[BODY_WRITE],
 )
 async def delete_body(conn: ConnDep, body_id: int) -> None:
     await logic.delete_body(conn, body_id)
@@ -84,6 +94,7 @@ async def delete_body(conn: ConnDep, body_id: int) -> None:
     "/r/{namespace}/{key}",
     summary="Delete a body by record key",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[BODY_WRITE],
 )
 async def delete_body_by_key(conn: ConnDep, namespace: str, key: str) -> None:
     body = await logic.get_body_by_key(conn, namespace, key)

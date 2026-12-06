@@ -5,6 +5,9 @@ every field the job owns, and every item the API holds that the files no longer 
 deleted. Writes go in
 dependency order and deletes in reverse, so no reference ever dangles. Regime issuers
 are rigour territories, so `territory_base` runs first.
+
+The job runs as an account with the `policy-editor` role, whose secret it sends as
+`CADRE_API_TOKEN`.
 """
 
 import asyncio
@@ -20,6 +23,7 @@ from httpx2 import AsyncClient, Response
 log = logging.getLogger("jobs.regime_data")
 
 API_URL = os.environ.get("CADRE_API_URL", "http://localhost:8000")
+API_TOKEN = os.environ.get("CADRE_API_TOKEN", "")
 DATA_PATH = Path(__file__).parent.parent.parent / "data"
 TERRITORY_NAMESPACE = "rigour"
 PAGE_SIZE = 1000
@@ -86,12 +90,16 @@ def check(response: Response, what: str) -> None:
         response.raise_for_status()
 
 
-async def list_codes(client: AsyncClient, resource: str) -> set[str]:
+async def list_codes(
+    client: AsyncClient, headers: dict[str, str], resource: str
+) -> set[str]:
     codes: set[str] = set()
     offset = 0
     while True:
         params = {"limit": PAGE_SIZE, "offset": offset}
-        response = await client.get(f"/api/1/{resource}", params=params)
+        response = await client.get(
+            f"/api/1/{resource}", params=params, headers=headers
+        )
         check(response, resource)
         page = response.json()
         codes.update(item["code"] for item in page["results"])
@@ -100,19 +108,24 @@ async def list_codes(client: AsyncClient, resource: str) -> set[str]:
             return codes
 
 
-async def run(client: AsyncClient, path: Path = DATA_PATH) -> Counter[str]:
+async def run(client: AsyncClient, token: str, path: Path = DATA_PATH) -> Counter[str]:
     """Write the files to the API and prune what they lack; returns counts by action."""
+    headers = {"Authorization": f"Bearer {token}"}
     items = read_data(path)
     counts: Counter[str] = Counter()
     for resource in RESOURCES:
         for code, payload in items[resource].items():
             data = {name: payload.get(name) for name in FIELDS[resource]}
-            response = await client.patch(f"/api/1/{resource}/{code}", json=data)
+            response = await client.patch(
+                f"/api/1/{resource}/{code}", json=data, headers=headers
+            )
             check(response, f"{resource}/{code}")
             counts["created" if response.status_code == 201 else "updated"] += 1
     for resource in reversed(RESOURCES):
-        for code in sorted(await list_codes(client, resource) - set(items[resource])):
-            response = await client.delete(f"/api/1/{resource}/{code}")
+        listed = await list_codes(client, headers, resource)
+        for code in sorted(listed - set(items[resource])):
+            url = f"/api/1/{resource}/{code}"
+            response = await client.delete(url, headers=headers)
             check(response, f"{resource}/{code}")
             counts["deleted"] += 1
     log.info(
@@ -128,8 +141,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
+    if not API_TOKEN:
+        raise SystemExit("CADRE_API_TOKEN is not set")
+
     async def main_async() -> None:
         async with AsyncClient(base_url=API_URL, timeout=30) as client:
-            await run(client)
+            await run(client, API_TOKEN)
 
     asyncio.run(main_async())

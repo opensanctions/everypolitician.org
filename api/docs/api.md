@@ -53,8 +53,8 @@ Writes
 
 Authentication
 
-- A call that needs an account sends `Authorization: Bearer <token>`. Only fact
-  writes and retirements need one; every other route is open.
+- A call that needs an account sends `Authorization: Bearer <token>`. Reads are open
+  to anonymous callers; every write needs an account whose roles permit it.
 - A token starting with `cadre_` is a job secret: `cadre_` and 32 random bytes,
   stored only as its SHA-256 digest in `account.secret`. Any other token is an HS256
   JWT signed with the server's `CADRE_SECRET_KEY` and naming the account as `sub`. The
@@ -62,9 +62,17 @@ Authentication
 - A missing or malformed token, an unknown secret, a JWT that fails verification or
   names no account, or any JWT while no secret key is set, is 401. An empty key does
   not affect secrets.
-- `cadre account create --kind job [--email ...]` makes an account and prints its id
-  and its secret, once. `cadre account rotate <id>` replaces the secret and prints the
-  new one; the old one stops working.
+- `cadre account create --kind job [--email ...] [--role ...]` makes an account and
+  prints its id and its secret, once. `cadre account rotate <id>` replaces the secret
+  and prints the new one; the old one stops working. `cadre account roles <id>
+  <role>...` replaces an account's roles. Both reject an unknown role.
+
+Authorization
+
+- Every read route checks `read` on its resource and every write route (`PATCH`,
+  `DELETE`, `POST /facts/_delete`) checks `write`. Facts, records, successor links and
+  pages take their resource's permission. The roles and what they permit are in
+  `security.md`.
 
 Reads
 
@@ -90,7 +98,8 @@ Errors
   breaking an integrity rule: a code already in use, a territory as its own parent, a
   key that fails the format check. 404 is an address nothing matches. 409 is a record
   held by another resource. 405 is the wrong method. 500 says nothing beyond "internal
-  server error". 401 is a call that needs an account and has no valid bearer token.
+  server error". 401 is a call that needs an account and has no valid bearer token,
+  or is denied while anonymous. 403 is a call the account's roles do not permit.
 
 Territories
 
@@ -177,8 +186,7 @@ Facts
   writes take a `facts` block, by FtM property, of `{value, original_value, lang,
   source_url, origin, rank}`; only `value` is required and `rank` defaults to
   `unsourced`. The facts attach to the record in the path, never to `same_as`, and the
-  account of the bearer token is their author. A write that carries `facts` without a
-  token is 401; a write without them needs none.
+  account of the bearer token is their author.
 - Properties: territory → `Territory`, body → `Organization` or `Company`, position →
   `Position`, person → `Person`, tenure → `Occupancy`. An unknown property, or one
   of FtM type entity, is 400 on `["body", "facts", "<prop>"]`. Each value is cleaned
@@ -197,7 +205,8 @@ Facts
   record's live facts. `DELETE /facts/{id}` retires one fact; an unknown ID is 404, an
   already retired fact a no-op. `POST /facts/_delete` with `{"ids": [...]}` retires
   them all; an unknown ID is 404 on `["body", "ids", i]` and nothing is retired. All
-  answer 204, need a bearer token, and any account may retire any fact.
+  answer 204 and need `write` on the resource of every fact they retire; one denial
+  retires nothing. Any account with that permission may retire any author's fact.
 
 Reference resources
 

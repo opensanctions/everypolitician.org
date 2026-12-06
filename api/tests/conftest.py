@@ -1,7 +1,9 @@
 import asyncio
 import os
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import Protocol
 
 os.environ.setdefault("CADRE_DATABASE_URL", "postgresql+asyncpg://localhost/cadre_test")
 os.environ.setdefault(
@@ -12,6 +14,7 @@ import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
@@ -30,6 +33,12 @@ from cadre.shapes.territory import TerritoryWrite
 from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
 
 ROOT = Path(__file__).parent.parent
+
+
+class ClientFactory(Protocol):
+    async def __call__(self, *roles: str, anonymous: bool = False) -> AsyncClient: ...
+
+
 TABLES = ", ".join(t.name for t in metadata.sorted_tables)
 
 
@@ -63,17 +72,25 @@ async def conn() -> AsyncIterator[AsyncConnection]:
         yield conn
 
 
-@pytest_asyncio.fixture(scope="session")
-async def client() -> AsyncIterator[AsyncClient]:
-    transport = ASGITransport(app=create_app())
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        yield client
+@pytest.fixture(scope="session")
+def app() -> FastAPI:
+    return create_app()
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def roles() -> list[str]:
+    """The roles of the test's account, and so of the shared client."""
+    return ["admin"]
 
 
 @pytest_asyncio.fixture
-async def credentials(conn: AsyncConnection) -> tuple[Account, str]:
+async def credentials(conn: AsyncConnection, roles: list[str]) -> tuple[Account, str]:
     """A job account and its secret, committed so that the API sees them."""
-    created = await create_account(conn, AccountKind.job)
+    created = await create_account(conn, AccountKind.job, roles=roles)
     await conn.commit()
     return created
 
@@ -87,6 +104,43 @@ def account(credentials: tuple[Account, str]) -> Account:
 def token(credentials: tuple[Account, str]) -> str:
     """The account's job secret, to send as bearer token."""
     return credentials[1]
+
+
+@pytest_asyncio.fixture
+async def client_as(
+    app: FastAPI, conn: AsyncConnection
+) -> AsyncIterator[ClientFactory]:
+    """Make clients that call the API as a new account with the given roles, or none."""
+    async with AsyncExitStack() as stack:
+
+        async def make(*roles: str, anonymous: bool = False) -> AsyncClient:
+            headers: dict[str, str] = {}
+            if not anonymous:
+                _, secret = await create_account(conn, AccountKind.job, roles=roles)
+                await conn.commit()
+                headers = bearer(secret)
+            transport = ASGITransport(app=app)
+            client = AsyncClient(
+                transport=transport, base_url="http://test", headers=headers
+            )
+            return await stack.enter_async_context(client)
+
+        yield make
+
+
+@pytest_asyncio.fixture
+async def client(app: FastAPI, token: str) -> AsyncIterator[AsyncClient]:
+    """A client that calls the API as the test's account, an admin by default."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(
+        transport=transport, base_url="http://test", headers=bearer(token)
+    ) as client:
+        yield client
+
+
+@pytest_asyncio.fixture
+async def anonymous_client(client_as: ClientFactory) -> AsyncClient:
+    return await client_as(anonymous=True)
 
 
 @pytest_asyncio.fixture
