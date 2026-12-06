@@ -15,12 +15,18 @@ existing endpoint.
 Authentication
 
 - An account is a user or a job (`account.kind`). The caller of a request is the
-  account named by its bearer token: a JWT signed with the server's secret key
-  (`CADRE_SECRET_KEY`), carrying the account ID. A request without a token is anonymous.
+  account its bearer token names; a request without a token is anonymous. There are two
+  kinds of token, both sent as `Authorization: Bearer`:
+  - a job's secret, `cadre_` and a random string, issued by the CLI and stored only as
+    a SHA-256 hash in `account.secret`, so it is shown once and then only rotated;
+  - a user's JWT, signed with the server's secret key (`CADRE_SECRET_KEY`) and carrying
+    the account ID, issued by a Google IAP endpoint that is not built yet. The API
+    verifies JWTs now so that endpoint only has to issue them.
 - Routes receive the caller through dependency injection (`OptionalAccountDep`,
   `AccountDep`); logic never reads headers.
 - A missing or invalid token where an account is needed is 401.
-- Accounts are managed with the CLI (`cadre account create`, `cadre account token`).
+- Accounts are managed with the CLI: `cadre account create` prints a new account's
+  secret once, `cadre account rotate` replaces it.
 
 Authorization
 
@@ -54,8 +60,7 @@ Roles
 
 Accounts and tokens
 
-- Token expiry and revocation: tokens carry no expiry yet.
+- JWT expiry and revocation: JWTs carry no expiry yet.
 - Google IAP: users arrive through IAP and accounts are made on first sight. How an IAP
   identity maps to an account, and which roles a new user gets.
 - A CRUD API for job accounts: admin only, and whether it issues tokens.
-- `account.secret` is unused with signed tokens: drop it, or give it a purpose.
