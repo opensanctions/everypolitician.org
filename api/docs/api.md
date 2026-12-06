@@ -40,11 +40,33 @@ Writes
 - References to other resources in a body are records, never IDs:
   `"parent": {"namespace": "rigour", "key": "de"}`. An unknown reference is 404 with
   `loc` on the field.
-- `same_as` lists further records to attach to the resource the write addresses. A
-  record attached to another resource of the same type is 409; the write is rejected
-  whole.
+- `same_as` lists further records to attach to the resource the write addresses. The
+  path key and the `same_as` records are resolved together: held by no resource, the
+  write creates one; by one resource, it is written to; by several, they are merged
+  as `POST _merge` does and the survivor is written to, answering 200. A merge a
+  rule refuses is 409 and rejects the write whole.
 - Write routes commit once, after the logic ran; a failure anywhere leaves nothing
   behind.
+
+Merges
+
+- `POST /<resource>/_merge` with `{"records": [ref, ref, ...]}`, at least two, merges
+  the resources holding the records into the one with the lowest id and answers 200
+  with its detail read. Records all on one resource: a no-op 200. A record no resource
+  holds is 404 on `["body", "records", i]`. The caller needs `write` on the resource.
+- A merge moves the losers' records to the survivor, so their facts and the tenure
+  ends that name them follow; fills the survivor's null columns from the loser, a
+  unique column (a territory's code) moving rather than copying; repoints rows that
+  name a loser by id, dropping a successor link or page the survivor already has;
+  and tombstones each loser with `merged_into_id`. The survivor's `changed_at` moves.
+- A merge is refused with 409 when a rule keeps the resources distinct: a position
+  and its successor; a territory or body and its ancestor; a territory of rigour's
+  as the loser; tenures whose ends resolve to different persons or positions, or
+  whose dates contradict (`tenures.md`).
+- A tombstone is never listed. `GET /<resource>/{id}` on one answers 301 to the
+  survivor; any other call by that id is 409 naming the survivor. Calls by record key
+  never reach a tombstone, since its records moved.
+- Merges are written to the structured log; audit entries are not built yet.
 - `DELETE /<resource>/{id}` and `DELETE /<resource>/r/{namespace}/{key}` remove the
   resource and all its records and answer 204. The keys are free afterwards: a later
   write to one creates a new resource with a new ID. A delete is 400 while any row
@@ -177,6 +199,9 @@ Tenures
   `person_id` and `position_id` holding those records now. A merge that moves the
   records so moves the tenure with no update. An end naming no record of its resource
   is 404 on `["body", "person"]` or `["body", "position"]`.
+- A write with a key no tenure holds folds into the one live tenure with the same
+  resolved person and position and compatible dates, answering 200, and creates
+  otherwise (`tenures.md`). Not built yet.
 - Filters: `/tenures?person=<id>&position=<id>&status=`. The person and position
   filters match the tenures whose end names any record of the resource; `status`
   matches the stored value.
@@ -240,8 +265,6 @@ Authentication
 
 Writes
 
-- `same_as` naming a record held by another resource: keep rejecting, or merge as a side
-  effect once merging exists.
 - How a record leaves a resource: a `DELETE` on the record, or only through a split.
 - Person suppression, a status beside `DELETE`, gets its own design round.
 

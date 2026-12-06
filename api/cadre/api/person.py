@@ -7,7 +7,7 @@ from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import person as logic
 from cadre.model import person_table
-from cadre.shapes.common import Page
+from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
 PERSON_READ = requires(Resource.person, Action.read)
@@ -23,6 +23,17 @@ async def list_persons(
     rows, total = await logic.list_persons(conn, limit, offset)
     results = await logic.read_persons(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.post(
+    "/_merge",
+    summary="Merge persons into one",
+    dependencies=[PERSON_WRITE],
+)
+async def merge_persons(conn: ConnDep, data: MergeWrite) -> PersonDetail:
+    person = await logic.merge_persons(conn, data.records)
+    await conn.commit()
+    return await logic.read_person(conn, person)
 
 
 @router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])

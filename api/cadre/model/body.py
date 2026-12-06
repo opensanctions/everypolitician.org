@@ -3,7 +3,12 @@ from datetime import datetime
 from pydantic import BaseModel
 from sqlalchemy import Column, ForeignKey, Integer, Table, Text
 
-from cadre.model.base import changed_at_column, metadata, timestamp_columns
+from cadre.model.base import (
+    changed_at_column,
+    merged_into_column,
+    metadata,
+    timestamp_columns,
+)
 from cadre.model.territory import Status
 
 body_table = Table(
@@ -21,6 +26,7 @@ body_table = Table(
     Column("label", Text, nullable=False),
     Column("status", Text, nullable=False),
     Column("expected_size", Integer),
+    merged_into_column("body"),
     *timestamp_columns(),
     changed_at_column(),
 )

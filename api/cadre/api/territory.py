@@ -7,7 +7,7 @@ from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import territory as logic
 from cadre.model import territory_table
-from cadre.shapes.common import Page
+from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
 TERRITORY_READ = requires(Resource.territory, Action.read)
@@ -23,6 +23,17 @@ async def list_territories(
     rows, total = await logic.list_territories(conn, limit, offset)
     results = await logic.read_territories(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.post(
+    "/_merge",
+    summary="Merge territories into one",
+    dependencies=[TERRITORY_WRITE],
+)
+async def merge_territories(conn: ConnDep, data: MergeWrite) -> TerritoryDetail:
+    territory = await logic.merge_territories(conn, data.records)
+    await conn.commit()
+    return await logic.read_territory(conn, territory)
 
 
 @router.get(

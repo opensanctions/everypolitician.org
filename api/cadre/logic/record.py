@@ -27,8 +27,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import Conflict, InvalidWrite, Loc, NotFound
-from cadre.keys import NAMESPACE_EP, validate_record_key
+from cadre.exc import Conflict, InvalidWrite, Loc, Merged, NotFound
+from cadre.keys import NAMESPACE_EP
 from cadre.logic.coded import check_unreferenced, differs, noun
 from cadre.model import Record, record_table, tenure_table
 from cadre.shapes.common import RecordRef
@@ -66,8 +66,9 @@ async def attach_record(
 
     Returns the record and whether it was newly attached.
 
-    A record attached to another resource of the same type is a conflict: whether the
-    write should merge the two instead is open, so it is rejected.
+    A record attached to another resource of the same type is a conflict. Writes
+    resolve and merge before attaching, so they never reach it; it guards direct
+    callers.
     """
     record = await get_record(conn, resource, namespace, key)
     if record is None:
@@ -161,6 +162,8 @@ async def get_resource(
     row = (await conn.execute(stmt)).one_or_none()
     if row is None:
         raise NotFound(f"No {noun(table)} with id {resource_id}")
+    if row._mapping["merged_into_id"] is not None:
+        raise Merged(table.name, row._mapping["merged_into_id"])
     return row._mapping
 
 
@@ -180,7 +183,12 @@ async def page_resources(
     limit: int,
     offset: int,
 ) -> tuple[list[RowMapping], int]:
-    """Return one page of rows matching all conditions, in id order, and the total."""
+    """Return one page of rows matching all conditions, in id order, and the total.
+
+    Tombstones are never listed.
+    """
+    if "merged_into_id" in table.c:
+        conditions = [*conditions, table.c.merged_into_id.is_(None)]
     count = select(func.count()).select_from(table).where(*conditions)
     total = await conn.scalar(count)
     stmt = (
@@ -192,27 +200,6 @@ async def page_resources(
     )
     rows = [row._mapping for row in await conn.execute(stmt)]
     return rows, total or 0
-
-
-async def find_target(
-    conn: AsyncConnection,
-    table: Table,
-    namespace: str,
-    key: str,
-    same_as: Sequence[RecordRef],
-) -> int | None:
-    """Return the ID of the resource a write by key addresses, or None to create one.
-
-    A key with no record creates, except in the `ep` namespace, whose keys are the
-    application's own IDs and must already exist.
-    """
-    validate_record_key(namespace, key, loc=("path",))
-    for i, ref in enumerate(same_as):
-        validate_record_key(ref.namespace, ref.key, loc=("body", "same_as", i))
-    record = await get_record(conn, table.name, namespace, key)
-    if record is None and namespace == NAMESPACE_EP:
-        raise NotFound(f"No {noun(table)} with id {key}", loc=("path",))
-    return None if record is None else record.resource_id
 
 
 async def save_resource(

@@ -1,4 +1,6 @@
-"""Bodies: reading them and writing them by record key."""
+"""Bodies: reading, writing and merging them by record key."""
+
+from collections.abc import Sequence
 
 from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -6,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import InvalidWrite
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
-    find_target,
     get_resource,
     get_resource_by_key,
     page_resources,
@@ -17,6 +19,7 @@ from cadre.logic.record import (
 )
 from cadre.model import Account, Body, body_table, body_type_table, territory_table
 from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
+from cadre.shapes.common import RecordRef
 
 RESOURCE = body_table.name
 
@@ -63,7 +66,7 @@ async def write_body(
 
     Only the fields the write gives are changed.
     """
-    existing_id = await find_target(conn, body_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(conn, body_table, namespace, key, data.same_as)
     columns = data.given(creating=existing_id is None)
     territories = territory_table.name
     refs = {
@@ -105,3 +108,9 @@ async def read_body(conn: AsyncConnection, body: Body) -> BodyDetail:
 async def delete_body(conn: AsyncConnection, body_id: int) -> None:
     """Delete a body and its records, unless something still refers to it."""
     await delete_resource(conn, body_table, body_id)
+
+
+async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body:
+    """Merge the bodies holding the records into one; returns the survivor."""
+    survivor = await merge_by_refs(conn, body_table, refs)
+    return Body(**await get_resource(conn, body_table, survivor))

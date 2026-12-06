@@ -4,7 +4,12 @@ from enum import StrEnum
 from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table, Text
 
-from cadre.model.base import changed_at_column, metadata, timestamp_columns
+from cadre.model.base import (
+    changed_at_column,
+    merged_into_column,
+    metadata,
+    timestamp_columns,
+)
 
 
 class Level(StrEnum):
@@ -39,6 +44,7 @@ territory_table = Table(
     Column("parent_id", Integer, ForeignKey("territory.id"), index=True),
     Column("status", Text, nullable=False),
     Column("population", Integer),
+    merged_into_column("territory"),
     *timestamp_columns(),
     changed_at_column(),
 )

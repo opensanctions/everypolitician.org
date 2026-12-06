@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import Conflict, InvalidWrite, NotFound
+from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.territory import (
     delete_territory,
     get_territory,
@@ -97,17 +97,23 @@ async def test_parent_is_resolved_by_record(conn: AsyncConnection) -> None:
 
 
 @pytest.mark.asyncio
-async def test_same_as_attaches_records(conn: AsyncConnection) -> None:
+async def test_same_as_attaches_records_and_merges_their_holders(
+    conn: AsyncConnection,
+) -> None:
     data = germany(same_as=[ref("wikidata", "Q183"), ref("geonames", "2921044")])
     territory, _ = await write_territory(conn, "rigour", "de", data)
     assert await get_territory_by_key(conn, "wikidata", "Q183") == territory
     assert await get_territory_by_key(conn, "geonames", "2921044") == territory
-    await write_territory(conn, "rigour", "fr", germany(code="fr"))
-    with pytest.raises(Conflict) as info:
-        await write_territory(
-            conn, "rigour", "fr", germany(code="fr", same_as=[ref("rigour", "de")])
-        )
-    assert info.value.loc == ("body", "same_as", 0)
+    attached, created = await write_territory(
+        conn, "wikidata", "Q2", germany(code=None, same_as=[ref("rigour", "de")])
+    )
+    assert not created and attached.id == territory.id
+    await write_territory(conn, "wikidata", "Q3", germany(code=None, label="DE"))
+    merged, created = await write_territory(
+        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q3")])
+    )
+    assert not created and merged.id == territory.id
+    assert await get_territory_by_key(conn, "wikidata", "Q3") == merged
     with pytest.raises(InvalidWrite):
         await write_territory(
             conn,

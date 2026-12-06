@@ -117,15 +117,12 @@ async def test_every_error_has_the_one_shape(
 
 
 @pytest.mark.asyncio
-async def test_conflict_names_the_record(client: AsyncClient) -> None:
+async def test_conflict_names_the_resources(client: AsyncClient) -> None:
     await client.patch("/api/1/territories/r/rigour/de", json=GERMANY)
+    await client.patch("/api/1/territories/r/rigour/fr", json={**GERMANY, "code": "fr"})
     response = await client.patch(
-        "/api/1/territories/r/rigour/fr",
-        json={
-            **GERMANY,
-            "code": "fr",
-            "same_as": [{"namespace": "rigour", "key": "de"}],
-        },
+        "/api/1/territories/r/rigour/de",
+        json={**GERMANY, "same_as": [{"namespace": "rigour", "key": "fr"}]},
     )
-    assert_error_shape(response, 409, ["body", "same_as", 0])
-    assert "rigour/de" in response.json()["detail"]
+    assert_error_shape(response, 409, None)
+    assert "Territory 2" in response.json()["detail"]

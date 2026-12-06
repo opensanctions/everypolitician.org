@@ -10,7 +10,7 @@ from cadre.db import ConnDep
 from cadre.logic import body as logic
 from cadre.model import body_table
 from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
-from cadre.shapes.common import Page
+from cadre.shapes.common import MergeWrite, Page
 
 BODY_READ = requires(Resource.body, Action.read)
 BODY_WRITE = requires(Resource.body, Action.write)
@@ -43,6 +43,17 @@ async def list_bodies(
     )
     results = await logic.read_bodies(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.post(
+    "/_merge",
+    summary="Merge bodies into one",
+    dependencies=[BODY_WRITE],
+)
+async def merge_bodies(conn: ConnDep, data: MergeWrite) -> BodyDetail:
+    body = await logic.merge_bodies(conn, data.records)
+    await conn.commit()
+    return await logic.read_body(conn, body)
 
 
 @router.get("/{body_id}", summary="Get a body by id", dependencies=[BODY_READ])

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, MetaData, func
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, MetaData, func
 
 # Named constraints, so that autogenerate can emit a migration that drops them later.
 NAMING_CONVENTION = {
@@ -39,4 +39,18 @@ def changed_at_column() -> Column[datetime]:
     """
     return Column(
         "changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+def merged_into_column(table_name: str) -> Column[int]:
+    """Return a fresh `merged_into_id` column: the tombstone of a merged-away row.
+
+    Set once, never cleared. It cascades on delete so that deleting a survivor takes
+    its tombstones along rather than being held back by them.
+    """
+    return Column(
+        "merged_into_id",
+        Integer,
+        ForeignKey(f"{table_name}.id", ondelete="CASCADE"),
+        nullable=True,
     )

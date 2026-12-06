@@ -9,7 +9,7 @@ from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import tenure as logic
 from cadre.model import TenureStatus, tenure_table
-from cadre.shapes.common import Page
+from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.tenure import TenureDetail, TenureRead, TenureWrite
 
 TENURE_READ = requires(Resource.tenure, Action.read)
@@ -44,6 +44,17 @@ async def list_tenures(
     )
     results = await logic.read_tenures(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.post(
+    "/_merge",
+    summary="Merge tenures into one",
+    dependencies=[TENURE_WRITE],
+)
+async def merge_tenures(conn: ConnDep, data: MergeWrite) -> TenureDetail:
+    tenure = await logic.merge_tenures(conn, data.records)
+    await conn.commit()
+    return await logic.read_tenure(conn, tenure)
 
 
 @router.get("/{tenure_id}", summary="Get a tenure by id", dependencies=[TENURE_READ])

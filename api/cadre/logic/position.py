@@ -1,4 +1,6 @@
-"""Positions: reading, writing and deleting them by record key."""
+"""Positions: reading, writing, merging and deleting them by record key."""
+
+from collections.abc import Sequence
 
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -6,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
-    find_target,
     get_resource,
     get_resource_by_key,
     mark_changed,
@@ -27,6 +29,7 @@ from cadre.model import (
     position_type_table,
     territory_table,
 )
+from cadre.shapes.common import RecordRef
 from cadre.shapes.position import (
     PositionDetail,
     PositionRead,
@@ -88,7 +91,9 @@ async def write_position(
     Only the fields the write gives are changed, so a crawler re-sending a position
     leaves the type an alignment set alone.
     """
-    existing_id = await find_target(conn, position_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(
+        conn, position_table, namespace, key, data.same_as
+    )
     columns = data.given(creating=existing_id is None)
     refs = {
         "territory": (territory_table.name, "territory_id"),
@@ -113,6 +118,12 @@ async def write_position(
 async def delete_position(conn: AsyncConnection, position_id: int) -> None:
     """Delete a position and its records, unless something still refers to it."""
     await delete_resource(conn, position_table, position_id)
+
+
+async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
+    """Merge the positions holding the records into one; returns the survivor."""
+    survivor = await merge_by_refs(conn, position_table, refs)
+    return Position(**await get_resource(conn, position_table, survivor))
 
 
 async def read_positions(

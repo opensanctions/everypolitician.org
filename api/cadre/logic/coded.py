@@ -158,7 +158,12 @@ async def check_unreferenced(conn: AsyncConnection, table: Table, key: Any) -> N
             raise InvalidWrite(msg)
 
 
-def referring_columns(table: Table) -> list[Column[Any]]:
+def referring_columns(table: Table, cascading: bool = False) -> list[Column[Any]]:
+    """Return the foreign-key columns naming the table's primary key.
+
+    Columns that cascade on delete are left out, since they never hold a delete
+    back, unless `cascading` asks for every referrer.
+    """
     columns: list[Column[Any]] = []
     for other in table.metadata.sorted_tables:
         for fk in other.foreign_keys:
@@ -166,7 +171,7 @@ def referring_columns(table: Table) -> list[Column[Any]]:
             if (
                 target.table is table
                 and target.primary_key
-                and fk.ondelete != "CASCADE"
+                and (cascading or fk.ondelete != "CASCADE")
             ):
                 columns.append(fk.parent)
     return columns

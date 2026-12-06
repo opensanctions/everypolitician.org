@@ -1,18 +1,19 @@
-"""Tenures: reading, writing and deleting them by record key.
+"""Tenures: reading, writing, merging and deleting them by record key.
 
 A tenure names its person and position by records, resolved through the record table
 on every read, so a merge that moves the records moves the tenure with no update.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import ColumnElement, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
-    find_target,
     get_resource,
     get_resource_by_key,
     page_resources,
@@ -91,7 +92,7 @@ async def write_tenure(
 
     Each end given must name a record of an existing person or position.
     """
-    existing_id = await find_target(conn, tenure_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(conn, tenure_table, namespace, key, data.same_as)
     columns = data.given(creating=existing_id is None)
     await store_ends(conn, columns)
     row, created = await save_with_facts(
@@ -120,6 +121,12 @@ async def store_ends(conn: AsyncConnection, columns: dict[str, Any]) -> None:
 
 async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
     await delete_resource(conn, tenure_table, tenure_id)
+
+
+async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:
+    """Merge the tenures holding the records into one; returns the survivor."""
+    survivor = await merge_by_refs(conn, tenure_table, refs)
+    return Tenure(**await get_resource(conn, tenure_table, survivor))
 
 
 async def read_tenures(

@@ -7,16 +7,16 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from structlog.contextvars import bind_contextvars, clear_contextvars
 
 from cadre import settings
-from cadre.api import router
+from cadre.api import PREFIXES, router
 from cadre.auth import jwt_key
 from cadre.db import get_engine
-from cadre.exc import CadreError
+from cadre.exc import CadreError, Merged
 from cadre.logs import get_logger
 from cadre.shapes.common import ErrorItem, ErrorResponse
 
@@ -44,6 +44,15 @@ async def handle_cadre_error(request: Request, exc: Exception) -> Response:
     return error_response(exc.status, exc.detail, errors)
 
 
+async def handle_merged(request: Request, exc: Exception) -> Response:
+    """Send a GET on a tombstone to the survivor; anything else is refused."""
+    assert isinstance(exc, Merged)
+    if request.method == "GET":
+        url = f"{PREFIXES[exc.resource]}/{exc.survivor_id}"
+        return RedirectResponse(url, status_code=301)
+    return error_response(exc.status, exc.detail, [])
+
+
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, RequestValidationError)
     errors = [
@@ -64,6 +73,7 @@ async def handle_unexpected(request: Request, exc: Exception) -> Response:
 
 
 HANDLERS: dict[int | type[Exception], Any] = {
+    Merged: handle_merged,
     CadreError: handle_cadre_error,
     RequestValidationError: handle_validation_error,
     HTTPException: handle_http_exception,

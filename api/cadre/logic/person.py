@@ -1,17 +1,20 @@
-"""Persons: reading, writing and deleting them by record key."""
+"""Persons: reading, writing, merging and deleting them by record key."""
+
+from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
-    find_target,
     get_resource,
     get_resource_by_key,
     page_resources,
     records_for,
 )
 from cadre.model import Account, Person, person_table
+from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
 RESOURCE = person_table.name
@@ -40,7 +43,7 @@ async def write_person(
     account: Account | None = None,
 ) -> tuple[Person, bool]:
     """Create or update the person holding a record; returns it and whether created."""
-    existing_id = await find_target(conn, person_table, namespace, key, data.same_as)
+    existing_id = await resolve_target(conn, person_table, namespace, key, data.same_as)
     columns = data.given(creating=existing_id is None)
     row, created = await save_with_facts(
         conn,
@@ -59,6 +62,12 @@ async def write_person(
 async def delete_person(conn: AsyncConnection, person_id: int) -> None:
     """Delete a person and their records, unless something still refers to them."""
     await delete_resource(conn, person_table, person_id)
+
+
+async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:
+    """Merge the persons holding the records into one; returns the survivor."""
+    survivor = await merge_by_refs(conn, person_table, refs)
+    return Person(**await get_resource(conn, person_table, survivor))
 
 
 async def read_persons(

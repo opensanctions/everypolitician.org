@@ -50,7 +50,24 @@ class NotFound(CadreError):
 
 
 class Conflict(CadreError):
-    """The write collides with a record attached to another resource."""
+    """A merge is refused: a rule keeps the resources distinct."""
 
     status = 409
     type = "conflict"
+
+
+class Merged(CadreError):
+    """The address names a tombstone, a resource merged into another.
+
+    The app answers a GET with a redirect to the survivor and other methods with the
+    status here.
+    """
+
+    status = 409
+    type = "merged"
+
+    def __init__(self, resource: str, survivor_id: int) -> None:
+        noun = resource.replace("_", " ")
+        super().__init__(f"This {noun} was merged into {noun} {survivor_id}")
+        self.resource = resource
+        self.survivor_id = survivor_id

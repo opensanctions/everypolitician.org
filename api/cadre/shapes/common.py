@@ -70,6 +70,12 @@ class ResourceWrite(WriteModel):
     facts: FactsWrite | None = None
 
 
+class MergeWrite(BaseModel):
+    """The body of a merge: records of the resources to fold into one."""
+
+    records: list[RecordRef] = Field(min_length=2)
+
+
 class Page[T](BaseModel):
     """One page of a listing."""
 

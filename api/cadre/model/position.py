@@ -3,7 +3,12 @@ from datetime import datetime
 from pydantic import BaseModel
 from sqlalchemy import Column, ForeignKey, Integer, Table, Text
 
-from cadre.model.base import changed_at_column, metadata, timestamp_columns
+from cadre.model.base import (
+    changed_at_column,
+    merged_into_column,
+    metadata,
+    timestamp_columns,
+)
 from cadre.model.territory import Status
 
 position_table = Table(
@@ -20,6 +25,7 @@ position_table = Table(
     Column("label", Text, nullable=False),
     Column("status", Text, nullable=False),
     Column("expected_size", Integer),
+    merged_into_column("position"),
     *timestamp_columns(),
     changed_at_column(),
 )
@@ -40,8 +46,9 @@ class Position(BaseModel):
     changed_at: datetime
 
 
-# A table rather than a column, so splits and joins can be modelled. A link also
-# records that the two are distinct positions, never to be merged.
+# A temporal statement, one position replaced by another, as a table rather than a
+# column so splits and joins can be modelled. As a consequence the two are distinct
+# positions, and a merge between them is refused.
 position_successor_table = Table(
     "position_successor",
     metadata,

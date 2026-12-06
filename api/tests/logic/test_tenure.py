@@ -16,11 +16,11 @@ from cadre.logic.tenure import (
     write_tenure,
 )
 from cadre.logic.territory import write_territory
-from cadre.model import Level, TenureStatus, record_table
+from cadre.model import Level, Tenure, TenureStatus, compatible_dates, record_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonWrite
 from cadre.shapes.position import PositionWrite
-from cadre.shapes.tenure import TenureWrite
+from cadre.shapes.tenure import DATE_FIELDS, TenureWrite
 from cadre.shapes.territory import TerritoryWrite
 
 
@@ -146,6 +146,49 @@ def test_dates_are_cleaned_ftm_dates(value: str, cleaned: str | None) -> None:
         else:
             with pytest.raises(ValidationError):
                 TenureWrite.model_validate({field: value})
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "compatible"),
+    [
+        ({}, {"start_date": "2021"}, True),
+        ({"start_date": "2021"}, {"start_date": "2021-12-08"}, True),
+        ({"start_date": "2021-12"}, {"term_start": "2021-12-08"}, True),
+        ({"start_date": "2021"}, {"start_date": "2018"}, False),
+        ({"end_date": "2025-05-06"}, {"end_date": "2025-05-07"}, False),
+        ({"term_end": "2025"}, {"term_end": "2024-12"}, False),
+        ({"declaration_date": "2021"}, {"declaration_date": "2023"}, True),
+    ],
+    ids=[
+        "missing",
+        "coarser",
+        "other field",
+        "other year",
+        "other day",
+        "other month",
+        "declaration is free",
+    ],
+)
+def test_dates_are_compatible_unless_they_contradict(
+    a: dict[str, str], b: dict[str, str], compatible: bool
+) -> None:
+    def row(dates: dict[str, str]) -> Tenure:
+        base = {
+            "id": 1,
+            "person_namespace": "wikidata",
+            "person_key": "Q1",
+            "position_namespace": "wikidata",
+            "position_key": "Q2",
+            "status": "unknown",
+            **dict.fromkeys(DATE_FIELDS),
+            "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:00:00Z",
+            "changed_at": "2026-01-01T00:00:00Z",
+        }
+        return Tenure.model_validate({**base, **dates})
+
+    assert compatible_dates(row(a), row(b)) is compatible
+    assert compatible_dates(row(b), row(a)) is compatible
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import position as logic
 from cadre.model import PositionSuccessor, position_table
-from cadre.shapes.common import Page
+from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.position import (
     PositionDetail,
     PositionRead,
@@ -52,6 +52,17 @@ async def list_positions(
     )
     results = await logic.read_positions(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.post(
+    "/_merge",
+    summary="Merge positions into one",
+    dependencies=[POSITION_WRITE],
+)
+async def merge_positions(conn: ConnDep, data: MergeWrite) -> PositionDetail:
+    position = await logic.merge_positions(conn, data.records)
+    await conn.commit()
+    return await logic.read_position(conn, position)
 
 
 @router.get(
