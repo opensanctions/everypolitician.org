@@ -1,10 +1,8 @@
-"""Declarative base and shared column mixins for every table."""
+"""Shared metadata and column factories for every table."""
 
 from datetime import datetime
-from typing import Any, ClassVar
 
-from sqlalchemy import DateTime, MetaData, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import Column, DateTime, MetaData, func
 
 # Named constraints, so that autogenerate can emit a migration that drops them later.
 NAMING_CONVENTION = {
@@ -15,21 +13,19 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
-
-class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-class Timestamped:
-    """`created_at` and `updated_at` columns, maintained by the database."""
-
-    # Fetch the database-set values with RETURNING, so that reading `updated_at` after
-    # a flush never lazy-loads, which an async session cannot do.
-    __mapper_args__: ClassVar[dict[str, Any]] = {"eager_defaults": True}
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+def timestamp_columns() -> tuple[Column[datetime], Column[datetime]]:
+    """Return fresh `created_at` and `updated_at` columns, set by the database."""
+    created_at = Column(
+        "created_at", DateTime(timezone=True), nullable=False, server_default=func.now()
     )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    updated_at = Column(
+        "updated_at",
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
     )
+    return created_at, updated_at

@@ -8,7 +8,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from cadre import settings
-from cadre.model import Base
+from cadre.model import metadata
 
 # Deployments with several replicas may upgrade at once; the lock serialises them, and
 # a run that waited then finds the version table already at head.
@@ -17,7 +17,7 @@ MIGRATION_LOCK_KEY = 0x6361647265  # "cadre"
 
 def run_migrations(connection: Connection) -> None:
     context.configure(
-        connection=connection, target_metadata=Base.metadata, compare_type=True
+        connection=connection, target_metadata=metadata, compare_type=True
     )
     with context.begin_transaction():
         connection.execute(

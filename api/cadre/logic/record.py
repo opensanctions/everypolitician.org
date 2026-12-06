@@ -7,25 +7,30 @@ written on creation, so the application's IDs are addressed like any other key.
 
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, datetime
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, Loc, NotFound
 from cadre.keys import NAMESPACE_EP
-from cadre.model import Record
+from cadre.model import Record, record_table
 from cadre.shapes.common import RecordRef
 
 
 async def get_record(
-    session: AsyncSession, resource: str, namespace: str, key: str
+    conn: AsyncConnection, resource: str, namespace: str, key: str
 ) -> Record | None:
-    return await session.get(Record, (resource, namespace, key))
+    stmt = select(record_table).where(
+        record_table.c.resource == resource,
+        record_table.c.namespace == namespace,
+        record_table.c.key == key,
+    )
+    row = (await conn.execute(stmt)).one_or_none()
+    return None if row is None else Record(**row._mapping)
 
 
 async def attach_record(
-    session: AsyncSession,
+    conn: AsyncConnection,
     resource: str,
     namespace: str,
     key: str,
@@ -37,33 +42,46 @@ async def attach_record(
     A record attached to another resource of the same type is a conflict: whether the
     write should merge the two instead is open, so it is rejected.
     """
-    record = await get_record(session, resource, namespace, key)
+    record = await get_record(conn, resource, namespace, key)
     if record is None:
-        record = Record(
-            resource=resource, namespace=namespace, key=key, resource_id=resource_id
+        insert_stmt = (
+            insert(record_table)
+            .values(
+                resource=resource, namespace=namespace, key=key, resource_id=resource_id
+            )
+            .returning(record_table)
         )
-        session.add(record)
-        await session.flush()
-        return record
-    if record.resource_id != resource_id:
+        result = await conn.execute(insert_stmt)
+    elif record.resource_id != resource_id:
         msg = f"Record {namespace}/{key} is attached to {resource} {record.resource_id}"
         raise Conflict(msg, loc=loc)
-    record.last_seen = datetime.now(UTC)
-    return record
+    else:
+        update_stmt = (
+            update(record_table)
+            .where(
+                record_table.c.resource == resource,
+                record_table.c.namespace == namespace,
+                record_table.c.key == key,
+            )
+            .values(last_seen=func.now())
+            .returning(record_table)
+        )
+        result = await conn.execute(update_stmt)
+    return Record(**result.one()._mapping)
 
 
 async def attach_own_record(
-    session: AsyncSession, resource: str, resource_id: int
+    conn: AsyncConnection, resource: str, resource_id: int
 ) -> None:
     """Give a newly created resource its `ep` record."""
-    await attach_record(session, resource, NAMESPACE_EP, str(resource_id), resource_id)
+    await attach_record(conn, resource, NAMESPACE_EP, str(resource_id), resource_id)
 
 
 async def resolve_ref(
-    session: AsyncSession, resource: str, ref: RecordRef, loc: Loc | None = None
+    conn: AsyncConnection, resource: str, ref: RecordRef, loc: Loc | None = None
 ) -> int:
     """Return the ID of the resource holding a record, or raise `NotFound`."""
-    record = await get_record(session, resource, ref.namespace, ref.key)
+    record = await get_record(conn, resource, ref.namespace, ref.key)
     if record is None:
         msg = f"No {resource} holds the record {ref.namespace}/{ref.key}"
         raise NotFound(msg, loc=loc)
@@ -71,17 +89,21 @@ async def resolve_ref(
 
 
 async def records_for(
-    session: AsyncSession, resource: str, resource_ids: Sequence[int]
+    conn: AsyncConnection, resource: str, resource_ids: Sequence[int]
 ) -> dict[int, list[Record]]:
     """Return the records of several resources, keyed by resource ID."""
     records: dict[int, list[Record]] = defaultdict(list)
     if not resource_ids:
         return records
     stmt = (
-        select(Record)
-        .where(Record.resource == resource, Record.resource_id.in_(resource_ids))
-        .order_by(Record.namespace, Record.key)
+        select(record_table)
+        .where(
+            record_table.c.resource == resource,
+            record_table.c.resource_id.in_(resource_ids),
+        )
+        .order_by(record_table.c.namespace, record_table.c.key)
     )
-    for record in await session.scalars(stmt):
+    for row in await conn.execute(stmt):
+        record = Record(**row._mapping)
         records[record.resource_id].append(record)
     return records

@@ -4,12 +4,12 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Connection
 
 from cadre.db import get_engine
-from cadre.model import Base
+from cadre.model import metadata
 
 
 def diff_model(conn: Connection) -> list[object]:
     context = MigrationContext.configure(conn, opts={"compare_type": True})
-    diff: list[object] = compare_metadata(context, Base.metadata)
+    diff: list[object] = compare_metadata(context, metadata)
     return diff
 
 

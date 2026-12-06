@@ -45,6 +45,7 @@ Reads
 
 - Every read includes the resource's `records`, each with `first_seen` and
   `last_seen`. `last_seen` moves whenever a write names the record again.
+- Every timestamp is the database's, so the timestamps of one write agree.
 - Lists take `limit` (1 to 1000, default 100) and `offset` and answer `results`,
   `total`, `limit`, `offset`, in ID order.
 

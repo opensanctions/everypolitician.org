@@ -1,22 +1,58 @@
-from sqlalchemy import ForeignKey, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from datetime import datetime
+from enum import StrEnum
 
-from cadre.model.base import Base, Timestamped
+from pydantic import BaseModel
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table, Text
+
+from cadre.model.base import metadata, timestamp_columns
 
 
-class Territory(Base, Timestamped):
-    """A country, sub-national unit or supranational body that positions belong to."""
+class Level(StrEnum):
+    """Level of government, rigour's levels plus one below the municipality."""
 
-    __tablename__ = "territory"
+    international = "international"
+    supranational = "supranational"
+    national = "national"
+    regional = "regional"
+    subregional = "subregional"
+    municipal = "municipal"
+    submunicipal = "submunicipal"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+
+class Status(StrEnum):
+    active = "active"
+    # No longer exists, but its holders can still matter.
+    dissolved = "dissolved"
+    # Ceased before the temporal scope of the data; set by hand, not from dates.
+    historical = "historical"
+
+
+territory_table = Table(
+    "territory",
+    metadata,
+    Column("id", Integer, primary_key=True),
     # rigour's code where the territory is one of rigour's; finer units have none.
-    code: Mapped[str | None] = mapped_column(Text, unique=True)
-    label: Mapped[str] = mapped_column(Text)
-    level: Mapped[str] = mapped_column(Text)
-    is_fixed: Mapped[bool]
-    is_country: Mapped[bool]
-    parent_id: Mapped[int | None] = mapped_column(
-        ForeignKey("territory.id"), index=True
-    )
-    status: Mapped[str] = mapped_column(Text)
+    Column("code", Text, unique=True),
+    Column("label", Text, nullable=False),
+    Column("level", Text, nullable=False),
+    Column("is_fixed", Boolean, nullable=False),
+    Column("is_country", Boolean, nullable=False),
+    Column("parent_id", Integer, ForeignKey("territory.id"), index=True),
+    Column("status", Text, nullable=False),
+    *timestamp_columns(),
+)
+
+
+class Territory(BaseModel):
+    """One row of the territory table."""
+
+    id: int
+    code: str | None
+    label: str
+    level: Level
+    is_fixed: bool
+    is_country: bool
+    parent_id: int | None
+    status: Status
+    created_at: datetime
+    updated_at: datetime

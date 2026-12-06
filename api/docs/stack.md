@@ -45,12 +45,17 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
   for the pydantic wire models, since "schema" is FollowTheMoney's word. One module per
   resource in each package; cross-cutting resources such as records are logic modules
   the resource logic calls. Functions in modules, no service or repository classes.
-- **Database access.** SQLAlchemy ORM declarative with `Mapped` columns, asyncpg. A
-  session per request from a yield dependency that only opens and closes; write routes
-  commit explicitly, because FastAPI runs a dependency's exit code after the response is
-  sent. Named constraints through a metadata naming convention. Alembic is configured in
-  `pyproject.toml` with a stub `alembic.ini`, its environment is online only and takes
-  an advisory lock; migrations are a separate step, never run at startup.
+- **Database access.** SQLAlchemy Core: tables on one metadata with a naming
+  convention for constraints, and a typed pydantic row model per table that logic
+  returns, built from `row._mapping`. No ORM: the async ORM does IO implicitly
+  (autoflush, expiry, lazy loads), and an async session cannot. A connection per
+  request from a yield dependency that only opens and closes; write routes commit
+  explicitly, because FastAPI runs a dependency's exit code after the response is sent,
+  and every write is one `insert` or `update` with `returning`. Every timestamp is set
+  by the database, so the timestamps of one request share the transaction's `now()`.
+  Alembic is configured in `pyproject.toml` with a stub `alembic.ini`, its environment
+  is online only and takes an advisory lock; migrations are a separate step, never run
+  at startup.
 - **Errors.** Logic raises the exceptions in `exc.py`, never `HTTPException`. The app
   factory maps them, request validation and the framework's own HTTP errors to one body
   (`detail`, `errors`); validation is 400, not 422. Specified in `api.md`.
