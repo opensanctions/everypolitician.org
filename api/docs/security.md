@@ -31,7 +31,7 @@ Authorization
 - The roles:
   - `anonymous`: the caller without a token;
   - `admin`: every permission;
-  - `policy-editor`: regimes, rules, body types and position types;
+  - `policy-editor`: territories, regimes, rules, body types and position types;
   - `data-editor`: persons, positions, bodies and tenures.
 - The mapping from roles to permissions is a static table in its own module
   (`cadre/authz.py`), not in settings.
@@ -47,8 +47,6 @@ Authorization
 
 Roles
 
-- Territories: written by `policy-editor`, by `data-editor`, or by `admin` only (rigour
-  territories come from `territory_base`)?
 - What `anonymous` may read: everything, as today, with restrictions added per resource
   later? Which reads will be restricted, and whether whole resources or parts of one
   (facts, certain ranks).
