@@ -67,8 +67,8 @@ the OpenSanctions PEP datasets.
 
 Early and moving fast. Built: territories, regimes and rules, body and position types,
 bodies, positions, people, tenures, facts and records, merging, accounts and roles.
-Jobs: `territory_base` (rigour's territory set) and `regime_data` (the YAML in
-`data/`). Not yet built: exposure, reconcile, the export and the admin UI. The build
+Jobs: `territory_base` (rigour's territory set), `regime_data` (the YAML in
+`data/`) and `mysociety_ep` (EveryPolitician's legislators, read from GitHub). Not yet built: exposure, reconcile, the export and the admin UI. The build
 order is in `docs/roadmap.md`.
 
 ## Running it
@@ -89,6 +89,9 @@ which is shown once:
     export CADRE_API_URL=http://localhost:8000
     make job-territory-base
     make job-regime-data
+
+A `data-editor` account runs the data jobs; `make job-mysociety-ep` loads every
+legislature, `python -m jobs.mysociety_ep DE AD` only the countries named.
 
 Settings come from `CADRE_*` environment variables, among them `CADRE_DATABASE_URL`
 for the server and `CADRE_API_URL` for jobs, which defaults to the public server.

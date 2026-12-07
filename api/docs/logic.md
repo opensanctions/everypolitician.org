@@ -57,6 +57,15 @@ Reconcile index
 
 - The index is updated on write, perhaps in a FastAPI background task (`reconcile.md`).
 
+Tenures
+
+- Folding in the merge: a person or position merge leaves the duplicate tenures it
+  produces for the `reprocess` sweep. The merge could fold them itself, grouping the
+  survivor's live tenures by their other end and applying the pair rule of
+  `tenures.md`, so the merge route and `same_as` writes fold at once and the sweep
+  stays the catch-all. Timing only; a wrong merge a human later splits leaves the
+  folded tenures merged either way.
+
 Exposure
 
 - The five exposure questions (`exposure.md`).

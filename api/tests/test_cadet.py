@@ -29,6 +29,14 @@ async def components(client: AsyncClient) -> dict[str, Any]:
         (shapes.Rule, "RuleRead"),
         (shapes.BodyType, "BodyType"),
         (shapes.PositionType, "PositionType"),
+        (shapes.Person, "PersonRead"),
+        (shapes.PersonDetail, "PersonDetail"),
+        (shapes.Body, "BodyRead"),
+        (shapes.BodyDetail, "BodyDetail"),
+        (shapes.Position, "PositionRead"),
+        (shapes.PositionDetail, "PositionDetail"),
+        (shapes.Tenure, "TenureRead"),
+        (shapes.TenureDetail, "TenureDetail"),
     ],
 )
 async def test_cadet_shapes_have_the_fields_the_api_answers(
@@ -40,7 +48,15 @@ async def test_cadet_shapes_have_the_fields_the_api_answers(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "enum", [shapes.Level, shapes.Status, shapes.Scope, shapes.Role, shapes.Rank]
+    "enum",
+    [
+        shapes.Level,
+        shapes.Status,
+        shapes.Scope,
+        shapes.Role,
+        shapes.Rank,
+        shapes.TenureStatus,
+    ],
 )
 async def test_cadet_enums_have_the_values_the_api_answers(
     client: AsyncClient, enum: type[StrEnum]

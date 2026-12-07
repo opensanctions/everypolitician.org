@@ -10,11 +10,20 @@ from pydantic_core import to_jsonable_python
 
 from cadet.errors import raise_for_response
 from cadet.shapes import (
+    Body,
+    BodyDetail,
     BodyType,
+    Person,
+    PersonDetail,
+    Position,
+    PositionDetail,
     PositionType,
     RecordRef,
     Regime,
     Rule,
+    Tenure,
+    TenureDetail,
+    TenureStatus,
     Territory,
     TerritoryDetail,
 )
@@ -25,16 +34,24 @@ PAGE_SIZE = 1000
 Params = dict[str, Any]
 
 
+Filter = int | str | bool | list[int] | list[str] | None
+
+
+def resource_path(resource: str, ref: int | RecordRef) -> str:
+    """Return the path of a resource addressed by id or by one of its records."""
+    if isinstance(ref, int):
+        return f"{resource}/{ref}"
+    return f"{resource}/r/{ref.namespace}/{ref.key}"
+
+
 def territory_path(ref: int | str | RecordRef) -> str:
     """Return the path of a territory addressed by id, rigour code or record."""
-    if isinstance(ref, int):
-        return f"territories/{ref}"
     if isinstance(ref, str):
-        return f"territories/r/rigour/{ref}"
-    return f"territories/r/{ref.namespace}/{ref.key}"
+        ref = RecordRef(namespace="rigour", key=ref)
+    return resource_path("territories", ref)
 
 
-def filters(**values: str | list[str] | None) -> Params:
+def filters(**values: Filter) -> Params:
     """Return the list filters given, each a query parameter that may repeat."""
     return {name: value for name, value in values.items() if value is not None}
 
@@ -143,6 +160,15 @@ class CadreClient:
     def post(self, path: str, json: Any) -> Response:
         return self.request("POST", path, json=json)
 
+    def write(self, resource: str, ref: RecordRef, json: Any) -> Response:
+        """Create or update a record-addressed resource by one of its records.
+
+        A key no resource holds creates one (201); otherwise the resource holding it
+        is updated (200). `same_as` in the body attaches further records, merging the
+        resources that hold them; `facts` adds facts to the record in `ref`.
+        """
+        return self.patch(resource_path(resource, ref), json)
+
     def delete(self, path: str) -> Response:
         """Delete the resource at `path`, freeing its records and codes for reuse.
 
@@ -167,6 +193,72 @@ class CadreClient:
             offset += limit
             if offset >= page["total"]:
                 return
+
+    def get_person(self, ref: int | RecordRef) -> PersonDetail:
+        """Read a person by id or by any of their records, with their live facts."""
+        response = self.get(resource_path("persons", ref))
+        return PersonDetail.model_validate_json(response.content)
+
+    def all_persons(self) -> Iterator[Person]:
+        for item in self.pages("persons"):
+            yield Person.model_validate(item)
+
+    def get_body(self, ref: int | RecordRef) -> BodyDetail:
+        response = self.get(resource_path("bodies", ref))
+        return BodyDetail.model_validate_json(response.content)
+
+    def all_bodies(
+        self,
+        territory: int | list[int] | None = None,
+        body_type: str | list[str] | None = None,
+        parent: int | list[int] | None = None,
+    ) -> Iterator[Body]:
+        """Iterate over bodies, by territory id, body type code or parent body id."""
+        params = filters(territory=territory, body_type=body_type, parent=parent)
+        for item in self.pages("bodies", params=params):
+            yield Body.model_validate(item)
+
+    def get_position(self, ref: int | RecordRef) -> PositionDetail:
+        response = self.get(resource_path("positions", ref))
+        return PositionDetail.model_validate_json(response.content)
+
+    def all_positions(
+        self,
+        territory: int | list[int] | None = None,
+        body: int | list[int] | None = None,
+        position_type: str | list[str] | None = None,
+        aligned: bool | None = None,
+    ) -> Iterator[Position]:
+        """Iterate over positions, by territory id, body id or position type code.
+
+        `aligned=False` is the queue of positions without a type.
+        """
+        params = filters(
+            territory=territory, body=body, position_type=position_type, aligned=aligned
+        )
+        for item in self.pages("positions", params=params):
+            yield Position.model_validate(item)
+
+    def get_tenure(self, ref: int | RecordRef) -> TenureDetail:
+        response = self.get(resource_path("tenures", ref))
+        return TenureDetail.model_validate_json(response.content)
+
+    def all_tenures(
+        self,
+        person: int | list[int] | None = None,
+        position: int | list[int] | None = None,
+        status: TenureStatus | list[TenureStatus] | None = None,
+    ) -> Iterator[Tenure]:
+        """Iterate over tenures, by person id, position id or stored status.
+
+        The person and position filters match a tenure whose end names any record of
+        the resource, so they follow merges.
+        """
+        statuses = [status] if isinstance(status, TenureStatus) else status
+        values = None if statuses is None else [s.value for s in statuses]
+        params = filters(person=person, position=position, status=values)
+        for item in self.pages("tenures", params=params):
+            yield Tenure.model_validate(item)
 
     def get_territory(self, ref: int | str | RecordRef) -> TerritoryDetail:
         """Read a territory by id, by rigour code or by any of its records.

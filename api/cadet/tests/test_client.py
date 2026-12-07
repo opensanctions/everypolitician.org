@@ -9,6 +9,7 @@ from cadet import (
     InvalidWrite,
     Level,
     NotFound,
+    TenureStatus,
     TerritoryDetail,
     Unauthorized,
 )
@@ -90,6 +91,14 @@ def test_list_filters_are_query_parameters(client: CadreClient, api: FakeApi) ->
     ]
     assert api.requests[-1].url.params.get_list("regime") == ["A", "B"]
     assert list(client.all_rules(regime="Z")) == []
+    ended = [t.id for t in client.all_tenures(status=TenureStatus.ended)]
+    assert ended == [1]
+    assert api.requests[-1].url.params.get_list("status") == ["ended"]
+    list(client.all_positions(territory=1, aligned=False))
+    assert api.requests[-1].url.params.multi_items() >= [
+        ("territory", "1"),
+        ("aligned", "false"),
+    ]
 
 
 def test_get_territory_addresses_by_id_code_or_record(
@@ -114,6 +123,33 @@ def test_get_territory_addresses_by_id_code_or_record(
         client.get_territory("zz")
 
 
+@pytest.mark.parametrize(
+    ("method", "resource", "ref"),
+    [
+        ("get_person", "persons", ("wikidata", "Q24456217")),
+        ("get_body", "bodies", ("wikidata", "Q154797")),
+        ("get_position", "positions", ("mysociety-ep", "member-x")),
+        ("get_tenure", "tenures", ("mysociety-ep", "tenure-x")),
+    ],
+)
+def test_main_resources_are_read_by_id_or_record(
+    client: CadreClient, api: FakeApi, method: str, resource: str, ref: tuple[str, str]
+) -> None:
+    read = getattr(client, method)
+    by_id = read(1)
+    by_record = read(client.ref(*ref))
+    assert by_id == by_record
+    assert by_id.id == 1
+    assert by_id.facts["name"][0].value == "Germany"
+    assert [r.url.path for r in api.requests] == [
+        f"/api/1/{resource}/1",
+        f"/api/1/{resource}/r/{ref[0]}/{ref[1]}",
+    ]
+    with pytest.raises(NotFound):
+        read(99)
+    assert next(item.id for item in getattr(client, f"all_{resource}")()) == 1
+
+
 def test_reference_resources_are_read_by_code(client: CadreClient) -> None:
     assert client.get_regime("A").issuer_id == 1
     assert [t.type for t in client.get_rule("A-2").position_types] == [
@@ -134,8 +170,9 @@ def test_write_bodies_are_sent_as_plain_json(client: CadreClient) -> None:
         "parent": client.ref("rigour", "de"),
         "same_as": [client.ref("wikidata", "Q985")],
     }
-    response = client.patch("territories/r/rigour/de-bw", body)
+    response = client.write("territories", client.ref("rigour", "de-bw"), body)
     assert response.status_code == 201
+    assert response.request.url.path == "/api/1/territories/r/rigour/de-bw"
     assert response.json() == {
         "label": "Baden-Württemberg",
         "level": "regional",

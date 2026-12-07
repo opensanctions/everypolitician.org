@@ -227,3 +227,114 @@ class PositionType(Shape):
     created_at: datetime
     updated_at: datetime
     changed_at: datetime
+
+
+class TenureStatus(StrEnum):
+    """Whether the person holds the position today, as far as the dates tell."""
+
+    current = "current"
+    ended = "ended"
+    unknown = "unknown"
+
+
+class Person(Shape):
+    """A person as lists show them: `label` is picked from name, then alias facts.
+
+    Everything else about a person is facts on their records.
+    """
+
+    id: int
+    label: str
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    records: list[RecordRead]
+
+
+class PersonDetail(Person):
+    """A person with their live facts across all their records, by property."""
+
+    facts: FactsRead
+
+
+class Body(Shape):
+    """An institution positions sit in: a parliament, a ministry, a company.
+
+    `territory_id` is the jurisdiction and `seat_id` where the body sits, when that
+    differs; `parent_id` the body this one is part of. `body_type_code` is null until
+    the body is aligned to a type.
+    """
+
+    id: int
+    body_type_code: str | None
+    territory_id: int
+    seat_id: int | None
+    parent_id: int | None
+    label: str
+    status: Status
+    expected_size: int | None
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    records: list[RecordRead]
+
+
+class BodyDetail(Body):
+    facts: FactsRead
+
+
+class Position(Shape):
+    """An office people hold, the unit of exposure.
+
+    `territory_id` is the territory that entrusts the function, independent of the
+    body's (a diplomat sits in a body abroad). `position_type_code` is null until
+    the position is aligned to a type; exposure derives from the alignment.
+    """
+
+    id: int
+    position_type_code: str | None
+    territory_id: int
+    body_id: int | None
+    label: str
+    status: Status
+    expected_size: int | None
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    records: list[RecordRead]
+
+
+class PositionDetail(Position):
+    facts: FactsRead
+
+
+class Tenure(Shape):
+    """One person holding one position for one term, the Occupancy of the export.
+
+    `person` and `position` are the records the tenure was written with, and
+    `person_id` and `position_id` the resources holding those records now, so a
+    merge that moves the records moves the tenure. The date columns are picked from
+    the tenure's Occupancy date facts, the earliest of the most precise values for a
+    start and the latest for an end. `status` follows the dates where they tell and
+    the holder's death, and stays `unknown` otherwise.
+    """
+
+    id: int
+    person: RecordRef
+    person_id: int | None
+    position: RecordRef
+    position_id: int | None
+    start_date: str | None
+    end_date: str | None
+    term_start: str | None
+    term_end: str | None
+    declaration_date: str | None
+    status: TenureStatus
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    records: list[RecordRead]
+
+
+class TenureDetail(Tenure):
+    facts: FactsRead
