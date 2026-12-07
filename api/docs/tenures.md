@@ -45,8 +45,12 @@ Dates
 - `startDate`, `endDate` and the term and declaration dates are Occupancy facts. The
   date columns are picked from them (`facts.md`): rank only excludes deprecated
   values, it is not an order of trust. Tenure dates are the first picked columns.
+- Where several values remain, a start column takes the earliest of the most precise
+  values and an end column the latest: 2021 beside 2021-12-08 gives 2021-12-08, and
+  2019-05 beside both gives 2019-05.
 - `status` is picked too: `unknown` is overwritten with `current` or `ended` when the
-  dates allow it (`logic.md`). Exposure uses tenures with or without dates
+  dates allow it, and `current` and `ended` may turn into each other but never back to
+  `unknown` (`logic.md`). Exposure uses tenures with or without dates
   (`exposure.md`).
 
 Succession
@@ -75,11 +79,6 @@ Folding
   own flagged as overlapping.
 - Negative decisions: what stops the next write from re-folding two tenures a human
   split.
-
-Dates
-
-- Which value fills a date column when several compatible ones remain after excluding
-  deprecated, 2021 beside 2021-12-08: the most precise, or another rule.
 
 Merge
 

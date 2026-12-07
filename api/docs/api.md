@@ -183,17 +183,20 @@ Position pages
 
 Persons
 
-- Columns: `label`, required. Persons are record-addressed like positions; merging and
-  suppression are not built yet.
+- Columns: `label`, picked from the person's `name` facts, then its `alias` facts,
+  when a write leaves it empty; a create with neither a label nor such a fact is
+  refused. Persons are record-addressed like positions; suppression is not built yet.
 - No filters yet.
 
 Tenures
 
-- Columns: `person` and `position`, both records and required on create; `start_date`,
-  `end_date`, `term_start`, `term_end`, `declaration_date`, partial ISO dates (`2019`,
-  `2019-05`, `2019-05-03`) cleaned by FollowTheMoney's date type, which stores `2019-5`
-  as `2019-05` and rejects what it cannot read; `status` (`current`,
-  `ended`, `unknown`), `unknown` by default.
+- Columns: `person` and `position`, both records and required on create; `status`
+  (`current`, `ended`, `unknown`), `unknown` by default.
+- Dates are written as Occupancy facts (`startDate`, `endDate`, `periodStart`,
+  `periodEnd`, `declarationDate`) and read as the picked columns `start_date`,
+  `end_date`, `term_start`, `term_end` and `declaration_date`. A write cannot set the
+  columns. The dates also move `status` to `current` or `ended` where they tell; they
+  never move it back to `unknown`.
 - The ends are stored as the records written, not as IDs, and resolved through the
   record table on every read: a read shows `person` and `position` as written and the
   `person_id` and `position_id` holding those records now. A merge that moves the

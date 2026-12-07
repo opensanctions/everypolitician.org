@@ -23,7 +23,11 @@ async def test_patch_creates_updates_lists_and_deletes(client: AsyncClient) -> N
     )
     created = await client.patch(
         "/api/1/tenures/r/test/1",
-        json={"person": SCHOLZ, "position": CHANCELLORSHIP, "start_date": "2021-12"},
+        json={
+            "person": SCHOLZ,
+            "position": CHANCELLORSHIP,
+            "facts": {"startDate": [{"value": "2021-12"}]},
+        },
     )
     assert created.status_code == 201, created.text
     body = created.json()

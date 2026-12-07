@@ -1,27 +1,34 @@
+from datetime import UTC, datetime
+
 import pytest
 import pytest_asyncio
-from pydantic import ValidationError
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.authz import Authz
 from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.fact import facts_of
 from cadre.logic.person import delete_person, get_person_by_key, write_person
 from cadre.logic.position import delete_position, get_position_by_key, write_position
+from cadre.logic.retire import retire_facts
 from cadre.logic.tenure import (
+    DATE_FACTS,
     compatible_tenures,
     delete_tenure,
     get_tenure,
     get_tenure_by_key,
     list_tenures,
     read_tenure,
+    tenure_status_from_dates,
     write_tenure,
 )
 from cadre.logic.territory import write_territory
-from cadre.model import Level, Tenure, TenureStatus, record_table
+from cadre.model import Account, Level, Rank, Tenure, TenureStatus, record_table
 from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactWrite
 from cadre.shapes.person import PersonWrite
 from cadre.shapes.position import PositionWrite
-from cadre.shapes.tenure import DATE_FIELDS, TenureWrite
+from cadre.shapes.tenure import TenureWrite
 from cadre.shapes.territory import TerritoryWrite
 
 
@@ -36,6 +43,15 @@ def tenure(person: str, position: str, **kwargs: object) -> TenureWrite:
     }
     data.update(kwargs)
     return TenureWrite.model_validate(data)
+
+
+def dates(**values: str | list[str]) -> dict[str, list[FactWrite]]:
+    return {
+        prop: [
+            FactWrite(value=v) for v in ([value] if isinstance(value, str) else value)
+        ]
+        for prop, value in values.items()
+    }
 
 
 @pytest_asyncio.fixture
@@ -72,17 +88,17 @@ async def position_id(conn: AsyncConnection, key: str) -> int:
 
 @pytest.mark.asyncio
 async def test_write_creates_then_updates_by_key(
-    conn: AsyncConnection, ends: None
+    conn: AsyncConnection, ends: None, account: Account
 ) -> None:
     data = TenureWrite(
         person=ref("zavod", "scholz"),
         position=ref("wikidata", "Q1"),
-        start_date="2021-12-08",
+        facts=dates(startDate="2021-12-08"),
     )
-    created, is_new = await write_tenure(conn, "wikidata", "Q100", data)
+    created, is_new = await write_tenure(conn, "wikidata", "Q100", data, account)
     assert is_new
     assert (created.person_namespace, created.person_key) == ("zavod", "scholz")
-    assert created.status == TenureStatus.unknown
+    assert created.status == TenureStatus.unknown and created.start_date == "2021-12-08"
     read = await read_tenure(conn, created)
     assert read.person == ref("zavod", "scholz")
     assert read.person_id == await person_id(conn, "Q10")
@@ -96,7 +112,8 @@ async def test_write_creates_then_updates_by_key(
         conn,
         "ep",
         str(created.id),
-        TenureWrite(end_date="2025-05", status=TenureStatus.ended),
+        TenureWrite(facts=dates(endDate="2025-05")),
+        account,
     )
     assert not is_new
     assert ended.person_key == "scholz" and ended.start_date == "2021-12-08"
@@ -128,25 +145,76 @@ async def test_ends_name_an_existing_person_and_position(
     assert exc.value.loc == ("body", loc)
 
 
+NOW = datetime(2026, 6, 1, tzinfo=UTC)
+
+
 @pytest.mark.parametrize(
-    ("value", "cleaned"),
+    ("picked", "stored", "status"),
     [
-        ("2019", "2019"),
-        ("2019-05", "2019-05"),
-        ("2019-5", "2019-05"),
-        ("2019-05-03", "2019-05-03"),
-        ("yesterday", None),
-        ("20190503", None),
+        ({}, TenureStatus.unknown, TenureStatus.unknown),
+        ({"end_date": "2025"}, TenureStatus.unknown, TenureStatus.ended),
+        ({"end_date": "2027-01"}, TenureStatus.unknown, TenureStatus.current),
+        ({"end_date": "2026"}, TenureStatus.ended, TenureStatus.current),
+        ({"end_date": "2025-12-31"}, TenureStatus.current, TenureStatus.ended),
+        ({"term_end": "2026-05"}, TenureStatus.unknown, TenureStatus.ended),
+        ({"term_end": "2029"}, TenureStatus.current, TenureStatus.current),
+        ({"term_end": "2029"}, TenureStatus.unknown, TenureStatus.unknown),
+        (
+            {"start_date": "2027", "end_date": "2031"},
+            TenureStatus.ended,
+            TenureStatus.ended,
+        ),
+        ({}, TenureStatus.current, TenureStatus.current),
+    ],
+    ids=[
+        "no dates",
+        "end passed",
+        "end to come",
+        "ended to current",
+        "current to ended",
+        "term passed",
+        "term runs on, current kept",
+        "term runs on, unknown kept",
+        "not yet started",
+        "never back to unknown",
     ],
 )
-def test_dates_are_cleaned_ftm_dates(value: str, cleaned: str | None) -> None:
-    fields = ("start_date", "end_date", "term_start", "term_end", "declaration_date")
-    for field in fields:
-        if cleaned is not None:
-            assert getattr(TenureWrite.model_validate({field: value}), field) == cleaned
-        else:
-            with pytest.raises(ValidationError):
-                TenureWrite.model_validate({field: value})
+def test_status_follows_dates_without_falling_back_to_unknown(
+    picked: dict[str, str], stored: TenureStatus, status: TenureStatus
+) -> None:
+    columns = {"start_date": None, "end_date": None, "term_end": None, **picked}
+    assert tenure_status_from_dates(columns, stored, NOW) == status
+
+
+@pytest.mark.asyncio
+async def test_date_columns_are_picked_from_facts(
+    conn: AsyncConnection, ends: None, account: Account
+) -> None:
+    facts = dates(
+        startDate=["2021", "2021-12-08", "2019-05"],
+        endDate=["2025", "2025-05-06"],
+        periodStart="2021-10",
+        periodEnd="2025",
+        declarationDate=["2022", "2023-07"],
+    )
+    facts["endDate"].append(FactWrite(value="2030", rank=Rank.deprecated))
+    created, _ = await write_tenure(
+        conn, "test", "T1", tenure("Q10", "Q1", facts=facts), account
+    )
+    assert (created.start_date, created.end_date) == ("2019-05", "2025-05-06")
+    assert (created.term_start, created.term_end) == ("2021-10", "2025")
+    assert created.declaration_date == "2023-07"
+    assert created.status == TenureStatus.ended
+    await conn.commit()
+
+    end = next(
+        f
+        for f in (await facts_of(conn, "tenure", created.id))["endDate"]
+        if f.value == "2025-05-06"
+    )
+    await retire_facts(conn, Authz(account), [end.id])
+    repicked = await get_tenure(conn, created.id)
+    assert repicked.end_date == "2025" and repicked.changed_at > created.changed_at
 
 
 @pytest.mark.parametrize(
@@ -175,7 +243,7 @@ def test_dates_are_compatible_unless_they_contradict(
             "position_namespace": "wikidata",
             "position_key": "Q2",
             "status": "unknown",
-            **dict.fromkeys(DATE_FIELDS),
+            **dict.fromkeys(DATE_FACTS),
             "created_at": "2026-01-01T00:00:00Z",
             "updated_at": "2026-01-01T00:00:00Z",
             "changed_at": "2026-01-01T00:00:00Z",

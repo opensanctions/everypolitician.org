@@ -12,10 +12,9 @@ from cadre.logic.fact import (
     facts_of,
     get_property,
     list_record_facts,
-    retire_facts,
-    retire_record_facts,
 )
 from cadre.logic.person import write_person
+from cadre.logic.retire import retire_facts, retire_record_facts
 from cadre.logic.territory import get_territory_by_key, write_territory
 from cadre.model import Account, AccountKind, Level, Rank, territory_table
 from cadre.shapes.common import RecordRef
@@ -55,30 +54,40 @@ def values(read: FactsRead) -> dict[str, list[str]]:
 
 
 @pytest.mark.parametrize(
-    ("prop", "sent", "value", "original"),
+    ("resource", "prop", "sent", "value", "original"),
     [
-        ("country", {"value": "Germany"}, "de", "Germany"),
+        ("territory", "country", {"value": "Germany"}, "de", "Germany"),
         (
+            "territory",
             "name",
             {"value": "  Baden  Württemberg "},
             "Baden Württemberg",
             "  Baden  Württemberg ",
         ),
         (
+            "territory",
             "country",
             {"value": "de", "original_value": "Deutschland"},
             "de",
             "Deutschland",
         ),
-        ("sourceUrl", {"value": "example.org"}, "http://example.org/", "example.org"),
-        ("name", {"value": "Germany"}, "Germany", None),
-        ("country", {"value": "de", "original_value": "de"}, "de", None),
+        (
+            "territory",
+            "sourceUrl",
+            {"value": "example.org"},
+            "http://example.org/",
+            "example.org",
+        ),
+        ("territory", "name", {"value": "Germany"}, "Germany", None),
+        ("territory", "country", {"value": "de", "original_value": "de"}, "de", None),
+        ("tenure", "startDate", {"value": "2019-5"}, "2019-05", "2019-5"),
+        ("tenure", "endDate", {"value": "2019-05-03"}, "2019-05-03", None),
     ],
 )
 def test_values_are_cleaned_and_keep_what_was_sent(
-    prop: str, sent: dict[str, Any], value: str, original: str | None
+    resource: str, prop: str, sent: dict[str, Any], value: str, original: str | None
 ) -> None:
-    (row,) = clean_facts("territory", facts(**{prop: [sent]}))
+    (row,) = clean_facts(resource, facts(**{prop: [sent]}))
     assert row["value"] == value
     assert row["original_value"] == original
     assert row["rank"] == Rank.unsourced

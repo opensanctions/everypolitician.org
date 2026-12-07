@@ -8,6 +8,7 @@ from sqlalchemy import Table
 from cadre.authz import Action, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import fact as logic
+from cadre.logic import retire
 from cadre.shapes.fact import FactIds, RecordFactRead
 
 router = APIRouter(prefix="/facts", tags=["Facts"])
@@ -42,7 +43,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
         dependencies=[requires(resource, Action.write)],
     )
     async def retire_record_facts(conn: ConnDep, namespace: str, key: str) -> None:
-        await logic.retire_record_facts(conn, table, namespace, key)
+        await retire.retire_record_facts(conn, table, namespace, key)
         await conn.commit()
 
 
@@ -52,7 +53,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
-    await logic.retire_facts(conn, authz, [fact_id], batch=False)
+    await retire.retire_facts(conn, authz, [fact_id], batch=False)
     await conn.commit()
 
 
@@ -62,5 +63,5 @@ async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def retire_facts(conn: ConnDep, authz: AuthzDep, data: FactIds) -> None:
-    await logic.retire_facts(conn, authz, data.ids)
+    await retire.retire_facts(conn, authz, data.ids)
     await conn.commit()

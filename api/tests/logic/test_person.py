@@ -10,7 +10,9 @@ from cadre.logic.person import (
     read_person,
     write_person,
 )
+from cadre.model import Account
 from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactWrite
 from cadre.shapes.person import PersonWrite
 
 
@@ -36,16 +38,45 @@ async def test_write_creates_then_updates_by_key(conn: AsyncConnection) -> None:
     assert await get_person_by_key(conn, "zavod", "de-scholz") == updated
 
 
+def names(**props: list[tuple[str, str | None]]) -> dict[str, list[FactWrite]]:
+    return {
+        prop: [FactWrite(value=value, lang=lang) for value, lang in values]
+        for prop, values in props.items()
+    }
+
+
 @pytest.mark.parametrize(
-    "data",
-    [PersonWrite(), PersonWrite(label=None)],
-    ids=["left out", "null"],
+    ("data", "label"),
+    [
+        (
+            PersonWrite(label="Scholz", facts=names(name=[("Olaf Scholz", "eng")])),
+            "Scholz",
+        ),
+        (
+            PersonWrite(
+                facts=names(name=[("Олаф Шольц", "rus"), ("Olaf Scholz", "eng")])
+            ),
+            "Olaf Scholz",
+        ),
+        (PersonWrite(facts=names(alias=[("O. Scholz", None)])), "O. Scholz"),
+        (PersonWrite(), None),
+        (PersonWrite(label=None), None),
+    ],
+    ids=["explicit label", "picked from names", "picked from aliases", "none", "null"],
 )
 @pytest.mark.asyncio
-async def test_label_is_required(conn: AsyncConnection, data: PersonWrite) -> None:
-    with pytest.raises(InvalidWrite) as exc:
-        await write_person(conn, "wikidata", "Q1", data)
-    assert exc.value.loc == ("body", "label")
+async def test_label_is_picked_from_names_only_when_missing(
+    conn: AsyncConnection, account: Account, data: PersonWrite, label: str | None
+) -> None:
+    if label is None:
+        with pytest.raises(InvalidWrite) as exc:
+            await write_person(conn, "wikidata", "Q1", data, account)
+        assert exc.value.loc == ("body", "label")
+        return
+    person, _ = await write_person(conn, "wikidata", "Q1", data, account)
+    assert person.label == label
+    kept, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(), account)
+    assert kept.label == label
 
 
 @pytest.mark.asyncio

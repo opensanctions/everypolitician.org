@@ -8,12 +8,13 @@ deprecated value does) is deferred.
 """
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from followthemoney import model
 from followthemoney.property import Property
 from followthemoney.types import registry
+from rigour.langs import LangStr
 from sqlalchemy import (
     ColumnElement,
     RowMapping,
@@ -29,10 +30,18 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.authz import Action, Authz, Resource
 from cadre.exc import InvalidWrite, NotFound, Unauthorized
-from cadre.logic.record import get_record, get_resource, mark_changed, save_resource
+from cadre.logic.coded import differs
+from cadre.logic.record import (
+    get_record,
+    get_resource,
+    mark_changed,
+    save_resource,
+    update_resource,
+)
 from cadre.model import (
     Account,
     Fact,
+    Rank,
     body_table,
     fact_table,
     person_table,
@@ -143,6 +152,11 @@ async def add_facts(
     return bool(new)
 
 
+# A resource's picking function: from its live values by property and its columns as
+# they stand, return the columns it derives. Pure, so a write and a retire share it.
+Pick = Callable[[Mapping[str, Sequence[LangStr]], Mapping[str, Any]], dict[str, Any]]
+
+
 async def save_with_facts(
     conn: AsyncConnection,
     table: Table,
@@ -153,17 +167,31 @@ async def save_with_facts(
     same_as: Sequence[RecordRef],
     facts: FactsWrite | None,
     account: Account | None,
+    pick: Pick | None = None,
 ) -> tuple[RowMapping, bool]:
     """Save a resource as `save_resource` does, then add the write's facts.
 
     The facts attach to the record the write addresses, and their author is the
-    account; a write that carries facts without one is `Unauthorized`.
+    account; a write that carries facts without one is `Unauthorized`. With `pick`,
+    the picked columns are computed first, from the facts the resource will hold
+    after the write, and saved with the rest.
     """
     rows: list[dict[str, Any]] = []
     if facts is not None:
         if account is None:
             raise Unauthorized("A write that carries facts needs a bearer token")
         rows = clean_facts(table.name, facts)
+    if pick is not None:
+        stored: Mapping[str, Any] = {}
+        values: dict[str, list[LangStr]] = defaultdict(list)
+        if existing_id is not None:
+            stored = dict(await get_resource(conn, table, existing_id))
+            values.update(await fact_values(conn, table.name, existing_id))
+        for written in rows:
+            if written["rank"] != Rank.deprecated.value:
+                value = LangStr(written["value"], lang=written["lang"])
+                values[written["property"]].append(value)
+        columns = {**columns, **pick(values, {**stored, **columns})}
     row, created = await save_resource(
         conn, table, existing_id, columns, namespace, key, same_as
     )
@@ -181,6 +209,33 @@ def record_join() -> ColumnElement[bool]:
         fact_table.c.namespace == record_table.c.namespace,
         fact_table.c.key == record_table.c.key,
     )
+
+
+async def fact_values(
+    conn: AsyncConnection, resource: str, resource_id: int
+) -> dict[str, list[LangStr]]:
+    """Return the values picking works from: live facts that are not deprecated."""
+    values: dict[str, list[LangStr]] = defaultdict(list)
+    for prop, facts in (await facts_of(conn, resource, resource_id)).items():
+        for fact in facts:
+            if fact.rank != Rank.deprecated:
+                values[prop].append(LangStr(fact.value, lang=fact.lang))
+    return values
+
+
+async def repick(
+    conn: AsyncConnection, table: Table, ids: Sequence[int], pick: Pick
+) -> None:
+    """Recompute the picked columns of resources whose facts changed outside a write.
+
+    A column that differs is updated and moves `changed_at`.
+    """
+    for resource_id in ids:
+        stored = dict(await get_resource(conn, table, resource_id))
+        picked = pick(await fact_values(conn, table.name, resource_id), stored)
+        if differs(stored, picked):
+            changed = {**picked, "changed_at": func.now()}
+            await update_resource(conn, table, resource_id, changed)
 
 
 async def facts_of(conn: AsyncConnection, resource: str, resource_id: int) -> FactsRead:
@@ -239,10 +294,13 @@ async def require_record(
     return record.resource_id
 
 
-async def retire_record_facts(
+async def retire_record_fact_rows(
     conn: AsyncConnection, table: Table, namespace: str, key: str
-) -> None:
-    """Retire the live facts of one record."""
+) -> int | None:
+    """Retire the live facts of one record; returns its resource's id if any were.
+
+    Leaves picked columns alone: `cadre.logic.retire` repicks them.
+    """
     resource_id = await require_record(conn, table, namespace, key)
     stmt = (
         update(fact_table)
@@ -255,14 +313,19 @@ async def retire_record_facts(
         .values(deleted_at=func.now())
         .returning(fact_table.c.id)
     )
-    if (await conn.execute(stmt)).first() is not None:
-        await mark_changed(conn, table, [resource_id])
+    if (await conn.execute(stmt)).first() is None:
+        return None
+    await mark_changed(conn, table, [resource_id])
+    return resource_id
 
 
-async def retire_facts(
+async def retire_fact_rows(
     conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
-) -> None:
-    """Retire facts by id; an unknown id fails them all, a retired one is a no-op.
+) -> dict[str, set[int]]:
+    """Retire facts by id; returns the ids of the resources that lost a fact.
+
+    An unknown id fails them all, a retired one is a no-op. Leaves picked columns
+    alone: `cadre.logic.retire` repicks them.
 
     The caller needs `write` on the resource of every fact, so that one denial
     rejects the whole batch. `batch` places the error of an unknown id on the request
@@ -286,7 +349,7 @@ async def retire_facts(
     )
     retired = {(r.resource, r.namespace, r.key) for r in await conn.execute(stmt)}
     if not retired:
-        return
+        return {}
     record_key = tuple_(
         record_table.c.resource, record_table.c.namespace, record_table.c.key
     )
@@ -298,3 +361,4 @@ async def retire_facts(
         changed[row.resource].add(row.resource_id)
     for resource, resource_ids in changed.items():
         await mark_changed(conn, TABLES[resource], sorted(resource_ids))
+    return dict(changed)

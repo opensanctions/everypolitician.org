@@ -10,8 +10,7 @@ from cadre.shapes.fact import FactsRead
 
 
 class PersonWrite(ResourceWrite):
-    REQUIRED = frozenset({"label"})
-
+    # Picked from the name and alias facts when a write leaves it empty.
     label: str | None = Field(default=None, examples=["Olaf Scholz"])
 
 

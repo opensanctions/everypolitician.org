@@ -95,8 +95,10 @@ dissolution columns come from its `inceptionDate` and `dissolutionDate` facts. T
 dates are the first picked columns: `start_date`, `end_date`, the term dates and
 `declaration_date` come from the Occupancy date facts (`tenures.md`).
 
-Each resource has one picking function, run in every write that adds or retires facts
-(`logic.md`). Date columns are always picked; `label` is picked only when it is null.
+Each resource has one picking function, run in every write and every retire
+(`logic.md`). Date columns are always picked, the earliest of the most precise values
+for a start and the latest for an end; `label` is picked only when it is null. A
+person's label is optional on create when a name or alias fact is given.
 
 ## Open
 
@@ -125,7 +127,8 @@ Fact state (deferred)
 
 Backfill and columns (deferred)
 
-- Whether `label` becomes optional on create when a name fact is given.
+- Whether `label` becomes optional on create for the other resources, as it is for
+  persons.
 - Which further columns are picked and which are job-set only. Candidates: label on all
   five resources, position inception and dissolution.
 

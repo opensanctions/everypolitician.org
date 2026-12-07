@@ -83,13 +83,6 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
         (
             "PATCH",
             "/api/1/tenures/r/test/1",
-            {"start_date": "yesterday"},
-            400,
-            ["body", "start_date"],
-        ),
-        (
-            "PATCH",
-            "/api/1/tenures/r/test/1",
             {
                 "person": {"namespace": "wikidata", "key": "Q1"},
                 "position": {"namespace": "wikidata", "key": "Q2"},

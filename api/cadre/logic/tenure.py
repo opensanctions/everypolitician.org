@@ -4,16 +4,19 @@ A tenure names its person and position by records, resolved through the record t
 on every read, so a merge that moves the records moves the tenure with no update.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from itertools import combinations
 from typing import Any
 
+from rigour.dates import ended_before, starts_after
+from rigour.langs import LangStr
 from sqlalchemy import ColumnElement, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict
 from cadre.logic import dates
-from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
@@ -45,6 +48,15 @@ ENDS = {
 }
 # The dates two tenures must agree on to describe one term.
 DATED = ("start_date", "end_date", "term_start", "term_end")
+# Each date column, the Occupancy property it is picked from, and whether the earliest
+# or the latest of the most precise values wins.
+DATE_FACTS = {
+    "start_date": ("startDate", dates.earliest),
+    "term_start": ("periodStart", dates.earliest),
+    "end_date": ("endDate", dates.latest),
+    "term_end": ("periodEnd", dates.latest),
+    "declaration_date": ("declarationDate", dates.latest),
+}
 
 
 def compatible_tenures(a: Tenure, b: Tenure) -> bool:
@@ -121,8 +133,47 @@ async def write_tenure(
         data.same_as,
         data.facts,
         account,
+        pick=pick_tenure_columns,
     )
     return Tenure(**row), created
+
+
+def pick_tenure_columns(
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Pick a tenure's date columns from its date facts, and its status from them.
+
+    Dates are always picked, so a date with no fact is null.
+    """
+    picked: dict[str, Any] = {
+        column: choose(facts.get(prop, []))
+        for column, (prop, choose) in DATE_FACTS.items()
+    }
+    stored = TenureStatus(columns.get("status") or TenureStatus.unknown)
+    status = tenure_status_from_dates(picked, stored, datetime.now(UTC))
+    picked["status"] = status.value
+    return picked
+
+
+def tenure_status_from_dates(
+    picked: Mapping[str, str | None], stored: TenureStatus, now: datetime
+) -> TenureStatus:
+    """Derive whether a tenure is current or ended from its dates, else keep `stored`.
+
+    The dates only ever say current or ended, so a status a job set is never
+    overwritten with unknown. A term that runs on says nothing about the member, who
+    may have left early.
+    """
+    start, end, term_end = picked["start_date"], picked["end_date"], picked["term_end"]
+    derived = TenureStatus.unknown
+    if start is not None and starts_after(start, now):
+        derived = TenureStatus.unknown
+    elif end is not None:
+        ended = ended_before(end, now)
+        derived = TenureStatus.ended if ended else TenureStatus.current
+    elif term_end is not None and ended_before(term_end, now):
+        derived = TenureStatus.ended
+    return stored if derived == TenureStatus.unknown else derived
 
 
 async def store_ends(conn: AsyncConnection, columns: dict[str, Any]) -> None:
@@ -142,6 +193,7 @@ async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
 async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:
     """Merge the tenures holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(conn, tenure_table, refs, check_before=check_merge)
+    await repick(conn, tenure_table, [survivor], pick_tenure_columns)
     return Tenure(**await get_resource(conn, tenure_table, survivor))
 
 

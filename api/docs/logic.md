@@ -24,6 +24,9 @@ built is recorded in the code.
   comparisons, territory relations, and resource helpers on top of them.
 - A predicate is pure where it can be, reading no database, so it can be tested and
   cached without one.
+- A resource's picked columns follow from its live facts: its picking function runs in
+  every write and every retire that touches them, and is passed in or called by name,
+  never looked up.
 - The policy side changes rarely and is not performance-critical: territories, regimes,
   rules, body and position types and the links between them. Computation over it may be
   cached. The instance side is high-volume: persons, bodies, positions and tenures. It is
@@ -36,12 +39,9 @@ built is recorded in the code.
 
 Picking
 
-- One picking function per resource computes its picked columns from all its live
-  facts. It is pure and runs in every write that adds or retires facts; a sweep can
-  reuse it.
-- Date columns are always picked. `label` is picked only when it is null.
-- A tenure's `status` is picked: `unknown` gives way to `current` or `ended` when the
-  dates allow it.
+- Picking functions for territories, bodies and positions, whose labels are still
+  required on every create.
+- A sweep that repicks, so a status whose end date passes without a write moves on.
 
 World version
 

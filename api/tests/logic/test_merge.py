@@ -83,6 +83,10 @@ def tenure(person_key: str, position_key: str, **kwargs: object) -> TenureWrite:
     return TenureWrite.model_validate(data)
 
 
+def dated(**dates: str) -> dict[str, list[FactWrite]]:
+    return {prop: [FactWrite(value=value)] for prop, value in dates.items()}
+
+
 def name(value: str) -> dict[str, list[FactWrite]]:
     return {"name": [FactWrite(value=value)]}
 
@@ -339,12 +343,16 @@ async def test_a_rigour_territory_is_never_merged_away(
 
 @pytest.mark.asyncio
 async def test_tenures_merge_only_with_the_same_ends_and_agreeing_dates(
-    conn: AsyncConnection, chancellor: None
+    conn: AsyncConnection, chancellor: None, account: Account
 ) -> None:
-    await write_tenure(conn, "test", "T1", tenure("Q10", "Q1", start_date="2021-12-08"))
-    await write_tenure(conn, "test", "T2", tenure("Q11", "Q1", start_date="2021"))
-    await write_tenure(conn, "test", "T3", tenure("Q10", "Q1", start_date="2018"))
-    await write_tenure(conn, "test", "T4", tenure("Q10", "Q2", start_date="2021"))
+    for key, ends, start in [
+        ("T1", ("Q10", "Q1"), "2021-12-08"),
+        ("T2", ("Q11", "Q1"), "2021"),
+        ("T3", ("Q10", "Q1"), "2018"),
+        ("T4", ("Q10", "Q2"), "2021"),
+    ]:
+        data = tenure(*ends, facts=dated(startDate=start))
+        await write_tenure(conn, "test", key, data, account)
     t1 = ref("test", "T1")
     with pytest.raises(Conflict):
         await merge_tenures(conn, [t1, ref("test", "T2")])
@@ -359,7 +367,8 @@ async def test_tenures_merge_only_with_the_same_ends_and_agreeing_dates(
         conn,
         "test",
         "T5",
-        tenure("Q11", "Q1", start_date="2021", end_date="2025-05-06"),
+        tenure("Q11", "Q1", facts=dated(startDate="2021", endDate="2025-05-06")),
+        account,
     )
     survivor = await merge_tenures(conn, [ref("test", "T5"), t1])
     assert survivor == await get_tenure_by_key(conn, "test", "T1")

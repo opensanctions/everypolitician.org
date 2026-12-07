@@ -1,0 +1,40 @@
+"""Retiring facts, and recomputing the columns picked from them.
+
+Above the resource modules, so that it calls each resource's picking function by name;
+`cadre.logic.fact` retires the rows.
+"""
+
+from collections.abc import Sequence
+
+from sqlalchemy import Table
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from cadre.authz import Authz
+from cadre.logic import fact
+from cadre.logic.person import pick_person_columns
+from cadre.logic.tenure import pick_tenure_columns
+from cadre.model import person_table, tenure_table
+
+
+async def retire_facts(
+    conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
+) -> None:
+    """Retire facts by id, as `fact.retire_fact_rows` does, and repick their resources."""
+    changed = await fact.retire_fact_rows(conn, authz, ids, batch)
+    await repick_changed(conn, changed)
+
+
+async def retire_record_facts(
+    conn: AsyncConnection, table: Table, namespace: str, key: str
+) -> None:
+    """Retire the live facts of one record and repick its resource."""
+    resource_id = await fact.retire_record_fact_rows(conn, table, namespace, key)
+    if resource_id is not None:
+        await repick_changed(conn, {table.name: {resource_id}})
+
+
+async def repick_changed(conn: AsyncConnection, changed: dict[str, set[int]]) -> None:
+    persons = sorted(changed.get(person_table.name, set()))
+    await fact.repick(conn, person_table, persons, pick_person_columns)
+    tenures = sorted(changed.get(tenure_table.name, set()))
+    await fact.repick(conn, tenure_table, tenures, pick_tenure_columns)

@@ -1,9 +1,12 @@
 """Persons: reading, writing, merging and deleting them by record key."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
+from rigour.langs import LangStr
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.exc import InvalidWrite
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
@@ -13,6 +16,7 @@ from cadre.logic.record import (
     page_resources,
     records_for,
 )
+from cadre.logic.text import pick_label
 from cadre.model import Account, Person, person_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
@@ -55,8 +59,26 @@ async def write_person(
         data.same_as,
         data.facts,
         account,
+        pick=pick_person_columns,
     )
     return Person(**row), created
+
+
+def pick_person_columns(
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Pick a person's label from its names when it has none.
+
+    A label a write or a job set stays; a person with neither a label nor a name or
+    alias to pick one from is refused.
+    """
+    if columns.get("label") is not None:
+        return {}
+    label = pick_label(facts.get("name", []), facts.get("alias", []))
+    if label is None:
+        msg = "A person needs a label, or a name or alias fact to pick one from"
+        raise InvalidWrite(msg, loc=("body", "label"))
+    return {"label": label}
 
 
 async def delete_person(conn: AsyncConnection, person_id: int) -> None:
