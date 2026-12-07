@@ -7,10 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.hierarchy import check_no_ancestors, check_parent
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
-    check_no_ancestors,
-    check_parent,
     delete_resource,
     get_resource,
     get_resource_by_key,
