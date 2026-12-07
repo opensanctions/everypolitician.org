@@ -42,7 +42,7 @@ def serve(host: str, port: int) -> None:
 
 @cli.command()
 def reprocess() -> None:
-    """Bring derived columns up to date with the clock, such as tenure statuses."""
+    """Fold duplicate tenures and bring statuses up to date with the clock."""
     in_transaction(lambda conn: reprocess_logic(conn, datetime.now(UTC)))
 
 

@@ -6,20 +6,27 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.authz import Authz
-from cadre.exc import InvalidWrite, NotFound
+from cadre.exc import InvalidWrite, Merged, NotFound
 from cadre.logic.fact import facts_of
-from cadre.logic.person import delete_person, get_person_by_key, write_person
+from cadre.logic.person import (
+    delete_person,
+    get_person_by_key,
+    merge_persons,
+    write_person,
+)
 from cadre.logic.position import delete_position, get_position_by_key, write_position
 from cadre.logic.retire import retire_facts
 from cadre.logic.tenure import (
     DATE_FACTS,
     compatible_tenures,
     delete_tenure,
+    fold_duplicate_tenures,
     get_tenure,
     get_tenure_by_key,
     list_tenures,
     read_tenure,
     refresh_tenure_statuses,
+    same_term,
     tenure_status_from_dates,
     write_tenure,
 )
@@ -44,6 +51,22 @@ def tenure(person: str, position: str, **kwargs: object) -> TenureWrite:
     }
     data.update(kwargs)
     return TenureWrite.model_validate(data)
+
+
+def dated(**dates: str) -> Tenure:
+    base = {
+        "id": 1,
+        "person_namespace": "wikidata",
+        "person_key": "Q1",
+        "position_namespace": "wikidata",
+        "position_key": "Q2",
+        "status": "unknown",
+        **dict.fromkeys(DATE_FACTS),
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z",
+        "changed_at": "2026-01-01T00:00:00Z",
+    }
+    return Tenure.model_validate({**base, **dates})
 
 
 def dates(**values: str | list[str]) -> dict[str, list[FactWrite]]:
@@ -293,23 +316,141 @@ async def test_date_columns_are_picked_from_facts(
 def test_dates_are_compatible_unless_they_contradict(
     a: dict[str, str], b: dict[str, str], compatible: bool
 ) -> None:
-    def row(dates: dict[str, str]) -> Tenure:
-        base = {
-            "id": 1,
-            "person_namespace": "wikidata",
-            "person_key": "Q1",
-            "position_namespace": "wikidata",
-            "position_key": "Q2",
-            "status": "unknown",
-            **dict.fromkeys(DATE_FACTS),
-            "created_at": "2026-01-01T00:00:00Z",
-            "updated_at": "2026-01-01T00:00:00Z",
-            "changed_at": "2026-01-01T00:00:00Z",
-        }
-        return Tenure.model_validate({**base, **dates})
+    assert compatible_tenures(dated(**a), dated(**b)) is compatible
+    assert compatible_tenures(dated(**b), dated(**a)) is compatible
 
-    assert compatible_tenures(row(a), row(b)) is compatible
-    assert compatible_tenures(row(b), row(a)) is compatible
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        (
+            {"start_date": "2021-12-08", "end_date": "2025-05-06"},
+            {"start_date": "2021-12", "end_date": "2025-05"},
+            True,
+        ),
+        (
+            {"start_date": "2021-12"},
+            {"start_date": "2021-12-08", "end_date": "2025-05"},
+            True,
+        ),
+        (
+            {"end_date": "2025-05"},
+            {"start_date": "2021-12", "end_date": "2025-05-06"},
+            True,
+        ),
+        ({"start_date": "2021-12"}, {"term_start": "2021-12-08"}, True),
+        (
+            {"start_date": "2023-02", "term_start": "2021-04"},
+            {"start_date": "2021-04"},
+            False,
+        ),
+        ({"start_date": "2021"}, {"start_date": "2021-12"}, False),
+        (
+            {"start_date": "2021-12", "end_date": "2025"},
+            {"start_date": "2021-12", "end_date": "2025-05"},
+            False,
+        ),
+        (
+            {"start_date": "2021-12", "end_date": "2024"},
+            {"start_date": "2021-12", "end_date": "2025-05"},
+            False,
+        ),
+        ({}, {"start_date": "2021-12"}, False),
+        (
+            {"start_date": "2021-12", "declaration_date": "2022"},
+            {"start_date": "2021-12", "declaration_date": "2023"},
+            True,
+        ),
+    ],
+    ids=[
+        "both dates at the month",
+        "start agrees, one end missing",
+        "end agrees, one start missing",
+        "start date against term start",
+        "same-named contradiction blocks a cross match",
+        "a year names no month",
+        "ends neither agree nor contradict",
+        "ends contradict",
+        "no dates",
+        "declaration is free",
+    ],
+)
+def test_same_term_needs_month_agreement_on_a_start_or_an_end(
+    a: dict[str, str], b: dict[str, str], same: bool
+) -> None:
+    assert same_term(dated(**a), dated(**b)) is same
+    assert same_term(dated(**b), dated(**a)) is same
+
+
+@pytest.mark.asyncio
+async def test_write_folds_a_new_key_into_its_one_match(
+    conn: AsyncConnection, ends: None, account: Account
+) -> None:
+    data = tenure("Q10", "Q1", facts=dates(startDate="2021-12-08", endDate="2025-05"))
+    first, _ = await write_tenure(conn, "test", "T1", data, account)
+    data = TenureWrite(
+        person=ref("zavod", "scholz"),
+        position=ref("wikidata", "Q1"),
+        facts=dates(startDate="2021-12"),
+    )
+    folded, is_new = await write_tenure(conn, "wikidata", "Q100", data, account)
+    assert not is_new and folded.id == first.id
+    assert folded.start_date == "2021-12-08" and folded.end_date == "2025-05"
+    read = await read_tenure(conn, folded)
+    assert {(r.namespace, r.key) for r in read.records} >= {
+        ("test", "T1"),
+        ("wikidata", "Q100"),
+    }
+    assert await get_tenure_by_key(conn, "wikidata", "Q100") == folded
+    data = tenure("Q10", "Q1", facts=dates(startDate="2018-03"))
+    other, is_new = await write_tenure(conn, "test", "T2", data, account)
+    assert is_new and other.id != first.id
+
+    ambiguous = [
+        ("A", dates(startDate="2021-12", endDate="2025-05")),
+        ("B", dates(startDate="2021-12", endDate="2025-07")),
+        ("C", dates(startDate="2021-12")),
+    ]
+    ids = set()
+    for key, facts in ambiguous:
+        written, is_new = await write_tenure(
+            conn, "test", key, tenure("Q11", "Q1", facts=facts), account
+        )
+        assert is_new
+        ids.add(written.id)
+    assert len(ids) == 3
+
+
+@pytest.mark.asyncio
+async def test_sweep_folds_the_duplicates_of_a_pair(
+    conn: AsyncConnection, ends: None, account: Account
+) -> None:
+    await write_person(conn, "wikidata", "Q12", PersonWrite(label="O. Scholz"))
+    data = tenure("Q10", "Q1", facts=dates(startDate="2021-12"))
+    first, _ = await write_tenure(conn, "test", "T1", data, account)
+    data = tenure("Q12", "Q1", facts=dates(startDate="2021-12-08", endDate="2025-05"))
+    second, is_new = await write_tenure(conn, "test", "T2", data, account)
+    assert is_new
+    for key, facts in [
+        ("A", dates(startDate="2021-12", endDate="2025-05")),
+        ("B", dates(startDate="2021-12", endDate="2025-07")),
+        ("C", dates(startDate="2021-12")),
+    ]:
+        await write_tenure(conn, "test", key, tenure("Q11", "Q1", facts=facts), account)
+    assert await fold_duplicate_tenures(conn) == 0
+
+    await merge_persons(conn, [ref("wikidata", "Q10"), ref("wikidata", "Q12")])
+    assert await fold_duplicate_tenures(conn) == 1
+    survivor = await get_tenure_by_key(conn, "test", "T2")
+    assert survivor.id == first.id
+    assert survivor.end_date == "2025-05" and survivor.status == TenureStatus.ended
+    with pytest.raises(Merged) as info:
+        await get_tenure(conn, second.id)
+    assert info.value.survivor_id == first.id
+    merz = await person_id(conn, "Q11")
+    results, _ = await list_tenures(conn, 10, 0, persons=[merz])
+    assert len(results) == 3
+    assert await fold_duplicate_tenures(conn) == 0
 
 
 @pytest.mark.parametrize(

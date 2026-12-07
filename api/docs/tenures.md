@@ -1,6 +1,6 @@
 ---
-description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time, with date columns picked from facts.
-date: 2026-12-06
+description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time and in reprocess under a strict month rule, with date columns picked from facts.
+date: 2026-12-07
 tags: [tenures, identity, merging, facts, succession, occupancy]
 ---
 
@@ -29,16 +29,31 @@ Identity
 - Tenures are not reconciled by text and do not use the full-text index of
   `reconcile.md`. A candidate for a tenure is a live tenure whose person and position
   resolve to the same resources, compared on the resolved IDs and never on the stored
-  keys, with compatible dates.
-- Dates are compatible when none contradicts: each of start, end, term start and term
-  end is missing on one side or agrees at the coarser precision given. A `start_date`
-  of 2011 against a `term_start` of 2011-04-23 is compatible. A real contradiction
-  blocks the fold and the merge.
-- The fold happens in the write. A tenure write with an unknown key looks for
-  candidates. Exactly one: the key attaches to it and the write updates it. None: a new
-  tenure. Several: a new tenure, and the duplicates wait for a merge job or a human.
-  This is the one place the application decides identity itself; the exception to
-  "resolution is a job" holds because the rule is structural, not a judgement.
+  keys.
+- Two tenures of one pair are one term when no same-named date contradicts, and their
+  starts or their ends agree at month precision on both sides: nobody starts or leaves
+  one job twice in a month. The other pair agrees too, or is missing on one side. A
+  tenure without dates is never anyone's term. Exposure does not depend on term
+  fidelity, so a missed fold costs two Occupancies in the export and nothing else.
+- A start is the `start_date` or the `term_start`, an end the `end_date` or the
+  `term_end`, and either agrees across: a crawler's start date against another
+  source's term start. Contradiction is checked per same-named column, and any
+  contradiction blocks. A year-only value agrees with nothing and contradicts what it
+  does not prefix. The declaration date takes no part.
+- The rule is not transitive, so a tenure matching two others that contradict each
+  other is ambiguous. Only a match that is unambiguous from both sides folds; the rest
+  waits for a human or a job.
+- The strict rule governs automation only. An explicit merge, by `same_as` or the
+  merge route, is refused only on a contradiction, so a person or a job may merge 2011
+  against 2011-04-23 on their own judgement.
+- The fold happens in the write. A tenure write with an unknown key creates the tenure
+  and then folds it into its one match among the live tenures of the pair; a write to
+  a known key never folds. This is the one place the application decides identity
+  itself; the exception to "resolution is a job" holds because the rule is structural,
+  not a judgement.
+- A person or position merge brings the tenures of two sources onto one pair, and
+  nothing re-examines them in the merge. `cadre reprocess` sweeps every pair with
+  several live tenures and folds under the same rule.
 
 Dates
 
@@ -73,20 +88,19 @@ Merge
 
 Folding
 
-- Auto-merging on write: beyond folding a write with an unknown key, does a write to a
-  known tenure merge it with the live tenures whose person, position and dates now
-  match? For example, when a new end date makes two tenures compatible, or a person
-  merge brings two tenures onto one pair.
-- Undated tenures: fold into the one dated tenure of the same pair, or never fold
-  without a date. Leaning to fold; to be explored.
+- Negative decisions: the sweep re-folds any two live tenures of a pair that still
+  match, so a split a human made holds only while the dates keep the halves apart.
+  Whether a block list written on split is needed, or the split must change dates.
+- Contradiction after the fold: an open tenure folds into a dated one on the start
+  alone, and an end that arrives later on the open side is picked as the latest, so the
+  contradiction is invisible. Whether picking should notice that a tenure's own records
+  contradict, and what it does then.
 - A source with one tenure spanning several terms, Wikidata's 2005 to 2021 against four
-  per-term rows: a parent of the terms, split by their boundaries, or a tenure of its
-  own flagged as overlapping.
-- Negative decisions: what stops the next write from re-folding two tenures a human
-  split.
+  per-term rows, stays a tenure of its own under the rule. Whether it becomes a parent
+  of the terms, split by their boundaries, or is flagged as overlapping.
 
 Merge
 
 - Whether a merged tenure keeps every end its losers named, so a later person split
   takes the right tenures along, or the audit log is enough.
-- What the merge checks beyond the structural match.
+- What the merge checks beyond the structural match. Nothing today.

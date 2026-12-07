@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import Conflict
 from cadre.logic import dates
 from cadre.logic.fact import facts_of, repick, save_with_facts
-from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.merge import merge_by_refs, merge_resources, resolve_target
 from cadre.logic.person import birth_and_death_dates
 from cadre.logic.record import (
     delete_resource,
@@ -31,6 +31,7 @@ from cadre.logic.record import (
     resolve_ref,
     update_resource,
 )
+from cadre.logs import get_logger
 from cadre.model import (
     Account,
     Tenure,
@@ -43,6 +44,8 @@ from cadre.model import (
 from cadre.shapes.common import RecordRef
 from cadre.shapes.tenure import TenureDetail, TenureRead, TenureWrite
 
+log = get_logger(__name__)
+
 RESOURCE = tenure_table.name
 # Each end: the field of the write, the resource it names, and its stored columns.
 ENDS = {
@@ -51,6 +54,10 @@ ENDS = {
 }
 # The dates two tenures must agree on to describe one term.
 DATED = ("start_date", "end_date", "term_start", "term_end")
+# The columns that date a term's start, and its end: one source's start date agrees
+# with another's term start.
+STARTS = ("start_date", "term_start")
+ENDS_OF_TERM = ("end_date", "term_end")
 # Each date column, the Occupancy property it is picked from, and whether the earliest
 # or the latest of the most precise values wins.
 DATE_FACTS = {
@@ -71,6 +78,59 @@ def compatible_tenures(a: Tenure, b: Tenure) -> bool:
     declaration date, a day the office was held, never contradicts.
     """
     return all(dates.compatible(getattr(a, n), getattr(b, n)) for n in DATED)
+
+
+def same_term(a: Tenure, b: Tenure) -> bool:
+    """Tell whether two tenures of one pair are one term, strictly enough to fold unasked.
+
+    No same-named date may contradict. The starts or the ends agree at month
+    precision on both sides, since nobody starts or leaves one job twice in a month,
+    and the other pair agrees too or is missing on one side. A tenure without dates
+    is never anyone's term. Explicit merges only need `compatible_tenures`.
+    """
+    if not compatible_tenures(a, b):
+        return False
+    starts_agree = agree_at_month(a, b, STARTS)
+    ends_agree = agree_at_month(a, b, ENDS_OF_TERM)
+    starts_settled = starts_agree or undated_on_a_side(a, b, STARTS)
+    ends_settled = ends_agree or undated_on_a_side(a, b, ENDS_OF_TERM)
+    return (starts_agree or ends_agree) and starts_settled and ends_settled
+
+
+def agree_at_month(a: Tenure, b: Tenure, columns: Sequence[str]) -> bool:
+    """Tell whether any of the columns on one tenure names the month of any on the other."""
+    return any(
+        dates.same_month(getattr(a, x), getattr(b, y)) for x in columns for y in columns
+    )
+
+
+def undated_on_a_side(a: Tenure, b: Tenure, columns: Sequence[str]) -> bool:
+    """Tell whether one of the tenures has none of the columns."""
+    return any(all(getattr(t, c) is None for c in columns) for t in (a, b))
+
+
+def sole_term_match(tenure: Tenure, group: Sequence[Tenure]) -> Tenure | None:
+    """Return the one other tenure of the group that is the tenure's term, if exactly one."""
+    matches = [t for t in group if t.id != tenure.id and same_term(tenure, t)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def foldable_pair(group: Sequence[Tenure]) -> tuple[Tenure, Tenure] | None:
+    """Find the first tenure, by id, that is the sole match of its own sole match.
+
+    The rule is not transitive, so a tenure that matches two others which contradict
+    each other is ambiguous, and stays for a human or a job; only a match that is
+    unambiguous from both sides folds.
+    """
+    for a in group:
+        b = sole_term_match(a, group)
+        if (
+            b is not None
+            and (c := sole_term_match(b, group)) is not None
+            and c.id == a.id
+        ):
+            return a, b
+    return None
 
 
 async def get_tenure(conn: AsyncConnection, tenure_id: int) -> Tenure:
@@ -146,7 +206,103 @@ async def write_tenure(
         account,
         pick=partial(pick_tenure_columns, died=died),
     )
-    return Tenure(**row), created
+    tenure = Tenure(**row)
+    if created:
+        folded = await fold_tenure(conn, tenure)
+        if folded is not None:
+            return folded, False
+    return tenure, created
+
+
+async def fold_tenure(conn: AsyncConnection, tenure: Tenure) -> Tenure | None:
+    """Attach a newly written tenure to the one live tenure of its pair it is a term of.
+
+    Returns the survivor, or None when the tenure stays its own: no other tenure of
+    the pair is its term under `same_term`, or the match is ambiguous.
+    """
+    person_id, position_id = (await resolve_ends(conn, [tenure]))[tenure.id]
+    if person_id is None or position_id is None:
+        return None
+    group = await live_tenures_of_pair(conn, person_id, position_id)
+    match = sole_term_match(tenure, group)
+    if match is None:
+        return None
+    back = sole_term_match(match, group)
+    if back is None or back.id != tenure.id:
+        return None
+    survivor = await fold_pair(conn, match, tenure)
+    return await get_tenure(conn, survivor)
+
+
+async def fold_pair(conn: AsyncConnection, a: Tenure, b: Tenure) -> int:
+    """Merge two tenures the strict rule says are one term; returns the survivor's id."""
+    survivor = await merge_resources(conn, tenure_table, [a.id, b.id])
+    await repick_tenures(conn, [survivor])
+    log.info("Folded tenures", survivor=survivor, loser=max(a.id, b.id))
+    return survivor
+
+
+async def fold_duplicate_tenures(conn: AsyncConnection) -> int:
+    """Fold the live tenures of each pair the strict rule says are one term.
+
+    For `cadre reprocess`: a person or position merge brings the tenures of two
+    sources onto one pair, and nothing re-examines them until here. Returns how many
+    tenures were folded away.
+    """
+    folded = 0
+    for person_id, position_id in await pairs_with_several_tenures(conn):
+        group = await live_tenures_of_pair(conn, person_id, position_id)
+        while (pair := foldable_pair(group)) is not None:
+            await fold_pair(conn, *pair)
+            folded += 1
+            group = await live_tenures_of_pair(conn, person_id, position_id)
+    return folded
+
+
+async def pairs_with_several_tenures(conn: AsyncConnection) -> list[tuple[int, int]]:
+    """List the (person id, position id) pairs that more than one live tenure names."""
+    table = tenure_table
+    persons = record_table.alias("person_record")
+    positions = record_table.alias("position_record")
+    stmt = (
+        select(persons.c.resource_id, positions.c.resource_id)
+        .select_from(table)
+        .join(
+            persons,
+            (persons.c.resource == person_table.name)
+            & (persons.c.namespace == table.c.person_namespace)
+            & (persons.c.key == table.c.person_key),
+        )
+        .join(
+            positions,
+            (positions.c.resource == position_table.name)
+            & (positions.c.namespace == table.c.position_namespace)
+            & (positions.c.key == table.c.position_key),
+        )
+        .where(table.c.merged_into_id.is_(None))
+        .group_by(persons.c.resource_id, positions.c.resource_id)
+        .having(func.count() > 1)
+        .order_by(persons.c.resource_id, positions.c.resource_id)
+    )
+    return [(row[0], row[1]) for row in await conn.execute(stmt)]
+
+
+async def live_tenures_of_pair(
+    conn: AsyncConnection, person_id: int, position_id: int
+) -> list[Tenure]:
+    """List the live tenures whose ends name any record of the person and the position."""
+    table = tenure_table
+    conditions: list[ColumnElement[bool]] = [table.c.merged_into_id.is_(None)]
+    for resource_id, (resource, namespace, key) in [
+        (person_id, ENDS["person"]),
+        (position_id, ENDS["position"]),
+    ]:
+        records = record_columns(resource).where(
+            record_table.c.resource_id == resource_id
+        )
+        conditions.append(tuple_(table.c[namespace], table.c[key]).in_(records))
+    stmt = select(table).where(*conditions).order_by(table.c.id)
+    return [Tenure(**row._mapping) for row in await conn.execute(stmt)]
 
 
 def pick_tenure_columns(

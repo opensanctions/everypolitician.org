@@ -1,6 +1,6 @@
 ---
 description: The logic layer — the principles it follows and the functionality it still has to build.
-date: 2026-12-06
+date: 2026-12-07
 tags: [logic, principles, naming, picking, predicates, cache, world, reconcile, exposure]
 ---
 
@@ -28,8 +28,9 @@ built is recorded in the code.
   every write and every retire that touches them, and is passed in or called by name,
   never looked up.
 - What changes with the clock alone, such as a tenure's status once its end date
-  passes, is brought up to date by `cadre reprocess`, which calls each such task by
-  name.
+  passes, or that a write leaves for later, such as the duplicate tenures a person
+  merge produces, is brought up to date by `cadre reprocess`, which calls each such
+  task by name.
 - The policy side changes rarely and is not performance-critical: territories, regimes,
   rules, body and position types and the links between them. Computation over it may be
   cached. The instance side is high-volume: persons, bodies, positions and tenures. It is
@@ -56,9 +57,8 @@ Reconcile index
 
 - The index is updated on write, perhaps in a FastAPI background task (`reconcile.md`).
 
-Tenures and exposure
+Exposure
 
-- The write-time fold of tenures (`tenures.md`).
 - The five exposure questions (`exposure.md`).
 
 ## Open

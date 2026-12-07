@@ -50,3 +50,14 @@ def latest(values: Iterable[str]) -> str | None:
     if not refined:
         return None
     return max(refined, key=lambda v: (prefix_interval(v).end, v))
+
+
+def same_month(a: str | None, b: str | None) -> bool:
+    """Tell whether two partial dates name one month, each at least that precise.
+
+    For deciding unasked that two dates are one event: 2021-12 agrees with 2021-12-08,
+    while 2021 agrees with nothing, since a year names no month.
+    """
+    if a is None or b is None or len(a) < 7 or len(b) < 7:
+        return False
+    return a[:7] == b[:7]
