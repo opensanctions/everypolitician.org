@@ -86,21 +86,26 @@ which is shown once:
 
     cadre account create --kind job --role policy-editor
     export CADRE_API_TOKEN=cadre_...
+    export CADRE_API_URL=http://localhost:8000
     make job-territory-base
     make job-regime-data
 
 Settings come from `CADRE_*` environment variables, among them `CADRE_DATABASE_URL`
-for the server and `CADRE_API_URL` for jobs.
+for the server and `CADRE_API_URL` for jobs, which defaults to the public server.
+
+Jobs talk to the API through `cadet`, the client library in `cadet/`.
 
 ## Development
 
-With the `.venv` activated, `make check` runs ruff, mypy strict and pytest. Tests need
-a Postgres database named `cadre_test` on localhost, or `CADRE_DATABASE_URL` pointing
+With the `.venv` activated, `make check` runs ruff, mypy strict and pytest, then the
+same for `cadet/`, which has its own `.venv` (`cd cadet && uv sync`). Tests need a
+Postgres database named `cadre_test` on localhost, or `CADRE_DATABASE_URL` pointing
 elsewhere.
 
 The code is layered: `cadre/api` (routers) calls `cadre/logic` (plain functions, where
 the integrity rules live) over `cadre/model` (SQLAlchemy Core tables), with
-`cadre/shapes` for the pydantic wire models. Jobs live in `jobs/` and use only the API.
+`cadre/shapes` for the pydantic wire models. Jobs live in `jobs/` and use only the API,
+through the `cadet` client.
 
 ## Documents
 

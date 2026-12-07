@@ -1,0 +1,229 @@
+"""The API's read shapes, field for field as the server answers them.
+
+Every shape refuses fields it does not know, so a change on the server side surfaces
+as a validation error here rather than as data silently dropped.
+"""
+
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Shape(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Level(StrEnum):
+    """Level of government, rigour's levels plus one below the municipality."""
+
+    international = "international"
+    supranational = "supranational"
+    national = "national"
+    regional = "regional"
+    subregional = "subregional"
+    municipal = "municipal"
+    submunicipal = "submunicipal"
+
+
+class Status(StrEnum):
+    """Whether a territory exists today, or when it ceased to."""
+
+    active = "active"
+    # No longer exists, but its holders can still matter.
+    dissolved = "dissolved"
+    # Ceased before the temporal scope of the data; set by hand, not from dates.
+    historical = "historical"
+
+
+class Scope(StrEnum):
+    """Whose officials a rule covers, relative to the regime's issuer."""
+
+    domestic = "domestic"
+    foreign = "foreign"
+    io = "io"
+    any = "any"
+
+
+class Role(StrEnum):
+    """The function a position type has within its body."""
+
+    head = "head"
+    chair = "chair"
+    deputy = "deputy"
+    member = "member"
+    board_member = "board_member"
+    senior = "senior"
+    middle = "middle"
+    junior = "junior"
+
+
+class Rank(StrEnum):
+    """The kind of source behind a fact, or the verdict that it is false."""
+
+    authority = "authority"
+    media = "media"
+    web = "web"
+    research = "research"
+    unsourced = "unsourced"
+    deprecated = "deprecated"
+
+
+class RecordRef(Shape):
+    """A reference to a resource by one of its records: a namespace and a key.
+
+    Namespaces are many and ad hoc (`wikidata`, `rigour`, a crawler's dataset); the
+    API checks their format only. `ep` holds the API's own ids, so `ep`/`12` and the
+    id 12 are the same resource. One external id sits on at most one live resource.
+    """
+
+    namespace: str
+    key: str
+
+
+class RecordRead(RecordRef):
+    """A record as a read shows it; `updated_at` moves whenever a write names it."""
+
+    created_at: datetime
+    updated_at: datetime
+
+
+class FactRead(Shape):
+    """One value of a property, with its lineage: who said it, where from, how well.
+
+    `namespace` and `key` are the record the fact is attached to, `author` the
+    account that wrote it. `value` is cleaned by the property's FollowTheMoney type;
+    `original_value` is what was sent when the two differ.
+    """
+
+    id: int
+    namespace: str
+    key: str
+    value: str
+    original_value: str | None
+    lang: str | None
+    source_url: str | None
+    origin: str | None
+    rank: Rank
+    author: int
+    created_at: datetime
+    updated_at: datetime
+
+
+# Facts by FollowTheMoney property name.
+FactsRead = dict[str, list[FactRead]]
+
+
+class Page[T](Shape):
+    """One page of a listing, in id order (code order for reference resources)."""
+
+    results: list[T]
+    total: int
+    limit: int
+    offset: int
+
+
+class Territory(Shape):
+    """A territory as lists show it: its columns and records, no facts.
+
+    `code` is rigour's code and is null below rigour's territories. `parent_id` is
+    the enclosing territory. `changed_at` moves only when a value, record or fact
+    changed; `updated_at` on every write.
+    """
+
+    id: int
+    code: str | None
+    label: str
+    level: Level
+    is_country: bool
+    parent_id: int | None
+    status: Status
+    population: int | None
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    records: list[RecordRead]
+
+
+class TerritoryDetail(Territory):
+    """A territory with its live facts across all its records, by property."""
+
+    facts: FactsRead
+
+
+class Regime(Shape):
+    """A rulebook that says which positions count as exposed: the EU AMLR, FATF.
+
+    `issuer_id` is the territory that issued it.
+    """
+
+    code: str
+    label: str
+    summary: str | None
+    description: str | None
+    issuer_id: int
+    source_url: str | None
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+
+
+class RuleLink(Shape):
+    """A position type a rule covers, with a note on how the rule reads it."""
+
+    type: str
+    note: str | None
+
+
+class Rule(Shape):
+    """One clause of a regime, mapped onto levels of government and position types.
+
+    `after_office_minimum` and `max_retention` are days; null means the exposure
+    never lapses, or the rule has no end.
+    """
+
+    code: str
+    regime_code: str
+    label: str
+    citation: str | None
+    quote: str | None
+    levels: list[Level]
+    min_population: int | None
+    after_office_minimum: int | None
+    max_retention: int | None
+    scope: Scope
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+    position_types: list[RuleLink]
+
+
+class BodyType(Shape):
+    """A kind of body, such as a central bank; `topics` are FollowTheMoney topics."""
+
+    code: str
+    label: str
+    description: str | None
+    topics: list[str]
+    examples: list[str]
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime
+
+
+class PositionType(Shape):
+    """A kind of position within a kind of body, such as a central bank board member.
+
+    Positions are aligned to a type; exposure and topics derive from the alignment.
+    """
+
+    code: str
+    body_type_code: str | None
+    role: Role
+    label: str
+    description: str | None
+    topics: list[str]
+    examples: list[str]
+    created_at: datetime
+    updated_at: datetime
+    changed_at: datetime

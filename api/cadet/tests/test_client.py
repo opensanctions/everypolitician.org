@@ -1,0 +1,144 @@
+import pytest
+from httpx2 import MockTransport
+
+from cadet import (
+    CadreClient,
+    CadreError,
+    Conflict,
+    Forbidden,
+    InvalidWrite,
+    Level,
+    NotFound,
+    TerritoryDetail,
+    Unauthorized,
+)
+from tests.conftest import FakeApi
+
+
+def test_bearer_token_is_sent_when_given(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CADRE_API_TOKEN", raising=False)
+    monkeypatch.setenv("CADRE_API_URL", "http://env")
+    transport = MockTransport(api)
+    with CadreClient(token="cadre_secret", transport=transport) as client:
+        client.get("regimes/A")
+    with CadreClient(transport=transport) as client:
+        client.get("regimes/A")
+    with_token, without = api.requests
+    assert with_token.headers["Authorization"] == "Bearer cadre_secret"
+    assert "Authorization" not in without.headers
+    assert str(without.url) == "http://env/api/1/regimes/A"
+
+
+@pytest.mark.parametrize(
+    ("status", "cls"),
+    [
+        (400, InvalidWrite),
+        (401, Unauthorized),
+        (403, Forbidden),
+        (404, NotFound),
+        (409, Conflict),
+        (500, CadreError),
+    ],
+)
+def test_errors_carry_the_api_body(
+    client: CadreClient, status: int, cls: type[CadreError]
+) -> None:
+    with pytest.raises(cls) as raised:
+        client.get(f"status/{status}")
+    error = raised.value
+    assert (error.status, error.method, error.path) == (
+        status,
+        "GET",
+        f"/api/1/status/{status}",
+    )
+    assert error.detail == f"Answered {status}"
+    assert [e.loc for e in error.errors] == [["body", "label"]]
+    assert (
+        str(error)
+        == f"{status} GET /api/1/status/{status}: Answered {status}\n  body.label: bad"
+    )
+
+
+def test_a_body_that_is_not_the_api_error_shape_is_the_detail(
+    client: CadreClient,
+) -> None:
+    with pytest.raises(CadreError) as raised:
+        client.get("broken")
+    assert type(raised.value) is CadreError
+    assert raised.value.status == 502
+    assert raised.value.detail == "<html>Bad gateway</html>"
+    assert raised.value.errors == []
+
+
+def test_pages_walks_every_page_in_order(client: CadreClient, api: FakeApi) -> None:
+    ids = [item["id"] for item in client.pages("territories", limit=2)]
+    assert ids == [1, 2, 4]
+    offsets = [r.url.params["offset"] for r in api.requests]
+    assert offsets == ["0", "2"]
+    assert [t.id for t in client.all_territories()] == [1, 2, 4]
+
+
+def test_list_filters_are_query_parameters(client: CadreClient, api: FakeApi) -> None:
+    assert [r.code for r in client.all_rules()] == ["A-1", "A-2", "B-1"]
+    assert [r.code for r in client.all_rules(regime="B")] == ["B-1"]
+    assert [r.code for r in client.all_rules(regime=["A", "B"])] == [
+        "A-1",
+        "A-2",
+        "B-1",
+    ]
+    assert api.requests[-1].url.params.get_list("regime") == ["A", "B"]
+    assert list(client.all_rules(regime="Z")) == []
+
+
+def test_get_territory_addresses_by_id_code_or_record(
+    client: CadreClient, api: FakeApi
+) -> None:
+    by_id = client.get_territory(1)
+    by_code = client.get_territory("de")
+    by_record = client.get_territory(client.ref("ep", "1"))
+    merged = client.get_territory(3)
+    assert by_id == by_code == by_record == merged
+    assert isinstance(by_id, TerritoryDetail)
+    assert by_id.facts["name"][0].value == "Germany"
+    paths = [r.url.path for r in api.requests]
+    assert paths == [
+        "/api/1/territories/1",
+        "/api/1/territories/r/rigour/de",
+        "/api/1/territories/r/ep/1",
+        "/api/1/territories/3",
+        "/api/1/territories/1",
+    ]
+    with pytest.raises(NotFound):
+        client.get_territory("zz")
+
+
+def test_reference_resources_are_read_by_code(client: CadreClient) -> None:
+    assert client.get_regime("A").issuer_id == 1
+    assert [t.type for t in client.get_rule("A-2").position_types] == [
+        "government.head",
+        "government.minister",
+    ]
+    assert client.get_body_type("central_bank").topics == ["gov.financial"]
+    assert client.get_position_type("central_bank.board").role == "board_member"
+    assert [b.code for b in client.all_body_types()] == ["central_bank"]
+    assert [p.code for p in client.all_position_types()] == ["central_bank.board"]
+    assert [r.code for r in client.all_regimes()] == ["A"]
+
+
+def test_write_bodies_are_sent_as_plain_json(client: CadreClient) -> None:
+    body = {
+        "label": "Baden-Württemberg",
+        "level": Level.regional,
+        "parent": client.ref("rigour", "de"),
+        "same_as": [client.ref("wikidata", "Q985")],
+    }
+    response = client.patch("territories/r/rigour/de-bw", body)
+    assert response.status_code == 201
+    assert response.json() == {
+        "label": "Baden-Württemberg",
+        "level": "regional",
+        "parent": {"namespace": "rigour", "key": "de"},
+        "same_as": [{"namespace": "wikidata", "key": "Q985"}],
+    }

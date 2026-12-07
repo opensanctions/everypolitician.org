@@ -1,0 +1,55 @@
+"""cadet: a Python client for cadre, the OpenSanctions PEP data API."""
+
+from cadet.client import CadreClient
+from cadet.errors import (
+    CadreError,
+    Conflict,
+    Forbidden,
+    InvalidWrite,
+    NotFound,
+    Unauthorized,
+)
+from cadet.shapes import (
+    BodyType,
+    FactRead,
+    Level,
+    Page,
+    PositionType,
+    Rank,
+    RecordRead,
+    RecordRef,
+    Regime,
+    Role,
+    Rule,
+    RuleLink,
+    Scope,
+    Status,
+    Territory,
+    TerritoryDetail,
+)
+
+__all__ = [
+    "BodyType",
+    "CadreClient",
+    "CadreError",
+    "Conflict",
+    "FactRead",
+    "Forbidden",
+    "InvalidWrite",
+    "Level",
+    "NotFound",
+    "Page",
+    "PositionType",
+    "Rank",
+    "RecordRead",
+    "RecordRef",
+    "Regime",
+    "Role",
+    "Rule",
+    "RuleLink",
+    "Scope",
+    "Status",
+    "Territory",
+    "TerritoryDetail",
+    "Unauthorized",
+]

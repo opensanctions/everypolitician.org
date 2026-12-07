@@ -10,7 +10,6 @@ The job runs as an account with the `policy-editor` role, whose secret it sends 
 `CADRE_API_TOKEN`.
 """
 
-import asyncio
 import logging
 import os
 from collections import Counter
@@ -18,15 +17,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from httpx2 import AsyncClient, Response
+
+from cadet import CadreClient
 
 log = logging.getLogger("jobs.regime_data")
 
-API_URL = os.environ.get("CADRE_API_URL", "http://localhost:8000")
-API_TOKEN = os.environ.get("CADRE_API_TOKEN", "")
 DATA_PATH = Path(__file__).parent.parent.parent / "data"
 TERRITORY_NAMESPACE = "rigour"
-PAGE_SIZE = 1000
 
 # Write order; deletes run the other way.
 RESOURCES = ["body-types", "position-types", "regimes", "rules"]
@@ -59,7 +56,7 @@ FIELDS = {
 }
 
 
-def read_data(path: Path) -> dict[str, dict[str, dict[str, Any]]]:
+def read_data(client: CadreClient, path: Path) -> dict[str, dict[str, dict[str, Any]]]:
     """Read the files into API payloads, by resource and code."""
     items: dict[str, dict[str, dict[str, Any]]] = {r: {} for r in RESOURCES}
     with open(path / "types.yml") as fh:
@@ -76,7 +73,7 @@ def read_data(path: Path) -> dict[str, dict[str, dict[str, Any]]]:
         regime = doc["regime"]
         code = regime.pop("code")
         issuer = regime.pop("issuer")
-        regime["issuer"] = {"namespace": TERRITORY_NAMESPACE, "key": issuer}
+        regime["issuer"] = client.ref(TERRITORY_NAMESPACE, issuer)
         items["regimes"][code] = regime
         for rule in doc["rules"]:
             rule_code = rule.pop("code")
@@ -84,49 +81,19 @@ def read_data(path: Path) -> dict[str, dict[str, dict[str, Any]]]:
     return items
 
 
-def check(response: Response, what: str) -> None:
-    if response.status_code >= 400:
-        log.error("Request failed: %s %s", what, response.text)
-        response.raise_for_status()
-
-
-async def list_codes(
-    client: AsyncClient, headers: dict[str, str], resource: str
-) -> set[str]:
-    codes: set[str] = set()
-    offset = 0
-    while True:
-        params = {"limit": PAGE_SIZE, "offset": offset}
-        response = await client.get(
-            f"/api/1/{resource}", params=params, headers=headers
-        )
-        check(response, resource)
-        page = response.json()
-        codes.update(item["code"] for item in page["results"])
-        offset += PAGE_SIZE
-        if offset >= page["total"]:
-            return codes
-
-
-async def run(client: AsyncClient, token: str, path: Path = DATA_PATH) -> Counter[str]:
+def run(client: CadreClient, path: Path = DATA_PATH) -> Counter[str]:
     """Write the files to the API and prune what they lack; returns counts by action."""
-    headers = {"Authorization": f"Bearer {token}"}
-    items = read_data(path)
+    items = read_data(client, path)
     counts: Counter[str] = Counter()
     for resource in RESOURCES:
         for code, payload in items[resource].items():
             data = {name: payload.get(name) for name in FIELDS[resource]}
-            response = await client.patch(
-                f"/api/1/{resource}/{code}", json=data, headers=headers
-            )
-            check(response, f"{resource}/{code}")
+            response = client.patch(f"{resource}/{code}", data)
             counts["created" if response.status_code == 201 else "updated"] += 1
     for resource in reversed(RESOURCES):
-        listed = await list_codes(client, headers, resource)
+        listed = {item["code"] for item in client.pages(resource)}
         for code in sorted(listed - set(items[resource])):
-            url = f"/api/1/{resource}/{code}"
-            response = await client.delete(url, headers=headers)
-            check(response, f"{resource}/{code}")
+            client.delete(f"{resource}/{code}")
             counts["deleted"] += 1
     log.info(
         "Regime data written: %d created, %d updated, %d deleted",
@@ -141,11 +108,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
-    if not API_TOKEN:
+    if not os.environ.get("CADRE_API_TOKEN"):
         raise SystemExit("CADRE_API_TOKEN is not set")
 
-    async def main_async() -> None:
-        async with AsyncClient(base_url=API_URL, timeout=30) as client:
-            await run(client, API_TOKEN)
-
-    asyncio.run(main_async())
+    with CadreClient() as client:
+        run(client)

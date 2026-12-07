@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opensanctions-cadet"
+version = "0.0.0"
+description = "Python client for cadre, the OpenSanctions API for politically exposed person data."
+authors = [{ name = "OpenSanctions", email = "info@opensanctions.org" }]
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx2 >= 2.18, < 3.0",
+    "pydantic >= 2.13, < 3.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "mypy >= 1.13, < 3.0",
+    "pytest >= 9.0, < 10.0",
+]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["cadet", "README.md"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["cadet"]
+
+[tool.mypy]
+strict = true
+packages = ["cadet", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

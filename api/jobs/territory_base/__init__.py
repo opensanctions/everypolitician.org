@@ -13,23 +13,21 @@ The job runs as an account with the `policy-editor` role, whose secret it sends 
 `CADRE_API_TOKEN`.
 """
 
-import asyncio
 import logging
 import os
 from functools import cache
 from typing import Any, NamedTuple
 
 from followthemoney.types import registry
-from httpx2 import AsyncClient
 from rigour._core import territories_jsonl
 from rigour.data import iter_jsonl_text
 from rigour.territories import get_territories
 from rigour.territories.territory import Territory
 
+from cadet import CadreClient, RecordRef
+
 log = logging.getLogger("jobs.territory_base")
 
-API_URL = os.environ.get("CADRE_API_URL", "http://localhost:8000")
-API_TOKEN = os.environ.get("CADRE_API_TOKEN", "")
 NAMESPACE = "rigour"
 RANK = "research"
 # The properties the job owns on every territory, whoever wrote them.
@@ -62,28 +60,28 @@ def names(territory: Territory) -> dict[str, list[str]]:
     }
 
 
-def same_as(territory: Territory) -> list[dict[str, str]]:
+def same_as(client: CadreClient, territory: Territory) -> list[RecordRef]:
     codes = sorted(territory.codes - {territory.code})
-    refs = [{"namespace": NAMESPACE, "key": code} for code in codes]
-    refs.extend({"namespace": "wikidata", "key": qid} for qid in sorted(territory.qids))
+    refs = [client.ref(NAMESPACE, code) for code in codes]
+    refs.extend(client.ref("wikidata", qid) for qid in sorted(territory.qids))
     return refs
 
 
-def payload(territory: Territory) -> dict[str, Any]:
+def payload(client: CadreClient, territory: Territory) -> dict[str, Any]:
     data: dict[str, Any] = {
         "code": territory.code,
         "label": territory.name,
         "level": territory.level,
         "is_country": territory.is_country,
         "status": "historical" if territory.is_historical else "active",
-        "same_as": same_as(territory),
+        "same_as": same_as(client, territory),
         "facts": {
             prop: [{"value": value, "rank": RANK} for value in values]
             for prop, values in names(territory).items()
         },
     }
     if territory.parent is not None:
-        data["parent"] = {"namespace": NAMESPACE, "key": territory.parent.code}
+        data["parent"] = client.ref(NAMESPACE, territory.parent.code)
     return data
 
 
@@ -111,44 +109,36 @@ def dropped(response: dict[str, Any], sent: dict[str, list[str]]) -> list[int]:
 class Job(NamedTuple):
     """What one run carries through its writes: who it is, and what it did."""
 
-    client: AsyncClient
-    headers: dict[str, str]
+    client: CadreClient
     # Territory code to whether the write created it.
     done: dict[str, bool]
     retired: list[int]
 
 
-async def write(job: Job, territory: Territory) -> None:
+def write(job: Job, territory: Territory) -> None:
     """Write a territory after its parent, then retire the names rigour dropped."""
     if territory.code in job.done:
         return
     if territory.parent is not None:
-        await write(job, territory.parent)
-    url = f"/api/1/territories/r/{NAMESPACE}/{territory.code}"
-    response = await job.client.patch(url, json=payload(territory), headers=job.headers)
-    if response.status_code >= 400:
-        log.error("Write failed: %s %s", territory.code, response.text)
-        response.raise_for_status()
+        write(job, territory.parent)
+    path = f"territories/r/{NAMESPACE}/{territory.code}"
+    response = job.client.patch(path, payload(job.client, territory))
     job.done[territory.code] = response.status_code == 201
     ids = dropped(response.json(), names(territory))
     if ids:
-        retire = await job.client.post(
-            "/api/1/facts/_delete", json={"ids": ids}, headers=job.headers
-        )
-        retire.raise_for_status()
+        job.client.post("facts/_delete", {"ids": ids})
         job.retired.extend(ids)
 
 
-async def run(client: AsyncClient, token: str) -> tuple[int, int, int]:
+def run(client: CadreClient) -> tuple[int, int, int]:
     """Write every rigour territory.
 
     Returns how many territories were created and updated, and how many facts were
     retired.
     """
-    headers = {"Authorization": f"Bearer {token}"}
-    job = Job(client, headers, {}, [])
+    job = Job(client, {}, [])
     for territory in get_territories():
-        await write(job, territory)
+        write(job, territory)
     created = sum(job.done.values())
     updated = len(job.done) - created
     log.info(
@@ -164,11 +154,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
-    if not API_TOKEN:
+    if not os.environ.get("CADRE_API_TOKEN"):
         raise SystemExit("CADRE_API_TOKEN is not set")
 
-    async def main_async() -> None:
-        async with AsyncClient(base_url=API_URL, timeout=30) as client:
-            await run(client, API_TOKEN)
-
-    asyncio.run(main_async())
+    with CadreClient() as client:
+        run(client)

@@ -65,6 +65,11 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
   the ASGI app, pytest-asyncio in strict mode on a session-scoped loop. One test checks
   that the migrations match the model. Tests and jobs are type-checked with the code,
   and `tests/` is grouped by layer: `api`, `logic`, `jobs`.
+- **Client library.** `cadet/`, a standalone uv project in the repo: a synchronous
+  httpx2 client with read methods for the policy resources and raw calls for the rest,
+  which jobs use. It tracks the API as built, with no backward compatibility: strict
+  read shapes, and a test in the main suite that fails when they drift from the
+  OpenAPI document.
 - **Jobs in the repo.** `jobs/<name>/` packages in the same uv project under a `jobs`
   dependency group, run as `python -m jobs.<name>`, talking to the API over HTTP with
   `CADRE_API_URL` and authenticating with the job secret in `CADRE_API_TOKEN`;
@@ -86,7 +91,6 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - Whether API keys also carry per-resource roles: can this key edit territories, read
   people, write tenures? Whether keys need to be stored hashed. Whether a key lives on
   the account or in a key table pointing at it.
-- A client library for the API, and in which shape.
 - Whether the audit log must support restoring earlier states.
 - yamllint for `data/`.
 - The Dockerfile, with the UI's Node build stage, and an image to ghcr from CI.

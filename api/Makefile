@@ -1,6 +1,9 @@
-.PHONY: check lint typecheck test format migrate revision serve job-territory-base job-regime-data
+.PHONY: check check-cadet lint typecheck test format migrate revision serve job-territory-base job-regime-data
 
-check: lint typecheck test
+check: lint typecheck test check-cadet
+
+check-cadet:
+	cd cadet && PATH="$$PWD/.venv/bin:$$PATH" $(MAKE) check
 
 lint:
 	ruff check .

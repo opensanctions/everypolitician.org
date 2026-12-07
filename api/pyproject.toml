@@ -36,10 +36,13 @@ dev = [
     "asyncpg-stubs",
     "types-pyyaml",
 ]
-jobs = ["httpx2 >= 2.18, < 3.0", "pyyaml >= 6.0, < 7.0"]
+jobs = ["opensanctions-cadet", "pyyaml >= 6.0, < 7.0"]
 
 [tool.uv]
 default-groups = ["dev", "jobs"]
+
+[tool.uv.sources]
+opensanctions-cadet = { path = "cadet", editable = true }
 
 [tool.hatch.build.targets.sdist]
 only-include = ["cadre", "LICENSE", "README.md"]
