@@ -73,6 +73,7 @@ ROLE = click.Choice(sorted(r for r in ROLES if r != ANONYMOUS))
 @click.option(
     "--kind", type=click.Choice([k.value for k in AccountKind]), required=True
 )
+@click.option("--name", required=True, help="A job's name or a person's")
 @click.option("--email", default=None)
 @click.option(
     "--role",
@@ -83,10 +84,14 @@ ROLE = click.Choice(sorted(r for r in ROLES if r != ANONYMOUS))
     show_default=True,
     help="Repeatable",
 )
-def create_account(kind: str, email: str | None, roles: tuple[str, ...]) -> None:
+def create_account(
+    kind: str, name: str, email: str | None, roles: tuple[str, ...]
+) -> None:
     """Create an account and print its id and its secret, which is shown only once."""
     created, secret = in_transaction(
-        lambda conn: account_logic.create_account(conn, AccountKind(kind), email, roles)
+        lambda conn: account_logic.create_account(
+            conn, AccountKind(kind), name, email, roles
+        )
     )
     click.echo(f"id: {created.id}")
     click.echo(f"secret: {secret}")

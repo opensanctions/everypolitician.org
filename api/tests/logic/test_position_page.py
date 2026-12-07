@@ -61,7 +61,9 @@ async def test_write_upserts_on_position_and_url_and_keeps_its_author(
     assert attached.status == PageStatus.attached
     assert attached.method == "search result"
     assert created.author == attached.author == account.id
-    other_account, _ = await create_account(conn, AccountKind.job, None, ["admin"])
+    other_account, _ = await create_account(
+        conn, AccountKind.job, "other", None, ["admin"]
+    )
     kept, _ = await write_page(
         conn, "wikidata", "Q1", page("https://a.example"), other_account
     )

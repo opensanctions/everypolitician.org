@@ -28,6 +28,7 @@ def hash_secret(secret: str) -> str:
 async def create_account(
     conn: AsyncConnection,
     kind: AccountKind,
+    name: str,
     email: str | None,
     roles: Sequence[str],
 ) -> tuple[Account, str]:
@@ -40,6 +41,7 @@ async def create_account(
         insert(account_table)
         .values(
             kind=kind.value,
+            name=name,
             email=email,
             secret=hash_secret(secret),
             roles=list(roles),

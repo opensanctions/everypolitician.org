@@ -18,6 +18,8 @@ account_table = Table(
     metadata,
     Column("id", Integer, primary_key=True),
     Column("kind", Text, nullable=False),
+    # Who the account is: a job's name or a person's. A label, not a key.
+    Column("name", Text, nullable=False),
     Column("email", Text, unique=True),
     # The SHA-256 hex digest of the job secret, never the secret itself; unique, so
     # that a bearer secret resolves to one account through its index.
@@ -38,6 +40,7 @@ class Account(BaseModel):
 
     id: int
     kind: AccountKind
+    name: str
     email: str | None
     roles: list[str]
     created_at: datetime

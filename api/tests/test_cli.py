@@ -13,11 +13,22 @@ from cadre.logic import account as account_logic
 @pytest.mark.parametrize(
     "args",
     [
-        ["account", "create", "--kind", "job", "--role", "overlord"],
-        ["account", "create", "--kind", "job", "--role", "admin", "--role", "overlord"],
+        ["account", "create", "--kind", "job", "--name", "x", "--role", "overlord"],
+        [
+            "account",
+            "create",
+            "--kind",
+            "job",
+            "--name",
+            "x",
+            "--role",
+            "admin",
+            "--role",
+            "overlord",
+        ],
         ["account", "roles", "1", "overlord"],
         ["account", "roles", "1", "data-editor", "overlord"],
-        ["account", "create", "--kind", "job", "--role", "anonymous"],
+        ["account", "create", "--kind", "job", "--name", "x", "--role", "anonymous"],
         ["account", "roles", "1", "anonymous"],
     ],
 )
@@ -35,7 +46,9 @@ def test_a_new_account_is_a_visitor_unless_given_roles(
 ) -> None:
     given: list[Sequence[str]] = []
 
-    async def create(conn: Any, kind: Any, email: Any, roles: Sequence[str]) -> Any:
+    async def create(
+        conn: Any, kind: Any, name: Any, email: Any, roles: Sequence[str]
+    ) -> Any:
         given.append(list(roles))
         return type("Created", (), {"id": 1})(), "cadre_secret"
 
@@ -46,7 +59,14 @@ def test_a_new_account_is_a_visitor_unless_given_roles(
     monkeypatch.setattr(account_logic, "create_account", create)
     monkeypatch.setattr(cli_module, "in_transaction", run)
     runner = CliRunner()
-    assert runner.invoke(cli, ["account", "create", "--kind", "job"]).exit_code == 0
-    args = ["account", "create", "--kind", "job", "--role", "data-editor"]
-    assert runner.invoke(cli, args).exit_code == 0
+    base = ["account", "create", "--kind", "job", "--name", "x"]
+    assert runner.invoke(cli, base).exit_code == 0
+    assert runner.invoke(cli, [*base, "--role", "data-editor"]).exit_code == 0
     assert given == [["visitor"], ["data-editor"]]
+
+
+def test_account_create_requires_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_module, "configure_logging", lambda: None)
+    result = CliRunner().invoke(cli, ["account", "create", "--kind", "job"])
+    assert result.exit_code == 2
+    assert "Missing option '--name'" in result.output

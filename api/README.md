@@ -84,7 +84,7 @@ The API is under `http://localhost:8000/api/1`, its interactive docs at `/docs`.
 Reads are open; writes need an account. Jobs run as a job account and send its secret,
 which is shown once:
 
-    cadre account create --kind job --role policy-editor
+    cadre account create --kind job --name territory-base --role policy-editor
     export CADRE_API_TOKEN=cadre_...
     export CADRE_API_URL=http://localhost:8000
     make job-territory-base

@@ -16,6 +16,7 @@ def caller(*roles: str) -> Account:
     return Account(
         id=1,
         kind=AccountKind.job,
+        name="caller",
         email=None,
         roles=list(roles),
         created_at=now,
