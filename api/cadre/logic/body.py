@@ -2,12 +2,12 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.exc import Conflict, InvalidWrite
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
-from cadre.logic.hierarchy import check_no_ancestors, check_parent
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
@@ -78,7 +78,7 @@ async def write_body(
     }
     await resolve_refs(conn, columns, refs)
     if existing_id is not None and columns.get("parent_id") is not None:
-        await check_parent(conn, body_table, existing_id, columns["parent_id"])
+        await check_parent_not_below(conn, existing_id, columns["parent_id"])
     await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
     row, created = await save_with_facts(
         conn,
@@ -119,5 +119,37 @@ async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body
 
 
 async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    """Refuse to merge a body with one of its ancestors."""
-    await check_no_ancestors(conn, body_table, ids)
+    """Refuse to merge a body with one above it, such as a committee with its chamber.
+
+    Repointing the loser's children would put the survivor below itself.
+    """
+    for body_id in ids:
+        above = await bodies_above(conn, body_id) & set(ids)
+        if above:
+            raise Conflict(f"Body {min(above)} is above body {body_id}")
+
+
+async def bodies_above(conn: AsyncConnection, body_id: int) -> set[int]:
+    """Return the ids of every body above one, its parent's parent and so on.
+
+    One query; the walk stops at a repeat, so a cycle in stored data still returns.
+    """
+    table = body_table
+    first = select(table.c.parent_id).where(
+        table.c.id == body_id, table.c.parent_id.is_not(None)
+    )
+    up = first.cte(recursive=True)
+    step = select(table.c.parent_id).where(
+        table.c.id == up.c.parent_id, table.c.parent_id.is_not(None)
+    )
+    up = up.union(step)
+    return set((await conn.scalars(select(up.c.parent_id))).all())
+
+
+async def check_parent_not_below(
+    conn: AsyncConnection, body_id: int, parent_id: int
+) -> None:
+    """Raise `InvalidWrite` if the parent is the body itself or below it."""
+    if parent_id == body_id or body_id in await bodies_above(conn, parent_id):
+        msg = f"Body {parent_id} is the body itself or below it"
+        raise InvalidWrite(msg, loc=("body", "parent"))

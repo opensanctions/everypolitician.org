@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import Conflict, InvalidWrite
 from cadre.keys import NAMESPACE_RIGOUR
 from cadre.logic.fact import facts_of, save_with_facts
-from cadre.logic.hierarchy import ancestors, check_no_ancestors, check_parent
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
@@ -61,7 +60,7 @@ async def write_territory(
     columns = data.given(creating=existing_id is None)
     await resolve_refs(conn, columns, {"parent": (RESOURCE, "parent_id")})
     if existing_id is not None and columns.get("parent_id") is not None:
-        await check_parent(conn, territory_table, existing_id, columns["parent_id"])
+        await check_parent_not_below(conn, existing_id, columns["parent_id"])
     if columns.get("code") is not None:
         await check_code_free(conn, columns["code"], existing_id)
     row, created = await save_with_facts(
@@ -75,18 +74,18 @@ async def write_territory(
         data.facts,
         account,
     )
-    await check_rooted(conn, row["id"])
+    await check_chain_ends_in_rigour(conn, row["id"])
     return Territory(**row), created
 
 
-async def check_rooted(conn: AsyncConnection, territory_id: int) -> None:
+async def check_chain_ends_in_rigour(conn: AsyncConnection, territory_id: int) -> None:
     """Raise `InvalidWrite` unless the territory's parent chain ends in rigour's.
 
     The root must hold a rigour record that rigour itself knows. Run after a write,
     which is the only way to break the rule: a rigour territory is never merged away,
     so a root keeps its rigour records, and a territory with children is not deleted.
     """
-    chain = {territory_id} | await ancestors(conn, territory_table, territory_id)
+    chain = {territory_id} | await territories_above(conn, territory_id)
     stmt = select(record_table.c.resource_id, record_table.c.key).where(
         record_table.c.resource == RESOURCE,
         record_table.c.namespace == NAMESPACE_RIGOUR,
@@ -143,8 +142,15 @@ async def merge_territories(
 
 
 async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    """Refuse a merge with an ancestor, or one that would merge away rigour's own."""
-    await check_no_ancestors(conn, territory_table, ids)
+    """Refuse a merge with an ancestor, or one that would merge away rigour's own.
+
+    Repointing the loser's children would put the survivor below itself.
+    """
+    for territory_id in ids:
+        above = await territories_above(conn, territory_id) & set(ids)
+        if above:
+            msg = f"Territory {min(above)} is above territory {territory_id}"
+            raise Conflict(msg)
     stmt = (
         select(record_table.c.resource_id)
         .where(
@@ -158,3 +164,31 @@ async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:
     if rigour is not None:
         msg = f"Territory {rigour} is one of rigour's and is never merged away"
         raise Conflict(msg)
+
+
+async def territories_above(conn: AsyncConnection, territory_id: int) -> set[int]:
+    """Return the ids of every territory above one in the hierarchy, in one query.
+
+    The walk stops at a repeat, so a cycle in stored data still returns.
+    """
+    table = territory_table
+    first = select(table.c.parent_id).where(
+        table.c.id == territory_id, table.c.parent_id.is_not(None)
+    )
+    up = first.cte(recursive=True)
+    step = select(table.c.parent_id).where(
+        table.c.id == up.c.parent_id, table.c.parent_id.is_not(None)
+    )
+    up = up.union(step)
+    return set((await conn.scalars(select(up.c.parent_id))).all())
+
+
+async def check_parent_not_below(
+    conn: AsyncConnection, territory_id: int, parent_id: int
+) -> None:
+    """Raise `InvalidWrite` if the parent is the territory itself or below it."""
+    if parent_id == territory_id or territory_id in await territories_above(
+        conn, parent_id
+    ):
+        msg = f"Territory {parent_id} is the territory itself or below it"
+        raise InvalidWrite(msg, loc=("body", "parent"))

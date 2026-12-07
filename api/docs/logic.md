@@ -29,18 +29,24 @@ Predicates
 - These decisions are built from small predicates and helpers shared across the layer:
   date picking and comparison, territory relations, and higher-level resource helpers
   built on top of them.
+- Names are the main design tool of the layer, and are chosen with great care. A
+  function's name says exactly what it computes or refuses, in the domain's words, so
+  that a rule reads as a sentence of calls: `territories_above`,
+  `check_parent_not_below`, `check_chain_ends_in_rigour`. A generic helper whose name
+  must stay vague to serve several resources is split into concrete ones instead, even
+  at the cost of a few repeated lines.
 - A predicate lives in the module of its resource (the rule that keeps rigour's
   territories from being merged away, in `logic/territory.py`), in `logic/dates.py` for
-  partial dates, in `logic/hierarchy.py` for the `parent_id` trees of territories and
-  bodies, or in `logic/world.py` for computation over the policy side.
+  partial dates, or in `logic/world.py` for computation over the policy side.
 - Dates build on `rigour.dates`: `prefix_interval`, `ended_before` and `starts_after`
   compare partial dates as the intervals they describe, not as instants.
 - Territories follow cadre's own `parent_id` chain and fall back to rigour's data and
   functions where cadre's table has no answer. `territories_intersect` shows the kind of
   richer semantics rigour has; it is an example, not a function cadre must use.
-- Ancestry is one query shared by territories and bodies. A parent that is the
-  resource itself or below it is refused on write, and a resource is never merged
-  with its ancestor.
+- Territories and bodies each keep their own hierarchy functions, since territories
+  are policy data bound for the world cache and bodies are not. In both, a parent that
+  is the resource itself or below it is refused on write, and a resource is never
+  merged with one above it.
 - Every territory's parent chain ends in a rigour territory, checked by a lookup in
   rigour: the root holds a `rigour` record that rigour knows. A write that breaks this
   is refused; merges and deletes cannot break it.
