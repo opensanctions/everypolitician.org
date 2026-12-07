@@ -1,7 +1,9 @@
 """Load rigour's territory set into cadre through the API.
 
-Every territory is addressed by the `rigour` namespace, with its Wikidata QID attached
-as a second record. Parents are written before their children. Rigour's names go in as
+Every territory is addressed by its code in the `rigour` namespace. Every other
+identifier rigour holds for it is attached as a record too: its other codes and its
+ISO alpha-3 code in `rigour`, its QID and the QIDs of similar or predecessor items in
+`wikidata`. Parents are written before their children. Rigour's names go in as
 facts of rank `research`, since rigour is curated reference data. rigour is the truth
 for territory names: after each write, any live name, alias or weak alias that the
 write didn't send is retired, whoever wrote it.
@@ -60,6 +62,13 @@ def names(territory: Territory) -> dict[str, list[str]]:
     }
 
 
+def same_as(territory: Territory) -> list[dict[str, str]]:
+    codes = sorted(territory.codes - {territory.code})
+    refs = [{"namespace": NAMESPACE, "key": code} for code in codes]
+    refs.extend({"namespace": "wikidata", "key": qid} for qid in sorted(territory.qids))
+    return refs
+
+
 def payload(territory: Territory) -> dict[str, Any]:
     data: dict[str, Any] = {
         "code": territory.code,
@@ -67,7 +76,7 @@ def payload(territory: Territory) -> dict[str, Any]:
         "level": territory.level,
         "is_country": territory.is_country,
         "status": "historical" if territory.is_historical else "active",
-        "same_as": [{"namespace": "wikidata", "key": territory.qid}],
+        "same_as": same_as(territory),
         "facts": {
             prop: [{"value": value, "rank": RANK} for value in values]
             for prop, values in names(territory).items()
