@@ -171,32 +171,36 @@ async def test_survivor_keeps_its_columns_and_fills_its_nulls(
     conn: AsyncConnection, germany: None
 ) -> None:
     de = await get_territory_by_key(conn, "rigour", "de")
-    data = territory("Deutschland", code="de-x", population=83_000_000, parent=None)
-    await write_territory(conn, "wikidata", "Q183", data)
+    await write_territory(conn, "rigour", "fr", territory("France", code="fr"))
+    data = territory(
+        "Deutschland", code="de-x", population=83_000_000, parent=ref("rigour", "fr")
+    )
+    loser, _ = await write_territory(conn, "wikidata", "Q183", data)
     survivor = await merge_territories(
         conn, [ref("wikidata", "Q183"), ref("rigour", "de")]
     )
     assert survivor.id == de.id
     assert survivor.label == "Germany" and survivor.code == "de"
     assert survivor.population == 83_000_000
-    stmt = select(territory_table.c.code).where(territory_table.c.id == 2)
-    assert await conn.scalar(stmt) == "de-x"
-    await write_territory(conn, "wikidata", "Q2", territory("Prussia", code="prussia"))
-    await write_territory(conn, "wikidata", "Q3", territory("Nowhere", code="nowhere"))
-    merged = await merge_territories(
-        conn, [ref("wikidata", "Q2"), ref("wikidata", "Q3")]
-    )
-    assert merged.code == "prussia"
-    stmt = select(territory_table.c.code).where(territory_table.c.id == 4)
-    assert await conn.scalar(stmt) == "nowhere"
-    await write_territory(conn, "wikidata", "Q4", territory("Elsewhere"))
-    await write_territory(conn, "wikidata", "Q5", territory("Anywhere", code="any"))
-    merged = await merge_territories(
-        conn, [ref("wikidata", "Q4"), ref("wikidata", "Q5")]
-    )
-    assert merged.code == "any"
-    stmt = select(territory_table.c.code).where(territory_table.c.id == 6)
-    assert await conn.scalar(stmt) is None
+
+    async def code_of(territory_id: int) -> str | None:
+        stmt = select(territory_table.c.code).where(
+            territory_table.c.id == territory_id
+        )
+        return await conn.scalar(stmt)
+
+    assert await code_of(loser.id) == "de-x"
+    for keys, codes, kept in [
+        (("Q2", "Q3"), ("prussia", "nowhere"), "prussia"),
+        (("Q4", "Q5"), (None, "any"), "any"),
+    ]:
+        written = []
+        for key, code in zip(keys, codes, strict=True):
+            data = territory(key, code=code, parent=ref("rigour", "de"))
+            written.append((await write_territory(conn, "wikidata", key, data))[0])
+        merged = await merge_territories(conn, [ref("wikidata", k) for k in keys])
+        assert merged.code == kept
+        assert await code_of(written[1].id) == (codes[1] if codes[0] else None)
 
 
 @pytest.mark.asyncio
@@ -205,7 +209,7 @@ async def test_rows_naming_the_loser_name_the_survivor(
 ) -> None:
     de = ref("rigour", "de")
     await write_territory(conn, "wikidata", "Q100", territory("Bavaria", parent=de))
-    await write_territory(conn, "wikidata", "Q101", territory("Bayern"))
+    await write_territory(conn, "wikidata", "Q101", territory("Bayern", parent=de))
     await write_territory(
         conn, "wikidata", "Q102", territory("Munich", parent=ref("wikidata", "Q101"))
     )
@@ -307,7 +311,8 @@ async def test_a_rigour_territory_is_never_merged_away(
     await write_territory(conn, "rigour", "fr", territory("France", code="fr"))
     with pytest.raises(Conflict):
         await merge_territories(conn, [ref("rigour", "de"), ref("rigour", "fr")])
-    await write_territory(conn, "wikidata", "Q183", territory("Deutschland"))
+    data = territory("Deutschland", parent=ref("rigour", "fr"))
+    await write_territory(conn, "wikidata", "Q183", data)
     survivor = await merge_territories(
         conn, [ref("wikidata", "Q183"), ref("rigour", "de")]
     )

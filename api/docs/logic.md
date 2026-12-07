@@ -29,9 +29,10 @@ Predicates
 - These decisions are built from small predicates and helpers shared across the layer:
   date picking and comparison, territory relations, and higher-level resource helpers
   built on top of them.
-- A predicate lives in the module of its resource (ancestry of a territory in
-  `logic/territory.py`), in `logic/dates.py` for partial dates, or in `logic/world.py`
-  for computation over the policy side.
+- A predicate lives in the module of its resource (the rule that keeps rigour's
+  territories from being merged away, in `logic/territory.py`), in `logic/dates.py` for
+  partial dates, in `logic/hierarchy.py` for the `parent_id` trees of territories and
+  bodies, or in `logic/world.py` for computation over the policy side.
 - Dates build on `rigour.dates`: `prefix_interval`, `ended_before` and `starts_after`
   compare partial dates as the intervals they describe, not as instants.
 - Territories follow cadre's own `parent_id` chain and fall back to rigour's data and
@@ -40,6 +41,9 @@ Predicates
 - Ancestry is one query shared by territories and bodies. A parent that is the
   resource itself or below it is refused on write, and a resource is never merged
   with its ancestor.
+- Every territory's parent chain ends in a rigour territory, checked by a lookup in
+  rigour: the root holds a `rigour` record that rigour knows. A write that breaks this
+  is refused; merges and deletes cannot break it.
 - The first users are the merge refusals: a territory or body merged with its ancestor,
   a position merged with its successor, tenures with contradicting dates. Two tenures'
   dates are compatible when, for each of start, end, term start and term end, both are

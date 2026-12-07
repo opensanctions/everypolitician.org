@@ -2,13 +2,14 @@
 
 from collections.abc import Sequence
 
+from rigour.territories import get_territory as get_rigour_territory
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite
 from cadre.keys import NAMESPACE_RIGOUR
 from cadre.logic.fact import facts_of, save_with_facts
-from cadre.logic.hierarchy import check_no_ancestors, check_parent
+from cadre.logic.hierarchy import ancestors, check_no_ancestors, check_parent
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
@@ -74,7 +75,31 @@ async def write_territory(
         data.facts,
         account,
     )
+    await check_rooted(conn, row["id"])
     return Territory(**row), created
+
+
+async def check_rooted(conn: AsyncConnection, territory_id: int) -> None:
+    """Raise `InvalidWrite` unless the territory's parent chain ends in rigour's.
+
+    The root must hold a rigour record that rigour itself knows. Run after a write,
+    which is the only way to break the rule: a rigour territory is never merged away,
+    so a root keeps its rigour records, and a territory with children is not deleted.
+    """
+    chain = {territory_id} | await ancestors(conn, territory_table, territory_id)
+    stmt = select(record_table.c.resource_id, record_table.c.key).where(
+        record_table.c.resource == RESOURCE,
+        record_table.c.namespace == NAMESPACE_RIGOUR,
+        record_table.c.resource_id.in_(
+            select(territory_table.c.id).where(
+                territory_table.c.id.in_(chain), territory_table.c.parent_id.is_(None)
+            )
+        ),
+    )
+    if any(get_rigour_territory(key) for _, key in await conn.execute(stmt)):
+        return
+    msg = f"Territory {territory_id} has no rigour territory at the top of its chain"
+    raise InvalidWrite(msg, loc=("body", "parent"))
 
 
 async def check_code_free(

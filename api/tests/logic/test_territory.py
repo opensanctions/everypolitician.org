@@ -110,7 +110,9 @@ async def test_same_as_attaches_records_and_merges_their_holders(
         conn, "wikidata", "Q2", germany(code=None, same_as=[ref("rigour", "de")])
     )
     assert not created and attached.id == territory.id
-    await write_territory(conn, "wikidata", "Q3", germany(code=None, label="DE"))
+    await write_territory(conn, "rigour", "eu", germany(code="eu", label="EU"))
+    data = germany(code=None, label="DE", parent=ref("rigour", "eu"))
+    await write_territory(conn, "wikidata", "Q3", data)
     merged, created = await write_territory(
         conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q3")])
     )
@@ -225,3 +227,43 @@ async def test_write_changes_only_the_given_fields(conn: AsyncConnection) -> Non
     with pytest.raises(InvalidWrite) as missing:
         await write_territory(conn, "rigour", "fr", TerritoryWrite(label="France"))
     assert missing.value.loc == ("body", "level")
+
+
+@pytest.mark.parametrize(
+    ("namespace", "key", "parent", "rooted"),
+    [
+        ("wikidata", "Q1", None, False),
+        ("wikidata", "Q1", ref("rigour", "de"), True),
+        ("wikidata", "Q1", ref("wikidata", "Q2"), True),
+        ("rigour", "atlantis", None, False),
+        ("rigour", "fr", None, True),
+    ],
+    ids=[
+        "no parent",
+        "rigour parent",
+        "rigour grandparent",
+        "unknown to rigour",
+        "root",
+    ],
+)
+@pytest.mark.asyncio
+async def test_every_chain_ends_in_a_rigour_territory(
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    parent: RecordRef | None,
+    rooted: bool,
+) -> None:
+    await write_territory(conn, "rigour", "de", germany())
+    bw = germany(code=None, label="Baden-Württemberg", parent=ref("rigour", "de"))
+    await write_territory(conn, "wikidata", "Q2", bw)
+    data = germany(code=None, label="X", parent=parent)
+    if rooted:
+        await write_territory(conn, namespace, key, data)
+        with pytest.raises(InvalidWrite) as reset:
+            await write_territory(conn, "wikidata", "Q2", TerritoryWrite(parent=None))
+        assert reset.value.loc == ("body", "parent")
+    else:
+        with pytest.raises(InvalidWrite) as unrooted:
+            await write_territory(conn, namespace, key, data)
+        assert unrooted.value.loc == ("body", "parent")
