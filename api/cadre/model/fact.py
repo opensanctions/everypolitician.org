@@ -53,7 +53,8 @@ fact_table = Table(
     Column("checked_at", DateTime(timezone=True)),
     Column("checked_by", Integer, ForeignKey("account.id")),
     *timestamp_columns(),
-    # Facts are never updated: a replacement retires the row and inserts a new one.
+    # A fact's claim never changes: a replacement retires the row and inserts a new
+    # one. Only its support (original value, source URL, origin, rank) is updated.
     Column("deleted_at", DateTime(timezone=True)),
     # A hard-deleted resource takes its records, and the records take their facts.
     ForeignKeyConstraint(

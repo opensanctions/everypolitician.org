@@ -8,8 +8,10 @@ namespace with the Wikidata QID and the GND id as further records. QIDs are chec
 against Wikidata for redirects, since items have been merged since 2019; a redirected
 QID is attached along with its target. Persons dead for more than twenty years are not
 imported, nor are their tenures. EP's facts go in at rank `research`, each carrying
-the source string as `original_value`, and every value is cleaned by its FollowTheMoney
-type here, because one bad value rejects a write whole. Re-running the job updates
+the source string as `original_value` and the Popolo file at its version as
+`source_url`, or the page a membership names for what was read from that membership.
+Every value is cleaned by its FollowTheMoney type here, because one bad value rejects
+a write whole. Re-running the job updates
 what changed; the data never changes, so nothing is pruned.
 
 The job runs as an account with the `data-editor` role, whose secret it sends as
@@ -25,6 +27,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -41,6 +44,10 @@ log = logging.getLogger("jobs.mysociety_ep")
 
 GITHUB = (
     "https://raw.githubusercontent.com/everypolitician/everypolitician-data/master/"
+)
+# A file at the version the index names, as the source URL of the facts read from it.
+GITHUB_BLOB = (
+    "https://github.com/everypolitician/everypolitician-data/blob/{sha}/{path}"
 )
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 USER_AGENT = "cadre-mysociety-ep (https://opensanctions.org; info@opensanctions.org)"
@@ -139,6 +146,7 @@ def cleaned(
     schema: Schema,
     prop: str,
     raw: str,
+    source_url: str,
     lang: str | None = None,
     original: str | None = None,
     proxy: EntityProxy | None = None,
@@ -159,6 +167,7 @@ def cleaned(
     fact: dict[str, Any] = {
         "value": value,
         "original_value": original or raw,
+        "source_url": source_url,
         "rank": RANK,
     }
     if lang is not None:
@@ -172,6 +181,7 @@ def add_fact(
     facts: Facts,
     prop: str,
     raw: Any,
+    source_url: str,
     lang: str | None = None,
     original: str | None = None,
     proxy: EntityProxy | None = None,
@@ -179,20 +189,25 @@ def add_fact(
     """Add the cleaned fact for a source value, once; nothing for an empty value."""
     if raw is None or not str(raw).strip():
         return
-    fact = cleaned(job, schema, prop, str(raw).strip(), lang, original, proxy)
+    value = str(raw).strip()
+    fact = cleaned(job, schema, prop, value, source_url, lang, original, proxy)
     if fact is not None and fact not in facts[prop]:
         facts[prop].append(fact)
 
 
 def person_facts(
-    job: Job, person: dict[str, Any], territory: str, proxy: EntityProxy
+    job: Job,
+    person: dict[str, Any],
+    territory: str,
+    source_url: str,
+    proxy: EntityProxy,
 ) -> Facts:
     facts: Facts = defaultdict(list)
 
     def add(
         prop: str, raw: Any, lang: str | None = None, original: str | None = None
     ) -> None:
-        add_fact(job, PERSON, facts, prop, raw, lang, original, proxy)
+        add_fact(job, PERSON, facts, prop, raw, source_url, lang, original, proxy)
 
     name = person.get("name") or ""
     for part in NAME_SPLIT.split(name):
@@ -253,9 +268,13 @@ def long_dead(person: dict[str, Any], cutoff: str) -> bool:
 
 
 def tenures(
-    job: Job, data: dict[str, Any], org_id: str, persons: set[str]
+    job: Job, data: dict[str, Any], org_id: str, persons: set[str], source_url: str
 ) -> dict[str, dict[str, Any]]:
-    """Return the tenure payloads by key: one per person and legislative period."""
+    """Return the tenure payloads by key: one per person and legislative period.
+
+    What is read from one membership cites the page that membership names, when it
+    names one; the term's own dates cite the file.
+    """
     periods = {
         e["id"]: e
         for e in data.get("events", [])
@@ -279,24 +298,25 @@ def tenures(
     for (person_id, period_id), memberships in groups.items():
         period = periods.get(period_id, {})
         facts: Facts = defaultdict(list)
-        add_fact(job, OCCUPANCY, facts, "periodStart", period.get("start_date"))
-        add_fact(job, OCCUPANCY, facts, "periodEnd", period.get("end_date"))
+        add = partial(add_fact, job, OCCUPANCY, facts)
+        add("periodStart", period.get("start_date"), source_url)
+        add("periodEnd", period.get("end_date"), source_url)
         # A party switch is two memberships of one term, and the term runs across
         # them: a membership without a start began with the term, one without an end
         # is open, so only dates every membership carries bound the term.
         starts = [m.get("start_date") or "" for m in memberships]
         ends = [m.get("end_date") or "" for m in memberships]
         if all(starts):
-            add_fact(job, OCCUPANCY, facts, "startDate", min(starts))
+            add("startDate", min(starts), source_url)
         if all(ends):
-            add_fact(job, OCCUPANCY, facts, "endDate", max(ends))
+            add("endDate", max(ends), source_url)
         for membership in memberships:
-            area = areas.get(membership.get("area_id"))
-            party = parties.get(membership.get("on_behalf_of_id"))
-            add_fact(job, OCCUPANCY, facts, "constituency", area)
-            add_fact(job, OCCUPANCY, facts, "politicalGroup", party)
-            for source in membership.get("sources", []):
-                add_fact(job, OCCUPANCY, facts, "sourceUrl", source.get("url"))
+            urls = [s.get("url") for s in membership.get("sources", []) if s.get("url")]
+            cited = urls[0] if urls else source_url
+            add("constituency", areas.get(membership.get("area_id")), cited)
+            add("politicalGroup", parties.get(membership.get("on_behalf_of_id")), cited)
+            for url in urls:
+                add("sourceUrl", url, cited)
         key = f"tenure-{person_id}-{org_id}-{period_id.replace('/', '-')}"
         payloads[key] = {
             "person": ref(f"person-{person_id}"),
@@ -323,6 +343,7 @@ def write_legislature(
         return counts
     org = orgs[0]
     org_id, org_name = org["id"], org.get("name") or legislature["name"]
+    file_url = GITHUB_BLOB.format(sha=legislature["sha"], path=legislature["popolo"])
     territory_ref = RecordRef(namespace=TERRITORY_NAMESPACE, key=territory)
     org_qids = [
         i["identifier"]
@@ -335,7 +356,7 @@ def write_legislature(
         "territory": territory_ref,
         "expected_size": org.get("seats"),
         "same_as": [RecordRef(namespace="wikidata", key=q) for q in org_qids],
-        "facts": {"name": [cleaned(job, BODY, "name", org_name)]},
+        "facts": {"name": [cleaned(job, BODY, "name", org_name, file_url)]},
     }
     job.client.write("bodies", ref(f"legislature-{org_id}"), body)
     label = f"Member of the {org_name}"
@@ -344,7 +365,7 @@ def write_legislature(
         "position_type_code": "legislature.member",
         "territory": territory_ref,
         "body": ref(f"legislature-{org_id}"),
-        "facts": {"name": [cleaned(job, POSITION, "name", label)]},
+        "facts": {"name": [cleaned(job, POSITION, "name", label, file_url)]},
     }
     job.client.write("positions", ref(f"member-{org_id}"), position)
 
@@ -373,7 +394,7 @@ def write_legislature(
         if long_dead(person, job.dead_cutoff):
             counts["persons_dead"] += 1
             continue
-        facts = person_facts(job, person, territory, proxy)
+        facts = person_facts(job, person, territory, file_url, proxy)
         if not facts.get("name"):
             counts["persons_unnamed"] += 1
             continue
@@ -381,7 +402,7 @@ def write_legislature(
         response = job.client.write("persons", ref(f"person-{person['id']}"), payload)
         counts["persons_created" if response.status_code == 201 else "persons"] += 1
         written.add(person["id"])
-    for key, payload in tenures(job, data, org_id, written).items():
+    for key, payload in tenures(job, data, org_id, written, file_url).items():
         response = job.client.write("tenures", ref(key), payload)
         counts["tenures_created" if response.status_code == 201 else "tenures"] += 1
     log.info(

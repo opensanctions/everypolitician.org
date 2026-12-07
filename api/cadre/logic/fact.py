@@ -1,10 +1,11 @@
 """Facts: per-property values of a resource, attached to one of its records.
 
-Writes are inline with a resource write and only ever add: a fact already live with
-the same identity is bumped, anything else is a new row. Retiring is a separate call
-that sets `deleted_at` and keeps the row, and needs `write` on the fact's resource.
-Fact state (whether some may retire only their own facts, what a re-sent rank or a
-deprecated value does) is deferred.
+Writes are inline with a resource write and only ever add. A fact's identity is its
+claim, the property, value and lang, within a record and author; its support, the
+source URL, origin, rank and original value, is refreshed in place when the claim is
+sent again, and anything else is a new row. Retiring is a separate call that sets
+`deleted_at` and keeps the row, and needs `write` on the fact's resource. Whether
+some may retire only their own facts is deferred.
 """
 
 from collections import defaultdict
@@ -65,9 +66,10 @@ TABLES: dict[str, Table] = {
     t.name: t
     for t in (territory_table, body_table, position_table, person_table, tenure_table)
 }
-# Within one record and author, a fact is the same fact when these match; rank and
-# origin are not part of its identity.
-IDENTITY = ("property", "value", "lang", "source_url")
+# Within one record and author, a fact is the same fact when these match.
+IDENTITY = ("property", "value", "lang")
+# The evidence behind a claim, replaced by what the latest write of the claim sends.
+SUPPORT = ("original_value", "source_url", "origin", "rank")
 
 
 def get_property(resource: str, name: str) -> Property:
@@ -120,26 +122,40 @@ async def add_facts(
     rows: Sequence[dict[str, Any]],
     author: int,
 ) -> bool:
-    """Add facts to a record, bumping those already live; returns if any was new.
+    """Add facts to a record; returns whether any was new or took new support.
 
-    Set-based, so that a job sending hundreds of names per resource costs three
-    queries a write rather than one or two per fact.
+    A claim already live with the same support is bumped, one with other support
+    takes the support sent, and the rest are inserted. The first of several rows
+    with one claim in a write counts. Set-based where it matters: a job sending
+    hundreds of names per resource costs three queries a write, plus one per claim
+    whose support changed.
     """
-    columns = [fact_table.c[name] for name in IDENTITY]
+    columns = [fact_table.c[name] for name in IDENTITY + SUPPORT]
     stmt = select(fact_table.c.id, *columns).where(
         *[fact_table.c[name] == value for name, value in record.items()],
         fact_table.c.author == author,
         fact_table.c.deleted_at.is_(None),
     )
-    live = {tuple(r[1:]): r[0] for r in await conn.execute(stmt)}
+    split = 1 + len(IDENTITY)
+    live: dict[tuple[Any, ...], tuple[int, tuple[Any, ...]]] = {}
+    for r in await conn.execute(stmt):
+        live[tuple(r[1:split])] = (r[0], tuple(r[split:]))
+    seen: set[tuple[Any, ...]] = set()
     bumped: set[int] = set()
-    new: dict[tuple[Any, ...], dict[str, Any]] = {}
+    refreshed: dict[int, dict[str, Any]] = {}
+    new: list[dict[str, Any]] = []
     for row in rows:
         identity = tuple(row[name] for name in IDENTITY)
-        if identity in live:
-            bumped.add(live[identity])
-        elif identity not in new:
-            new[identity] = {**record, **row, "author": author}
+        if identity in seen:
+            continue
+        seen.add(identity)
+        support = tuple(row[name] for name in SUPPORT)
+        if identity not in live:
+            new.append({**record, **row, "author": author})
+        elif support == live[identity][1]:
+            bumped.add(live[identity][0])
+        else:
+            refreshed[live[identity][0]] = {name: row[name] for name in SUPPORT}
     if bumped:
         bump = (
             update(fact_table)
@@ -147,9 +163,16 @@ async def add_facts(
             .values(updated_at=func.now())
         )
         await conn.execute(bump)
+    for fact_id, replaced in refreshed.items():
+        refresh = (
+            update(fact_table)
+            .where(fact_table.c.id == fact_id)
+            .values(**replaced, updated_at=func.now())
+        )
+        await conn.execute(refresh)
     if new:
-        await conn.execute(insert(fact_table), list(new.values()))
-    return bool(new)
+        await conn.execute(insert(fact_table), new)
+    return bool(new or refreshed)
 
 
 # A resource's picking function: from its live values by property and its columns as
@@ -174,7 +197,8 @@ async def save_with_facts(
     The facts attach to the record the write addresses, and their author is the
     account; a write that carries facts without one is `Unauthorized`. With `pick`,
     the picked columns are computed first, from the facts the resource will hold
-    after the write, and saved with the rest.
+    after the write, the claims this write deprecates left out, and saved with the
+    rest.
     """
     rows: list[dict[str, Any]] = []
     if facts is not None:
@@ -184,9 +208,16 @@ async def save_with_facts(
     if pick is not None:
         stored: Mapping[str, Any] = {}
         values: dict[str, list[LangStr]] = defaultdict(list)
+        deprecated = {
+            (w["property"], w["value"], w["lang"])
+            for w in rows
+            if w["rank"] == Rank.deprecated.value
+        }
         if existing_id is not None:
             stored = dict(await get_resource(conn, table, existing_id))
-            values.update(await fact_values(conn, table.name, existing_id))
+            held = await fact_values(conn, table.name, existing_id)
+            for prop, found in held.items():
+                values[prop] = [v for v in found if (prop, v, v.lang) not in deprecated]
         for written in rows:
             if written["rank"] != Rank.deprecated.value:
                 value = LangStr(written["value"], lang=written["lang"])

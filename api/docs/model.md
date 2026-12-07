@@ -279,12 +279,13 @@ turns them into statements. Rules and open questions in `facts.md`.
         # (unlike deleted_at, which marks a value replaced by a newer one, a
         # deprecated value must not be reinstated when an import finds it again)
     created_at - ts
-    updated_at - ts, bumped when the same fact is written again
+    updated_at - ts, bumped when the same claim is written again, which also
+                 replaces source_url, origin, rank and original_value
     author - fk account
         # the bare name is a deliberate exception to the _id rule
     checked_at - ts, a person confirmed the value is still true
     checked_by - fk account
-    deleted_at - ts, facts are never updated: a replacement sets deleted_at and inserts
+    deleted_at - ts, a claim never changes: a replacement sets deleted_at and inserts
                  a new fact
 
 ### audit_log
@@ -306,6 +307,8 @@ A user or a job. The author of every fact and audit entry.
 
     id - serial pk
     kind - enum (user, job)
+    name - text
+        # who the account is: a job's name or a person's; a label, not a key
     email - text unique, nullable
     secret - text, nullable
         # a hash, never the plain secret

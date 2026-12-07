@@ -69,10 +69,14 @@ OpenSanctions database are built on this.
     included;
   - `unsourced`: no source vouches for the value; the default when a write gives none;
   - `deprecated`: known to be false, kept so that no import reinstates it.
-- A fact is identified by resource type, namespace, key, property, value, lang, source
-  URL and author. Facts carry `created_at` and `updated_at`; writing a fact that
-  exists bumps `updated_at` and changes nothing else. Facts are never updated
-  otherwise: a replacement retires the old row and inserts a new one.
+- A fact is a claim and its support. The claim, property, value and lang, is its
+  identity within a record and author; the support, `source_url`, `origin`, `rank` and
+  `original_value`, is what the latest write of the claim sent. Writing a claim that
+  is live bumps `updated_at` and replaces its support; one source per claim and
+  author, never a list. A claim never changes: a different value or lang is a new
+  row, and a replacement retires the old row and inserts a new one.
+- An author re-sending a value with rank `deprecated` deprecates their own row and
+  nothing else; another author's row of the same value stays as it is.
 - Known-false facts are kept with rank deprecated, so a wrong date of birth or an outdated
   QID is not reinstated when a job finds it again.
 - The author of a fact is an account, which is a user or a job, stored as `author`. A
@@ -121,7 +125,6 @@ Rank
 Fact state (deferred)
 
 - How a fact is retired beyond `DELETE`, and whether one author may retire another's.
-- Whether a re-sent value with another rank replaces the old fact.
 - When a job re-sends a deprecated value: dropped silently, dropped and reported in the
   response, or the write rejected; and whether deprecation attaches to (record,
   property, value) regardless of author, or to one fact row.

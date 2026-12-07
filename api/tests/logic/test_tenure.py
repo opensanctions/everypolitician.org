@@ -297,6 +297,12 @@ async def test_date_columns_are_picked_from_facts(
     repicked = await get_tenure(conn, created.id)
     assert repicked.end_date == "2025" and repicked.changed_at > created.changed_at
 
+    deprecated = {"endDate": [FactWrite(value="2025", rank=Rank.deprecated)]}
+    resent, _ = await write_tenure(
+        conn, "test", "T1", tenure("Q10", "Q1", facts=deprecated), account
+    )
+    assert resent.end_date is None
+
 
 @pytest.mark.parametrize(
     ("a", "b", "compatible"),

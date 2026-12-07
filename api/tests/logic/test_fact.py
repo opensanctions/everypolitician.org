@@ -135,27 +135,34 @@ def test_properties_are_checked_per_resource(
 
 
 @pytest.mark.asyncio
-async def test_an_identical_live_fact_is_bumped(
+async def test_a_resent_claim_keeps_its_row_and_takes_the_new_support(
     conn: AsyncConnection, account: Account
 ) -> None:
-    other, _ = await create_account(conn, AccountKind.user, None, ["visitor"])
+    other, _ = await create_account(conn, AccountKind.user, "other", None, ["visitor"])
     territory_id = await write(conn, account, name=[{"value": "X", "rank": "web"}])
     await conn.commit()
     (first,) = (await facts_of(conn, "territory", territory_id))["name"]
 
     resent = {"value": "X", "rank": "authority", "origin": "manual"}
+    resent["source_url"] = "https://a.de"
+    await write(conn, account, name=[resent])
+    await conn.commit()
+    (refreshed,) = (await facts_of(conn, "territory", territory_id))["name"]
+    assert refreshed.id == first.id and refreshed.created_at == first.created_at
+    assert refreshed.updated_at > first.updated_at
+    support = (refreshed.rank, refreshed.origin, refreshed.source_url)
+    assert support == (Rank.authority, "manual", "https://a.de")
+
     await write(conn, account, name=[resent])
     await conn.commit()
     (bumped,) = (await facts_of(conn, "territory", territory_id))["name"]
-    assert bumped.id == first.id and bumped.created_at == first.created_at
-    assert bumped.updated_at > first.updated_at
-    assert bumped.rank == Rank.web and bumped.origin is None
+    assert bumped.updated_at > refreshed.updated_at
+    assert (bumped.rank, bumped.source_url) == (Rank.authority, "https://a.de")
 
     await write(conn, account, name=[{"value": "X", "lang": "deu"}])
-    await write(conn, account, name=[{"value": "X", "source_url": "https://a.de"}])
     await write(conn, other, name=["X"])
     names = (await facts_of(conn, "territory", territory_id))["name"]
-    assert len(names) == 4
+    assert len(names) == 3
     assert {f.author for f in names} == {account.id, other.id}
 
 
@@ -237,7 +244,9 @@ async def test_retiring_needs_write_on_every_resource_of_the_batch(
     (scholz,) = (await facts_of(conn, "person", olaf.id))["name"]
     caller = None
     if caller_roles is not None:
-        caller, _ = await create_account(conn, AccountKind.job, None, caller_roles)
+        caller, _ = await create_account(
+            conn, AccountKind.job, "caller", None, caller_roles
+        )
 
     with pytest.raises(error):
         await retire_facts(conn, Authz(caller), [scholz.id, germany.id])
@@ -248,7 +257,7 @@ async def test_retiring_needs_write_on_every_resource_of_the_batch(
 
 
 @pytest.mark.asyncio
-async def test_new_and_retired_facts_move_changed_at_and_bumps_do_not(
+async def test_new_refreshed_and_retired_facts_move_changed_at_and_bumps_do_not(
     conn: AsyncConnection, account: Account
 ) -> None:
     async def changed_at() -> object:
@@ -259,9 +268,15 @@ async def test_new_and_retired_facts_move_changed_at_and_bumps_do_not(
     created = await changed_at()
     await write(conn, account, name=["Germany"])
     assert await changed_at() == created
+    cited = {"value": "Germany", "source_url": "https://a.de"}
+    await write(conn, account, name=[cited])
+    refreshed = await changed_at()
+    assert refreshed != created
+    await write(conn, account, name=[cited])
+    assert await changed_at() == refreshed
     await write(conn, account, alias=["BRD"])
     added = await changed_at()
-    assert added != created
+    assert added != refreshed
     (brd,) = (await facts_of(conn, "territory", territory_id))["alias"]
     await retire_facts(conn, Authz(account), [brd.id])
     assert await changed_at() != added

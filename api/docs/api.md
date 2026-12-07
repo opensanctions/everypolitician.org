@@ -84,10 +84,11 @@ Authentication
 - A missing or malformed token, an unknown secret, a JWT that fails verification or
   names no account, or any JWT while no secret key is set, is 401. An empty key does
   not affect secrets.
-- `cadre account create --kind job [--email ...] [--role ...]` makes an account and
-  prints its id and its secret, once. `cadre account rotate <id>` replaces the secret
-  and prints the new one; the old one stops working. `cadre account roles <id>
-  <role>...` replaces an account's roles. Both reject an unknown role.
+- `cadre account create --kind job --name ... [--email ...] [--role ...]` makes an
+  account and prints its id and its secret, once. `cadre account rotate <id>`
+  replaces the secret and prints the new one; the old one stops working. `cadre
+  account roles <id> <role>...` replaces an account's roles. Both reject an unknown
+  role.
 
 Authorization
 
@@ -224,10 +225,10 @@ Facts
   of FtM type entity, is 400 on `["body", "facts", "<prop>"]`. Each value is cleaned
   by its property type; one that fails is 400 on `["body", "facts", "<prop>", i]`
   and the write is rejected whole.
-- The block only adds. A live fact with the same record, property, value, `lang`,
-  `source_url` and author has its `updated_at` bumped and nothing else changes, rank
-  and origin included; anything else is a new row. A new or retired fact moves the
-  resource's `changed_at`; a bump does not.
+- The block only adds. A live fact with the same record, property, value, `lang` and
+  author has its `updated_at` bumped and takes the `source_url`, `origin`, `rank` and
+  `original_value` sent; anything else is a new row. A new or retired fact, or one
+  whose support changed, moves the resource's `changed_at`; a bump does not.
 - Single reads and write responses embed `facts`: the resource's live facts across all
   its records, by property, each with `id`, `namespace`, `key`, `value`,
   `original_value`, `lang`, `source_url`, `origin`, `rank`, `author`, `created_at` and
