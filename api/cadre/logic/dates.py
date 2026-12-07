@@ -2,8 +2,12 @@
 
 A partial date stands for every day it covers, so two values agree when one is
 coarser than the other rather than only when they are equal. Comparisons against a
-point in time belong to `rigour.dates`.
+point in time come from `rigour.dates`.
 """
+
+from collections.abc import Iterable
+
+from rigour.dates import prefix_interval
 
 
 def compatible(a: str | None, b: str | None) -> bool:
@@ -15,3 +19,34 @@ def compatible(a: str | None, b: str | None) -> bool:
     if a is None or b is None:
         return True
     return a.startswith(b) or b.startswith(a)
+
+
+def most_precise(values: Iterable[str]) -> list[str]:
+    """Drop every partial date that a finer one refines, so 2021 goes beside 2021-12.
+
+    What is left are the values no other value says more about, deduplicated and
+    sorted.
+    """
+    unique = set(values)
+    return sorted(
+        v for v in unique if not any(o != v and o.startswith(v) for o in unique)
+    )
+
+
+def earliest(values: Iterable[str]) -> str | None:
+    """Pick the earliest of the most precise dates, for a start.
+
+    2019-05 beside 2021 and 2021-12-08 is earliest; 2021 alone loses to 2021-12-08.
+    """
+    refined = most_precise(values)
+    if not refined:
+        return None
+    return min(refined, key=lambda v: (prefix_interval(v).start, v))
+
+
+def latest(values: Iterable[str]) -> str | None:
+    """Pick the latest of the most precise dates, for an end."""
+    refined = most_precise(values)
+    if not refined:
+        return None
+    return max(refined, key=lambda v: (prefix_interval(v).end, v))
