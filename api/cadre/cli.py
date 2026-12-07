@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
 import click
 import uvicorn
@@ -13,6 +14,7 @@ from cadre.authz import ANONYMOUS, ROLES, VISITOR
 from cadre.db import get_engine
 from cadre.exc import CadreError
 from cadre.logic import account as account_logic
+from cadre.logic.reprocess import reprocess as reprocess_logic
 from cadre.logs import configure_logging
 from cadre.model import AccountKind
 
@@ -36,6 +38,12 @@ def serve(host: str, port: int) -> None:
         server_header=False,
     )
     uvicorn.Server(config).run()
+
+
+@cli.command()
+def reprocess() -> None:
+    """Bring derived columns up to date with the clock, such as tenure statuses."""
+    in_transaction(lambda conn: reprocess_logic(conn, datetime.now(UTC)))
 
 
 @cli.group()

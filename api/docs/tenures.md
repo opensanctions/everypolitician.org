@@ -52,6 +52,11 @@ Dates
   dates allow it, and `current` and `ended` may turn into each other but never back to
   `unknown` (`logic.md`). Exposure uses tenures with or without dates
   (`exposure.md`).
+- A past death of the person holding the tenure makes its status `ended`, whatever its
+  dates say. The death date is the earliest of the most precise `deathDate` facts of
+  the person; one still to come is ignored.
+- A status the clock moves on, an end date or a death that passes after the last
+  write, is refreshed by `cadre reprocess`.
 
 Succession
 

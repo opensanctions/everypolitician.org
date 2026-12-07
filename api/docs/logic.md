@@ -27,6 +27,9 @@ built is recorded in the code.
 - A resource's picked columns follow from its live facts: its picking function runs in
   every write and every retire that touches them, and is passed in or called by name,
   never looked up.
+- What changes with the clock alone, such as a tenure's status once its end date
+  passes, is brought up to date by `cadre reprocess`, which calls each such task by
+  name.
 - The policy side changes rarely and is not performance-critical: territories, regimes,
   rules, body and position types and the links between them. Computation over it may be
   cached. The instance side is high-volume: persons, bodies, positions and tenures. It is
@@ -40,7 +43,6 @@ built is recorded in the code.
 Picking
 
 - A picking function for territories, whose label is still required on every create.
-- A sweep that repicks, so a status whose end date passes without a write moves on.
 
 World version
 
