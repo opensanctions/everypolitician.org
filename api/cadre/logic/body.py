@@ -11,18 +11,22 @@ from cadre.exc import Conflict, InvalidWrite
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.reconcile import index_body, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
     get_resource,
     get_resource_by_key,
     page_resources,
     records_for,
+    resolve_ref,
     resolve_refs,
 )
+from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
 from cadre.model import Account, Body, body_table, body_type_table, territory_table
-from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
+from cadre.shapes.body import BodyDetail, BodyHit, BodyRead, BodyWrite
 from cadre.shapes.common import RecordRef
+from cadre.shapes.reconcile import ReconcileQuery
 
 RESOURCE = body_table.name
 
@@ -95,6 +99,7 @@ async def write_body(
         account,
         pick=pick_body_columns,
     )
+    await index_body(conn, row["id"])
     return Body(**row), created
 
 
@@ -117,6 +122,19 @@ async def read_bodies(conn: AsyncConnection, bodies: list[Body]) -> list[BodyRea
     return [BodyRead.of(b, records[b.id]) for b in bodies]
 
 
+async def reconcile_bodies(
+    conn: AsyncConnection, query: ReconcileQuery
+) -> tuple[list[BodyHit], int]:
+    """Rank bodies against the query; returns one page of hits and the total."""
+    like = None
+    if query.like is not None:
+        like = str(await resolve_ref(conn, RESOURCE, query.like, ("body", "like")))
+    scope = await expand_territories(conn, query.territory, query.territory_scope)
+    rows, scores, total = await reconcile_rows(conn, body_table, query, scope, like)
+    reads = await read_bodies(conn, [Body(**row) for row in rows])
+    return [BodyHit(**r.model_dump(), score=scores[str(r.id)]) for r in reads], total
+
+
 async def read_body(conn: AsyncConnection, body: Body) -> BodyDetail:
     """Build the read shape of one body, with its live facts."""
     read = (await read_bodies(conn, [body]))[0]
@@ -132,6 +150,7 @@ async def delete_body(conn: AsyncConnection, body_id: int) -> None:
 async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body:
     """Merge the bodies holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(conn, body_table, refs, check_before=check_merge)
+    await index_body(conn, survivor)
     return Body(**await get_resource(conn, body_table, survivor))
 
 

@@ -242,6 +242,12 @@ class FakeApi:
         params = request.url.params
         if request.method == "PATCH":
             return Response(201, json=json.loads(request.content))
+        if request.method == "POST" and path.endswith("/_reconcile"):
+            resource = path.removesuffix("/_reconcile")
+            rows = BY_RECORD.get(resource) or BY_CODE.get(resource, [])
+            query = json.loads(request.content)
+            params = QueryParams({"limit": query["limit"], "offset": query["offset"]})
+            return page([{**row, "score": 1.5} for row in rows], params)
         if path == "rules":
             regimes = params.get_list("regime")
             rules = [r for r in RULES if not regimes or r["regime_code"] in regimes]

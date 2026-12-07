@@ -51,3 +51,9 @@ class SuccessorWrite(WriteModel):
     successor: RecordRef
     source_url: str | None = None
     note: str | None = None
+
+
+class PositionHit(PositionRead):
+    """A position as a reconcile query answers it, with its rank."""
+
+    score: float

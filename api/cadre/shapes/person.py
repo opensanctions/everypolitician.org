@@ -30,3 +30,9 @@ class PersonDetail(PersonRead):
     """A person with its live facts, as single reads and writes answer."""
 
     facts: FactsRead
+
+
+class PersonHit(PersonRead):
+    """A person as a reconcile query answers it, with its rank."""
+
+    score: float

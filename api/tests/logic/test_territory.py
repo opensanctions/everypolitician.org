@@ -4,14 +4,17 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.territory import (
     delete_territory,
+    expand_territories,
     get_territory,
     get_territory_by_key,
     list_territories,
     read_territory,
+    territories_below,
     write_territory,
 )
 from cadre.model import Level, Status
 from cadre.shapes.common import RecordRef
+from cadre.shapes.reconcile import TerritoryScope
 from cadre.shapes.territory import TerritoryWrite
 
 
@@ -285,3 +288,33 @@ async def test_every_territory_fits_its_place_in_the_hierarchy(
         with pytest.raises(InvalidWrite) as unfit:
             await write_territory(conn, namespace, key, data)
         assert unfit.value.loc == ("body", "parent")
+
+
+@pytest.mark.asyncio
+async def test_territories_below_and_expansion_walk_the_hierarchy(
+    conn: AsyncConnection,
+) -> None:
+    chain = [("de", None), ("de-by", "de"), ("de-by-m", "de-by"), ("de-bw", "de")]
+    ids: dict[str, int] = {}
+    for code, parent in chain:
+        data = TerritoryWrite(
+            code=code,
+            label=code,
+            level=Level.national if parent is None else Level.regional,
+            parent=None
+            if parent is None
+            else RecordRef(namespace="rigour", key=parent),
+        )
+        written, _ = await write_territory(conn, "rigour", code, data)
+        ids[code] = written.id
+    assert await territories_below(conn, ids["de"]) == {
+        ids["de-by"],
+        ids["de-by-m"],
+        ids["de-bw"],
+    }
+    assert await territories_below(conn, ids["de-by-m"]) == set()
+    below = await expand_territories(conn, [ids["de-by"]], TerritoryScope.below)
+    assert below == {ids["de-by"], ids["de-by-m"]}
+    chained = await expand_territories(conn, [ids["de-by"]], TerritoryScope.chain)
+    assert chained == {ids["de"], ids["de-by"], ids["de-by-m"]}
+    assert await expand_territories(conn, [], TerritoryScope.chain) == set()

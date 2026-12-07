@@ -11,6 +11,7 @@ from cadre.exc import Conflict, InvalidWrite, NotFound
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.reconcile import index_position, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
     get_resource,
@@ -21,6 +22,7 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
+from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
 from cadre.model import (
     Account,
@@ -35,10 +37,12 @@ from cadre.model import (
 from cadre.shapes.common import RecordRef
 from cadre.shapes.position import (
     PositionDetail,
+    PositionHit,
     PositionRead,
     PositionWrite,
     SuccessorWrite,
 )
+from cadre.shapes.reconcile import ReconcileQuery
 
 RESOURCE = position_table.name
 
@@ -116,6 +120,7 @@ async def write_position(
         account,
         pick=pick_position_columns,
     )
+    await index_position(conn, row["id"])
     return Position(**row), created
 
 
@@ -140,6 +145,7 @@ async def delete_position(conn: AsyncConnection, position_id: int) -> None:
 async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
     """Merge the positions holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(conn, position_table, refs, check_before=check_merge)
+    await index_position(conn, survivor)
     return Position(**await get_resource(conn, position_table, survivor))
 
 
@@ -149,6 +155,20 @@ async def read_positions(
     """Build read shapes for several positions with one query for their records."""
     records = await records_for(conn, RESOURCE, [p.id for p in positions])
     return [PositionRead.of(p, records[p.id]) for p in positions]
+
+
+async def reconcile_positions(
+    conn: AsyncConnection, query: ReconcileQuery
+) -> tuple[list[PositionHit], int]:
+    """Rank positions against the query; returns one page of hits and the total."""
+    like = None
+    if query.like is not None:
+        like = str(await resolve_ref(conn, RESOURCE, query.like, ("body", "like")))
+    scope = await expand_territories(conn, query.territory, query.territory_scope)
+    rows, scores, total = await reconcile_rows(conn, position_table, query, scope, like)
+    reads = await read_positions(conn, [Position(**row) for row in rows])
+    hits = [PositionHit(**r.model_dump(), score=scores[str(r.id)]) for r in reads]
+    return hits, total
 
 
 async def read_position(conn: AsyncConnection, position: Position) -> PositionDetail:

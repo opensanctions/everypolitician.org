@@ -1,7 +1,7 @@
 ---
 description: Conventions of the HTTP API as built — addressing by id, record key or code, write semantics, pagination and filters, the error body — and the questions still open.
-date: 2026-12-06
-tags: [api, http, records, errors, pagination, territory, body, position, regime, rule, position_type, body_type]
+date: 2026-12-07
+tags: [api, http, records, errors, pagination, territory, body, position, regime, rule, position_type, body_type, reconcile]
 ---
 
 # API
@@ -190,6 +190,22 @@ Persons
   when a write leaves it empty; a create with neither a label nor such a fact is
   refused. Persons are record-addressed like positions; suppression is not built yet.
 - No filters yet.
+
+Reconcile
+
+- `POST /<resources>/_reconcile` ranks the resources of one type against a query, on
+  territories, bodies, positions, persons, body types and position types. The body
+  carries `names` (free text, each folded into prefix terms), `match` (`any`, the
+  default, or `all`), `territory` (ids, a hard filter), `territory_scope` (`below`,
+  the default, or `chain`), `adjacent` (`resource:id` strings that boost the rank),
+  `like` (a record, or a code for the reference resources, whose own names and
+  neighbours become the query and which is left out of the answer), `limit` and
+  `offset`. The reference resources take no `territory` and no `adjacent`.
+- The answer is a page in rank order, ties by key, each hit the resource's list shape
+  plus `score`; `total` counts every match. 400 on `names` when there is nothing to
+  search for, 404 on `like` when nothing holds the record or code. The rules of the
+  ranking are in `reconcile.md`.
+- Reconcile needs the resource's read permission, which anonymous callers hold.
 
 Tenures
 

@@ -9,8 +9,9 @@ from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import body as logic
 from cadre.model import body_table
-from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
+from cadre.shapes.body import BodyDetail, BodyHit, BodyRead, BodyWrite
 from cadre.shapes.common import MergeWrite, Page
+from cadre.shapes.reconcile import ReconcileQuery
 
 BODY_READ = requires(Resource.body, Action.read)
 BODY_WRITE = requires(Resource.body, Action.write)
@@ -54,6 +55,16 @@ async def merge_bodies(conn: ConnDep, data: MergeWrite) -> BodyDetail:
     body = await logic.merge_bodies(conn, data.records)
     await conn.commit()
     return await logic.read_body(conn, body)
+
+
+@router.post(
+    "/_reconcile",
+    summary="Find bodies matching names and context",
+    dependencies=[BODY_READ],
+)
+async def reconcile_bodies(conn: ConnDep, query: ReconcileQuery) -> Page[BodyHit]:
+    results, total = await logic.reconcile_bodies(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @router.get("/{body_id}", summary="Get a body by id", dependencies=[BODY_READ])

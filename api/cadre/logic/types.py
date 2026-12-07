@@ -4,6 +4,11 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic import coded
+from cadre.logic.reconcile import (
+    index_body_type,
+    index_position_type,
+    reconcile_coded_rows,
+)
 from cadre.model import (
     BodyType,
     PositionType,
@@ -12,7 +17,13 @@ from cadre.model import (
     position_type_table,
     rule_table,
 )
-from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
+from cadre.shapes.reconcile import CodedReconcileQuery
+from cadre.shapes.types import (
+    BodyTypeHit,
+    BodyTypeWrite,
+    PositionTypeHit,
+    PositionTypeWrite,
+)
 
 
 async def get_body_type(conn: AsyncConnection, code: str) -> BodyType:
@@ -33,7 +44,16 @@ async def write_body_type(
     creating = not await coded.exists(conn, body_type_table, code)
     columns = data.given(creating)
     row, created = await coded.upsert(conn, body_type_table, code, columns)
+    await index_body_type(conn, code)
     return BodyType(**row), created
+
+
+async def reconcile_body_types(
+    conn: AsyncConnection, query: CodedReconcileQuery
+) -> tuple[list[BodyTypeHit], int]:
+    """Rank body types against the query; returns one page of hits and the total."""
+    rows, scores, total = await reconcile_coded_rows(conn, body_type_table, query)
+    return [BodyTypeHit(**row, score=scores[row["code"]]) for row in rows], total
 
 
 async def delete_body_type(conn: AsyncConnection, code: str) -> None:
@@ -83,7 +103,17 @@ async def write_position_type(
     columns = data.given(creating)
     await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
     row, created = await coded.upsert(conn, position_type_table, code, columns)
+    await index_position_type(conn, code)
     return PositionType(**row), created
+
+
+async def reconcile_position_types(
+    conn: AsyncConnection, query: CodedReconcileQuery
+) -> tuple[list[PositionTypeHit], int]:
+    """Rank position types against the query; returns one page of hits and the total."""
+    rows, scores, total = await reconcile_coded_rows(conn, position_type_table, query)
+    hits = [PositionTypeHit(**row, score=scores[row["code"]]) for row in rows]
+    return hits, total
 
 
 async def delete_position_type(conn: AsyncConnection, code: str) -> None:

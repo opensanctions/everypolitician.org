@@ -20,6 +20,7 @@ from cadre.logic import dates
 from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, merge_resources, resolve_target
 from cadre.logic.person import birth_and_death_dates
+from cadre.logic.reconcile import index_person
 from cadre.logic.record import (
     delete_resource,
     get_resource,
@@ -181,11 +182,16 @@ async def write_tenure(
 ) -> tuple[Tenure, bool]:
     """Create or update the tenure holding a record; returns it and whether created.
 
-    Each end given must name a record of an existing person or position.
+    Each end given must name a record of an existing person or position. The
+    persons the tenure names before and after the write are reindexed, since the
+    tenure is what links them to their positions.
     """
     existing_id = await resolve_target(
         conn, tenure_table, namespace, key, data.same_as, check_before=check_merge
     )
+    holders: set[int] = set()
+    if existing_id is not None:
+        holders.update(await holders_of(conn, existing_id))
     columns = data.given(creating=existing_id is None)
     person_id = await store_ends(conn, columns)
     died: str | None = None
@@ -210,8 +216,18 @@ async def write_tenure(
     if created:
         folded = await fold_tenure(conn, tenure)
         if folded is not None:
-            return folded, False
+            tenure, created = folded, False
+    holders.update(await holders_of(conn, tenure.id))
+    for holder in sorted(holders):
+        await index_person(conn, holder)
     return tenure, created
+
+
+async def holders_of(conn: AsyncConnection, tenure_id: int) -> set[int]:
+    """Return the id of the person a tenure names, as a set of none or one."""
+    tenure = await get_tenure(conn, tenure_id)
+    person_id, _ = (await resolve_ends(conn, [tenure]))[tenure.id]
+    return set() if person_id is None else {person_id}
 
 
 async def fold_tenure(conn: AsyncConnection, tenure: Tenure) -> Tenure | None:
@@ -368,7 +384,11 @@ async def store_ends(conn: AsyncConnection, columns: dict[str, Any]) -> int | No
 
 
 async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
+    """Delete a tenure and reindex the person it linked to a position."""
+    holders = await holders_of(conn, tenure_id)
     await delete_resource(conn, tenure_table, tenure_id)
+    for holder in sorted(holders):
+        await index_person(conn, holder)
 
 
 async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:

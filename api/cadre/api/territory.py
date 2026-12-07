@@ -8,7 +8,13 @@ from cadre.db import ConnDep
 from cadre.logic import territory as logic
 from cadre.model import territory_table
 from cadre.shapes.common import MergeWrite, Page
-from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
+from cadre.shapes.reconcile import ReconcileQuery
+from cadre.shapes.territory import (
+    TerritoryDetail,
+    TerritoryHit,
+    TerritoryRead,
+    TerritoryWrite,
+)
 
 TERRITORY_READ = requires(Resource.territory, Action.read)
 TERRITORY_WRITE = requires(Resource.territory, Action.write)
@@ -34,6 +40,18 @@ async def merge_territories(conn: ConnDep, data: MergeWrite) -> TerritoryDetail:
     territory = await logic.merge_territories(conn, data.records)
     await conn.commit()
     return await logic.read_territory(conn, territory)
+
+
+@router.post(
+    "/_reconcile",
+    summary="Find territories matching names and context",
+    dependencies=[TERRITORY_READ],
+)
+async def reconcile_territories(
+    conn: ConnDep, query: ReconcileQuery
+) -> Page[TerritoryHit]:
+    results, total = await logic.reconcile_territories(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @router.get(

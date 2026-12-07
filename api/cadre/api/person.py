@@ -8,7 +8,8 @@ from cadre.db import ConnDep
 from cadre.logic import person as logic
 from cadre.model import person_table
 from cadre.shapes.common import MergeWrite, Page
-from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
+from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
+from cadre.shapes.reconcile import ReconcileQuery
 
 PERSON_READ = requires(Resource.person, Action.read)
 PERSON_WRITE = requires(Resource.person, Action.write)
@@ -34,6 +35,16 @@ async def merge_persons(conn: ConnDep, data: MergeWrite) -> PersonDetail:
     person = await logic.merge_persons(conn, data.records)
     await conn.commit()
     return await logic.read_person(conn, person)
+
+
+@router.post(
+    "/_reconcile",
+    summary="Find persons matching names and context",
+    dependencies=[PERSON_READ],
+)
+async def reconcile_persons(conn: ConnDep, query: ReconcileQuery) -> Page[PersonHit]:
+    results, total = await logic.reconcile_persons(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])

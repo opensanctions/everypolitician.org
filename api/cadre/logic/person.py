@@ -12,13 +12,16 @@ from cadre.exc import InvalidWrite
 from cadre.logic import dates
 from cadre.logic.fact import facts_of, record_join, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.reconcile import index_person, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
     get_resource,
     get_resource_by_key,
     page_resources,
     records_for,
+    resolve_ref,
 )
+from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
 from cadre.model import (
     Account,
@@ -29,7 +32,8 @@ from cadre.model import (
     record_table,
 )
 from cadre.shapes.common import RecordRef
-from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
+from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
+from cadre.shapes.reconcile import ReconcileQuery
 
 RESOURCE = person_table.name
 
@@ -71,6 +75,7 @@ async def write_person(
         account,
         pick=pick_person_columns,
     )
+    await index_person(conn, row["id"])
     return Person(**row), created
 
 
@@ -136,6 +141,7 @@ async def delete_person(conn: AsyncConnection, person_id: int) -> None:
 async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:
     """Merge the persons holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(conn, person_table, refs)
+    await index_person(conn, survivor)
     return Person(**await get_resource(conn, person_table, survivor))
 
 
@@ -145,6 +151,19 @@ async def read_persons(
     """Build read shapes for several persons with one query for their records."""
     records = await records_for(conn, RESOURCE, [p.id for p in persons])
     return [PersonRead.of(p, records[p.id]) for p in persons]
+
+
+async def reconcile_persons(
+    conn: AsyncConnection, query: ReconcileQuery
+) -> tuple[list[PersonHit], int]:
+    """Rank persons against the query; returns one page of hits and the total."""
+    like = None
+    if query.like is not None:
+        like = str(await resolve_ref(conn, RESOURCE, query.like, ("body", "like")))
+    scope = await expand_territories(conn, query.territory, query.territory_scope)
+    rows, scores, total = await reconcile_rows(conn, person_table, query, scope, like)
+    reads = await read_persons(conn, [Person(**row) for row in rows])
+    return [PersonHit(**r.model_dump(), score=scores[str(r.id)]) for r in reads], total
 
 
 async def read_person(conn: AsyncConnection, person: Person) -> PersonDetail:

@@ -12,20 +12,30 @@ from cadet.errors import raise_for_response
 from cadet.shapes import (
     Body,
     BodyDetail,
+    BodyHit,
     BodyType,
+    BodyTypeHit,
+    Match,
+    Page,
     Person,
     PersonDetail,
+    PersonHit,
     Position,
     PositionDetail,
+    PositionHit,
     PositionType,
+    PositionTypeHit,
     RecordRef,
     Regime,
     Rule,
+    Shape,
     Tenure,
     TenureDetail,
     TenureStatus,
     Territory,
     TerritoryDetail,
+    TerritoryHit,
+    TerritoryScope,
 )
 
 DEFAULT_URL = "https://api.everypolitician.org"
@@ -54,6 +64,20 @@ def territory_path(ref: int | str | RecordRef) -> str:
 def filters(**values: Filter) -> Params:
     """Return the list filters given, each a query parameter that may repeat."""
     return {name: value for name, value in values.items() if value is not None}
+
+
+def reconcile_query(
+    names: list[str] | None,
+    match: Match,
+    limit: int,
+    offset: int,
+    **context: Any,
+) -> dict[str, Any]:
+    """Build the body of a reconcile query, leaving out the context not given."""
+    query = {"names": names or [], "match": match, "limit": limit, "offset": offset}
+    query.update({name: value for name, value in context.items() if value is not None})
+    body: dict[str, Any] = to_jsonable_python(query)
+    return body
 
 
 class CadreClient:
@@ -193,6 +217,157 @@ class CadreClient:
             offset += limit
             if offset >= page["total"]:
                 return
+
+    def reconcile[T: Shape](
+        self, resource: str, shape: type[T], query: dict[str, Any]
+    ) -> Page[T]:
+        """Post a reconcile query for one resource type and read the page of hits.
+
+        Reconciliation ranks candidates; it does not decide. A job reads the hits and
+        decides for itself, by rule, model or person, whether one is the thing it has.
+        The `reconcile_<resource>` methods build the query.
+        """
+        page = self.post(f"{resource}/_reconcile", query).json()
+        return Page(
+            results=[shape.model_validate(item) for item in page["results"]],
+            total=page["total"],
+            limit=page["limit"],
+            offset=page["offset"],
+        )
+
+    def reconcile_persons(
+        self,
+        names: list[str] | None = None,
+        *,
+        territory: list[int] | None = None,
+        territory_scope: TerritoryScope = TerritoryScope.below,
+        adjacent: list[str] | None = None,
+        like: RecordRef | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[PersonHit]:
+        """Rank persons by name, within territories, boosted by positions they hold.
+
+        `adjacent` names neighbours as `resource:id`, such as `position:12` for a
+        position the person is known to hold; resolve a record to its id first.
+        `like` finds the doubles of an existing person and leaves it out.
+        """
+        query = reconcile_query(
+            names,
+            match,
+            limit,
+            offset,
+            territory=territory,
+            territory_scope=territory_scope,
+            adjacent=adjacent,
+            like=like,
+        )
+        return self.reconcile("persons", PersonHit, query)
+
+    def reconcile_bodies(
+        self,
+        names: list[str] | None = None,
+        *,
+        territory: list[int] | None = None,
+        territory_scope: TerritoryScope = TerritoryScope.below,
+        adjacent: list[str] | None = None,
+        like: RecordRef | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[BodyHit]:
+        """Rank bodies by name, within territories, boosted by parent, type or positions."""
+        query = reconcile_query(
+            names,
+            match,
+            limit,
+            offset,
+            territory=territory,
+            territory_scope=territory_scope,
+            adjacent=adjacent,
+            like=like,
+        )
+        return self.reconcile("bodies", BodyHit, query)
+
+    def reconcile_positions(
+        self,
+        names: list[str] | None = None,
+        *,
+        territory: list[int] | None = None,
+        territory_scope: TerritoryScope = TerritoryScope.below,
+        adjacent: list[str] | None = None,
+        like: RecordRef | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[PositionHit]:
+        """Rank positions by name, within territories, boosted by body or type."""
+        query = reconcile_query(
+            names,
+            match,
+            limit,
+            offset,
+            territory=territory,
+            territory_scope=territory_scope,
+            adjacent=adjacent,
+            like=like,
+        )
+        return self.reconcile("positions", PositionHit, query)
+
+    def reconcile_territories(
+        self,
+        names: list[str] | None = None,
+        *,
+        territory: list[int] | None = None,
+        territory_scope: TerritoryScope = TerritoryScope.below,
+        adjacent: list[str] | None = None,
+        like: RecordRef | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[TerritoryHit]:
+        """Rank territories by name or code, within territories, boosted by parent."""
+        query = reconcile_query(
+            names,
+            match,
+            limit,
+            offset,
+            territory=territory,
+            territory_scope=territory_scope,
+            adjacent=adjacent,
+            like=like,
+        )
+        return self.reconcile("territories", TerritoryHit, query)
+
+    def reconcile_body_types(
+        self,
+        names: list[str] | None = None,
+        *,
+        like: str | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[BodyTypeHit]:
+        """Rank body types by label, code, examples and description."""
+        query = reconcile_query(names, match, limit, offset, like=like)
+        return self.reconcile("body-types", BodyTypeHit, query)
+
+    def reconcile_position_types(
+        self,
+        names: list[str] | None = None,
+        *,
+        like: str | None = None,
+        match: Match = Match.any,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Page[PositionTypeHit]:
+        """Rank position types by label, code, examples and description.
+
+        The input of alignment: a position's names against the types.
+        """
+        query = reconcile_query(names, match, limit, offset, like=like)
+        return self.reconcile("position-types", PositionTypeHit, query)
 
     def get_person(self, ref: int | RecordRef) -> PersonDetail:
         """Read a person by id or by any of their records, with their live facts."""

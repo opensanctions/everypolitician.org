@@ -68,8 +68,10 @@ the OpenSanctions PEP datasets.
 Early and moving fast. Built: territories, regimes and rules, body and position types,
 bodies, positions, people, tenures, facts and records, merging, accounts and roles.
 Jobs: `territory_base` (rigour's territory set), `regime_data` (the YAML in
-`data/`) and `mysociety_ep` (EveryPolitician's legislators, read from GitHub). Not yet built: exposure, reconcile, the export and the admin UI. The build
-order is in `docs/roadmap.md`.
+`data/`) and `mysociety_ep` (EveryPolitician's legislators, read from GitHub).
+Reconcile ranks candidates of one type against names, territories and neighbours.
+Not yet built: exposure, the export and the admin UI. The build order is in
+`docs/roadmap.md`.
 
 ## Running it
 
@@ -119,7 +121,7 @@ is still open:
 - `spec.md`: what the API does and the principles it follows
 - `model.md`: the domain model, resource by resource
 - `identity.md`, `facts.md`, `tenures.md`: records and merging, facts, tenure identity
-- `exposure.md`, `reconcile.md`: the logic still to build
+- `exposure.md`: the logic still to build; `reconcile.md`: the candidate lookup
 - `logic.md`, `api.md`, `security.md`, `stack.md`, `ui.md`: how it is built
 - `jobs.md`, `roadmap.md`: the jobs that write to it, and the build order
 

@@ -1,7 +1,7 @@
 ---
 description: Early draft of the domain model, resource by resource — columns hold what the rules query on, facts hold the rest.
-date: 2026-12-06
-tags: [model, schema, territory, regime, rule, position, body, person, tenure, fact]
+date: 2026-12-07
+tags: [model, schema, territory, regime, rule, position, body, person, tenure, fact, reconcile]
 ---
 
 # Model
@@ -287,6 +287,18 @@ turns them into statements. Rules and open questions in `facts.md`.
     checked_by - fk account
     deleted_at - ts, a claim never changes: a replacement sets deleted_at and inserts
                  a new fact
+
+### reconcile
+
+One row per live resource of every reconcilable type, derived from the resource, its
+facts, its records and its neighbours; see `reconcile.md`. Never written by a job.
+
+    resource - resource name
+    key - text, the id, or the code for the reference resources; pk with resource
+    text - tsvector, GIN
+    territory_ids - int[], GIN, the resource's own territories
+    adjacent - text[], GIN, neighbours as resource:id
+    indexed_at - ts
 
 ### audit_log
 

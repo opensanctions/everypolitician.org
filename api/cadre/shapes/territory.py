@@ -37,3 +37,9 @@ class TerritoryDetail(TerritoryRead):
     """A territory with its live facts, as single reads and writes answer."""
 
     facts: FactsRead
+
+
+class TerritoryHit(TerritoryRead):
+    """A territory as a reconcile query answers it, with its rank."""
+
+    score: float

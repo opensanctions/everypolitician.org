@@ -8,7 +8,13 @@ from cadre.db import ConnDep
 from cadre.logic import types as logic
 from cadre.model import BodyType, PositionType
 from cadre.shapes.common import Page
-from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
+from cadre.shapes.reconcile import CodedReconcileQuery
+from cadre.shapes.types import (
+    BodyTypeHit,
+    BodyTypeWrite,
+    PositionTypeHit,
+    PositionTypeWrite,
+)
 
 BODY_TYPE_READ = requires(Resource.body_type, Action.read)
 BODY_TYPE_WRITE = requires(Resource.body_type, Action.write)
@@ -25,6 +31,18 @@ async def list_body_types(
 ) -> Page[BodyType]:
     results, total = await logic.list_body_types(conn, limit, offset)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@body_type_router.post(
+    "/_reconcile",
+    summary="Find body types matching names and context",
+    dependencies=[BODY_TYPE_READ],
+)
+async def reconcile_body_types(
+    conn: ConnDep, query: CodedReconcileQuery
+) -> Page[BodyTypeHit]:
+    results, total = await logic.reconcile_body_types(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @body_type_router.get(
@@ -79,6 +97,18 @@ async def list_position_types(
         conn, limit, offset, rules=rule, regimes=regime
     )
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@position_type_router.post(
+    "/_reconcile",
+    summary="Find position types matching names and context",
+    dependencies=[POSITION_TYPE_READ],
+)
+async def reconcile_position_types(
+    conn: ConnDep, query: CodedReconcileQuery
+) -> Page[PositionTypeHit]:
+    results, total = await logic.reconcile_position_types(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @position_type_router.get(

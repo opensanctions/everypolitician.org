@@ -41,3 +41,9 @@ class BodyDetail(BodyRead):
     """A body with its live facts, as single reads and writes answer."""
 
     facts: FactsRead
+
+
+class BodyHit(BodyRead):
+    """A body as a reconcile query answers it, with its rank."""
+
+    score: float

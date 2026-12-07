@@ -11,17 +11,25 @@ from cadre.exc import Conflict, InvalidWrite
 from cadre.keys import NAMESPACE_RIGOUR
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.reconcile import index_territory, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
     get_resource,
     get_resource_by_key,
     page_resources,
     records_for,
+    resolve_ref,
     resolve_refs,
 )
 from cadre.model import Account, Level, Territory, record_table, territory_table
 from cadre.shapes.common import RecordRef
-from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
+from cadre.shapes.reconcile import ReconcileQuery, TerritoryScope
+from cadre.shapes.territory import (
+    TerritoryDetail,
+    TerritoryHit,
+    TerritoryRead,
+    TerritoryWrite,
+)
 
 RESOURCE = territory_table.name
 # From the widest level down; a territory's level is never above its parent's.
@@ -97,6 +105,7 @@ async def write_territory(
     fault = await find_hierarchy_fault(conn, row["id"])
     if fault is not None:
         raise InvalidWrite(fault.message, loc=("body", fault.field))
+    await index_territory(conn, row["id"])
     return Territory(**row), created
 
 
@@ -180,6 +189,22 @@ async def read_territories(
     return [TerritoryRead.of(t, records[t.id]) for t in territories]
 
 
+async def reconcile_territories(
+    conn: AsyncConnection, query: ReconcileQuery
+) -> tuple[list[TerritoryHit], int]:
+    """Rank territories against the query; returns one page of hits and the total."""
+    like = None
+    if query.like is not None:
+        like = str(await resolve_ref(conn, RESOURCE, query.like, ("body", "like")))
+    scope = await expand_territories(conn, query.territory, query.territory_scope)
+    rows, scores, total = await reconcile_rows(
+        conn, territory_table, query, scope, like
+    )
+    reads = await read_territories(conn, [Territory(**row) for row in rows])
+    hits = [TerritoryHit(**r.model_dump(), score=scores[str(r.id)]) for r in reads]
+    return hits, total
+
+
 async def read_territory(
     conn: AsyncConnection, territory: Territory
 ) -> TerritoryDetail:
@@ -206,6 +231,7 @@ async def merge_territories(
         check_after=check_merged_survivor,
         never_filled=NULL_MEANS_ROOT,
     )
+    await index_territory(conn, survivor)
     return Territory(**await get_resource(conn, territory_table, survivor))
 
 
@@ -249,6 +275,28 @@ async def territories_above(conn: AsyncConnection, territory_id: int) -> set[int
     )
     up = up.union(step)
     return set((await conn.scalars(select(up.c.parent_id))).all())
+
+
+async def territories_below(conn: AsyncConnection, territory_id: int) -> set[int]:
+    """Return the ids of every territory below one in the hierarchy, in one query."""
+    table = territory_table
+    first = select(table.c.id).where(table.c.parent_id == territory_id)
+    down = first.cte(recursive=True)
+    step = select(table.c.id).where(table.c.parent_id == down.c.id)
+    down = down.union(step)
+    return set((await conn.scalars(select(down.c.id))).all())
+
+
+async def expand_territories(
+    conn: AsyncConnection, territory_ids: Sequence[int], scope: TerritoryScope
+) -> set[int]:
+    """Widen query territories along the hierarchy, as far as the scope says."""
+    expanded = set(territory_ids)
+    for territory_id in territory_ids:
+        expanded |= await territories_below(conn, territory_id)
+        if scope == TerritoryScope.chain:
+            expanded |= await territories_above(conn, territory_id)
+    return expanded
 
 
 async def check_parent_not_below(

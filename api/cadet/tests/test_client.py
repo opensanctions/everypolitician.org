@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from httpx2 import MockTransport
 
@@ -178,4 +180,38 @@ def test_write_bodies_are_sent_as_plain_json(client: CadreClient) -> None:
         "level": "regional",
         "parent": {"namespace": "rigour", "key": "de"},
         "same_as": [{"namespace": "wikidata", "key": "Q985"}],
+    }
+
+
+def test_reconcile_posts_the_query_and_reads_the_page(
+    client: CadreClient, api: FakeApi
+) -> None:
+    page = client.reconcile_persons(
+        ["Olaf Scholz"],
+        territory=[1],
+        adjacent=["position:1"],
+        like=client.ref("wikidata", "Q24456217"),
+        limit=5,
+    )
+    assert page.total == 1 and page.limit == 5 and page.offset == 0
+    assert page.results[0].label == "Kathrin Rösel" and page.results[0].score == 1.5
+    assert api.requests[-1].url.path == "/api/1/persons/_reconcile"
+    assert json.loads(api.requests[-1].content) == {
+        "names": ["Olaf Scholz"],
+        "match": "any",
+        "territory": [1],
+        "territory_scope": "below",
+        "adjacent": ["position:1"],
+        "like": {"namespace": "wikidata", "key": "Q24456217"},
+        "limit": 5,
+        "offset": 0,
+    }
+    types = client.reconcile_position_types(like="central_bank.board")
+    assert types.results[0].code == "central_bank.board"
+    assert json.loads(api.requests[-1].content) == {
+        "names": [],
+        "match": "any",
+        "like": "central_bank.board",
+        "limit": 100,
+        "offset": 0,
     }

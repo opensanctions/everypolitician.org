@@ -38,6 +38,9 @@ built is recorded in the code.
 - Logic builds on rigour. `rigour.dates` compares partial dates as the intervals they
   describe. Territories use cadre's own table first and fall back to rigour's data and
   functions; `territories_intersect` shows the kind of richer semantics on offer.
+- The reconcile index is derived state like the picked columns: a write refreshes the
+  row of the resource it writes, by an explicit call beside the pick, and `cadre
+  reprocess` refreshes the rows a neighbour's change leaves behind (`reconcile.md`).
 
 ## To build
 
@@ -52,10 +55,6 @@ World version
 - Computation over the policy side is cached with an awaited cache keyed on the world
   version, so one policy write invalidates all of it and instance writes invalidate
   none.
-
-Reconcile index
-
-- The index is updated on write, perhaps in a FastAPI background task (`reconcile.md`).
 
 Tenures
 
@@ -84,7 +83,3 @@ Territories
 
 - Which rigour data cadre draws on beyond codes, such as contested claims.
 
-Reconcile index
-
-- A background task runs after the response and loses its work if it fails: acceptable,
-  or does the update belong in the write transaction?

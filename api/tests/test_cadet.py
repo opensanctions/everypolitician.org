@@ -37,6 +37,12 @@ async def components(client: AsyncClient) -> dict[str, Any]:
         (shapes.PositionDetail, "PositionDetail"),
         (shapes.Tenure, "TenureRead"),
         (shapes.TenureDetail, "TenureDetail"),
+        (shapes.TerritoryHit, "TerritoryHit"),
+        (shapes.BodyHit, "BodyHit"),
+        (shapes.PositionHit, "PositionHit"),
+        (shapes.PersonHit, "PersonHit"),
+        (shapes.BodyTypeHit, "BodyTypeHit"),
+        (shapes.PositionTypeHit, "PositionTypeHit"),
     ],
 )
 async def test_cadet_shapes_have_the_fields_the_api_answers(
@@ -56,6 +62,8 @@ async def test_cadet_shapes_have_the_fields_the_api_answers(
         shapes.Role,
         shapes.Rank,
         shapes.TenureStatus,
+        shapes.Match,
+        shapes.TerritoryScope,
     ],
 )
 async def test_cadet_enums_have_the_values_the_api_answers(

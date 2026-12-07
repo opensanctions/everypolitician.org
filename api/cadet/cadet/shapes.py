@@ -69,6 +69,22 @@ class Rank(StrEnum):
     deprecated = "deprecated"
 
 
+class Match(StrEnum):
+    """How a reconcile query's terms combine: any of them, ranked, or all of them."""
+
+    any = "any"
+    all = "all"
+
+
+class TerritoryScope(StrEnum):
+    """How far a query territory reaches along the hierarchy."""
+
+    # The territory and everything below it.
+    below = "below"
+    # Also everything above it: a regional query reaches national positions.
+    chain = "chain"
+
+
 class RecordRef(Shape):
     """A reference to a resource by one of its records: a namespace and a key.
 
@@ -338,3 +354,29 @@ class Tenure(Shape):
 
 class TenureDetail(Tenure):
     facts: FactsRead
+
+
+class TerritoryHit(Territory):
+    """A territory as a reconcile query answers it, with its rank."""
+
+    score: float
+
+
+class BodyTypeHit(BodyType):
+    score: float
+
+
+class PositionTypeHit(PositionType):
+    score: float
+
+
+class PersonHit(Person):
+    score: float
+
+
+class BodyHit(Body):
+    score: float
+
+
+class PositionHit(Position):
+    score: float

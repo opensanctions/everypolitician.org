@@ -5,7 +5,7 @@ from typing import Annotated
 from followthemoney.types import registry
 from pydantic import AfterValidator, Field
 
-from cadre.model import Role
+from cadre.model import BodyType, PositionType, Role
 from cadre.shapes.common import WriteModel
 
 
@@ -36,3 +36,15 @@ class PositionTypeWrite(WriteModel):
     description: str | None = None
     topics: list[Topic] | None = Field(default_factory=list)
     examples: list[str] | None = Field(default_factory=list)
+
+
+class BodyTypeHit(BodyType):
+    """A body type as a reconcile query answers it, with its rank."""
+
+    score: float
+
+
+class PositionTypeHit(PositionType):
+    """A position type as a reconcile query answers it, with its rank."""
+
+    score: float

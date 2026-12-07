@@ -12,10 +12,12 @@ from cadre.model import PositionSuccessor, position_table
 from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.position import (
     PositionDetail,
+    PositionHit,
     PositionRead,
     PositionWrite,
     SuccessorWrite,
 )
+from cadre.shapes.reconcile import ReconcileQuery
 
 POSITION_READ = requires(Resource.position, Action.read)
 POSITION_WRITE = requires(Resource.position, Action.write)
@@ -63,6 +65,18 @@ async def merge_positions(conn: ConnDep, data: MergeWrite) -> PositionDetail:
     position = await logic.merge_positions(conn, data.records)
     await conn.commit()
     return await logic.read_position(conn, position)
+
+
+@router.post(
+    "/_reconcile",
+    summary="Find positions matching names and context",
+    dependencies=[POSITION_READ],
+)
+async def reconcile_positions(
+    conn: ConnDep, query: ReconcileQuery
+) -> Page[PositionHit]:
+    results, total = await logic.reconcile_positions(conn, query)
+    return Page(results=results, total=total, limit=query.limit, offset=query.offset)
 
 
 @router.get(

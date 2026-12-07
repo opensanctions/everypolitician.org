@@ -22,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
+from cadre.model import reconcile_table
 from cadre.shapes.common import WriteModel
 
 
@@ -141,6 +142,15 @@ async def remove(conn: AsyncConnection, table: Table, code: str) -> None:
     await fetch(conn, table, code)
     await check_unreferenced(conn, table, code)
     await conn.execute(delete(table).where(table.c.code == code))
+    await drop_index_row(conn, table.name, code)
+
+
+async def drop_index_row(conn: AsyncConnection, resource: str, key: str) -> None:
+    """Delete a resource's reconcile row, a derived row that goes with the resource."""
+    stmt = delete(reconcile_table).where(
+        reconcile_table.c.resource == resource, reconcile_table.c.key == key
+    )
+    await conn.execute(stmt)
 
 
 async def check_unreferenced(conn: AsyncConnection, table: Table, key: Any) -> None:
