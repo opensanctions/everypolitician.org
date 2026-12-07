@@ -80,7 +80,7 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 
 ## Open
 
-- Where it runs.
+- Where it runs. The candidate host is `api.everypolitician.org`.
 - How background work runs, if any. Work queues inside the application are a warning
   sign that it is drifting from an API into a data processing tool.
 - Whether API keys also carry per-resource roles: can this key edit territories, read
