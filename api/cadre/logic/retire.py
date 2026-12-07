@@ -14,7 +14,7 @@ from cadre.logic import fact
 from cadre.logic.body import pick_body_columns
 from cadre.logic.person import pick_person_columns
 from cadre.logic.position import pick_position_columns
-from cadre.logic.tenure import pick_tenure_columns
+from cadre.logic.tenure import repick_tenures
 from cadre.model import body_table, person_table, position_table, tenure_table
 
 
@@ -43,4 +43,4 @@ async def repick_changed(conn: AsyncConnection, changed: dict[str, set[int]]) ->
     persons = sorted(changed.get(person_table.name, set()))
     await fact.repick(conn, person_table, persons, pick_person_columns)
     tenures = sorted(changed.get(tenure_table.name, set()))
-    await fact.repick(conn, tenure_table, tenures, pick_tenure_columns)
+    await repick_tenures(conn, tenures)

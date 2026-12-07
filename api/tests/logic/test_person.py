@@ -3,6 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.person import (
+    LifeDates,
+    birth_and_death_dates,
     delete_person,
     get_person,
     get_person_by_key,
@@ -10,7 +12,7 @@ from cadre.logic.person import (
     read_person,
     write_person,
 )
-from cadre.model import Account
+from cadre.model import Account, Rank
 from cadre.shapes.common import RecordRef
 from cadre.shapes.fact import FactWrite
 from cadre.shapes.person import PersonWrite
@@ -77,6 +79,28 @@ async def test_label_is_picked_from_names_only_when_missing(
     assert person.label == label
     kept, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(), account)
     assert kept.label == label
+
+
+@pytest.mark.asyncio
+async def test_birth_and_death_dates_are_picked_from_facts(
+    conn: AsyncConnection, account: Account
+) -> None:
+    facts = {
+        "birthDate": [
+            FactWrite(value="1958"),
+            FactWrite(value="1958-06-14"),
+            FactWrite(value="1950", rank=Rank.deprecated),
+        ],
+        "deathDate": [FactWrite(value="2031-05"), FactWrite(value="2030")],
+    }
+    dead, _ = await write_person(
+        conn, "wikidata", "Q1", PersonWrite(label="A", facts=facts), account
+    )
+    alive, _ = await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"))
+    assert await birth_and_death_dates(conn, [dead.id, alive.id]) == {
+        dead.id: LifeDates(birth="1958-06-14", death="2030"),
+        alive.id: LifeDates(birth=None, death=None),
+    }
 
 
 @pytest.mark.asyncio

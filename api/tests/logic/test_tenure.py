@@ -19,6 +19,7 @@ from cadre.logic.tenure import (
     get_tenure_by_key,
     list_tenures,
     read_tenure,
+    refresh_tenure_statuses,
     tenure_status_from_dates,
     write_tenure,
 )
@@ -165,6 +166,16 @@ NOW = datetime(2026, 6, 1, tzinfo=UTC)
             TenureStatus.ended,
         ),
         ({}, TenureStatus.current, TenureStatus.current),
+        (
+            {"end_date": "2027", "died": "2026-03"},
+            TenureStatus.current,
+            TenureStatus.ended,
+        ),
+        (
+            {"end_date": "2027", "died": "2030"},
+            TenureStatus.unknown,
+            TenureStatus.current,
+        ),
     ],
     ids=[
         "no dates",
@@ -177,13 +188,60 @@ NOW = datetime(2026, 6, 1, tzinfo=UTC)
         "term runs on, unknown kept",
         "not yet started",
         "never back to unknown",
+        "holder died",
+        "death to come ignored",
     ],
 )
 def test_status_follows_dates_without_falling_back_to_unknown(
     picked: dict[str, str], stored: TenureStatus, status: TenureStatus
 ) -> None:
     columns = {"start_date": None, "end_date": None, "term_end": None, **picked}
-    assert tenure_status_from_dates(columns, stored, NOW) == status
+    died = picked.get("died")
+    assert tenure_status_from_dates(columns, stored, NOW, died) == status
+
+
+@pytest.mark.asyncio
+async def test_status_ends_with_the_holders_death(
+    conn: AsyncConnection, ends: None, account: Account
+) -> None:
+    data = tenure("Q10", "Q1", facts=dates(endDate="2099"))
+    written, _ = await write_tenure(conn, "test", "T1", data, account)
+    assert written.status == TenureStatus.current
+    died = PersonWrite(facts=dates(deathDate="2025-02"))
+    await write_person(conn, "wikidata", "Q10", died, account)
+    rewritten, _ = await write_tenure(conn, "test", "T1", TenureWrite(), account)
+    assert rewritten.status == TenureStatus.ended
+    data = tenure("Q10", "Q2", facts=dates(endDate="2099"))
+    created, _ = await write_tenure(conn, "test", "T2", data, account)
+    assert created.status == TenureStatus.ended
+
+
+@pytest.mark.asyncio
+async def test_sweep_moves_statuses_the_clock_has_passed(
+    conn: AsyncConnection, ends: None, account: Account
+) -> None:
+    for key, person, end in [("T1", "Q10", "2099"), ("T2", "Q11", "2150")]:
+        data = tenure(person, "Q1", facts=dates(endDate=end))
+        await write_tenure(conn, "test", key, data, account)
+    data = tenure("Q11", "Q2", facts=dates(endDate="2150"))
+    await write_tenure(conn, "test", "T3", data, account)
+    await write_tenure(conn, "test", "T4", tenure("Q10", "Q2", status="ended"))
+    await conn.commit()
+    before = await get_tenure_by_key(conn, "test", "T1")
+    assert before.status == TenureStatus.current
+    now = datetime(2100, 1, 1, tzinfo=UTC)
+    assert await refresh_tenure_statuses(conn, now) == 1
+    after = await get_tenure_by_key(conn, "test", "T1")
+    assert after.status == TenureStatus.ended
+    assert after.changed_at > before.changed_at
+    assert (await get_tenure_by_key(conn, "test", "T2")).status == TenureStatus.current
+    died = PersonWrite(facts=dates(deathDate="2099"))
+    await write_person(conn, "wikidata", "Q11", died, account)
+    assert await refresh_tenure_statuses(conn, now) == 2
+    for key in ("T2", "T3", "T4"):
+        swept = await get_tenure_by_key(conn, "test", key)
+        assert swept.status == TenureStatus.ended
+    assert await refresh_tenure_statuses(conn, now) == 0
 
 
 @pytest.mark.asyncio

@@ -1,13 +1,16 @@
 """Persons: reading, writing, merging and deleting them by record key."""
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from rigour.langs import LangStr
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite
-from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic import dates
+from cadre.logic.fact import facts_of, record_join, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.record import (
     delete_resource,
@@ -17,7 +20,14 @@ from cadre.logic.record import (
     records_for,
 )
 from cadre.logic.text import pick_label
-from cadre.model import Account, Person, person_table
+from cadre.model import (
+    Account,
+    Person,
+    Rank,
+    fact_table,
+    person_table,
+    record_table,
+)
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonDetail, PersonRead, PersonWrite
 
@@ -79,6 +89,43 @@ def pick_person_columns(
         msg = "A person needs a label, or a name or alias fact to pick one from"
         raise InvalidWrite(msg, loc=("body", "label"))
     return {"label": label}
+
+
+class LifeDates(NamedTuple):
+    birth: str | None
+    death: str | None
+
+
+async def birth_and_death_dates(
+    conn: AsyncConnection, person_ids: Sequence[int]
+) -> dict[int, LifeDates]:
+    """Return the birth and death dates of persons, picked from their facts.
+
+    For logic that turns on a person's age or death, such as a tenure's status. Each
+    date is the earliest of the most precise values, so of two death dates the one
+    that ends a tenure sooner wins. Every id asked for is in the result.
+    """
+    stmt = (
+        select(record_table.c.resource_id, fact_table.c.property, fact_table.c.value)
+        .join(record_table, record_join())
+        .where(
+            record_table.c.resource == RESOURCE,
+            record_table.c.resource_id.in_(person_ids),
+            fact_table.c.property.in_(["birthDate", "deathDate"]),
+            fact_table.c.rank != Rank.deprecated.value,
+            fact_table.c.deleted_at.is_(None),
+        )
+    )
+    values: dict[tuple[int, str], list[str]] = defaultdict(list)
+    for row in await conn.execute(stmt):
+        values[(row.resource_id, row.property)].append(row.value)
+    return {
+        person_id: LifeDates(
+            birth=dates.earliest(values[(person_id, "birthDate")]),
+            death=dates.earliest(values[(person_id, "deathDate")]),
+        )
+        for person_id in person_ids
+    }
 
 
 async def delete_person(conn: AsyncConnection, person_id: int) -> None:
