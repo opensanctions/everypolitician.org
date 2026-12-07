@@ -107,7 +107,7 @@ async def write_tenure(
     Each end given must name a record of an existing person or position.
     """
     existing_id = await resolve_target(
-        conn, tenure_table, namespace, key, data.same_as, check_merge
+        conn, tenure_table, namespace, key, data.same_as, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)
     await store_ends(conn, columns)
@@ -141,7 +141,7 @@ async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
 
 async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:
     """Merge the tenures holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, tenure_table, refs, check_merge)
+    survivor = await merge_by_refs(conn, tenure_table, refs, check_before=check_merge)
     return Tenure(**await get_resource(conn, tenure_table, survivor))
 
 

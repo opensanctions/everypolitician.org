@@ -230,13 +230,16 @@ async def test_write_changes_only_the_given_fields(conn: AsyncConnection) -> Non
 
 
 @pytest.mark.parametrize(
-    ("namespace", "key", "parent", "rooted"),
+    ("namespace", "key", "parent", "level", "fits"),
     [
-        ("wikidata", "Q1", None, False),
-        ("wikidata", "Q1", ref("rigour", "de"), True),
-        ("wikidata", "Q1", ref("wikidata", "Q2"), True),
-        ("rigour", "atlantis", None, False),
-        ("rigour", "fr", None, True),
+        ("wikidata", "Q1", None, Level.regional, False),
+        ("wikidata", "Q1", ref("rigour", "de"), Level.regional, True),
+        ("wikidata", "Q1", ref("wikidata", "Q2"), Level.municipal, True),
+        ("rigour", "atlantis", None, Level.national, False),
+        ("rigour", "fr", None, Level.national, True),
+        ("wikidata", "Q1", ref("rigour", "de"), Level.national, True),
+        ("wikidata", "Q1", ref("rigour", "de"), Level.municipal, True),
+        ("wikidata", "Q1", ref("wikidata", "Q2"), Level.national, False),
     ],
     ids=[
         "no parent",
@@ -244,26 +247,41 @@ async def test_write_changes_only_the_given_fields(conn: AsyncConnection) -> Non
         "rigour grandparent",
         "unknown to rigour",
         "root",
+        "same level as parent",
+        "level skipped",
+        "above parent",
     ],
 )
 @pytest.mark.asyncio
-async def test_every_chain_ends_in_a_rigour_territory(
+async def test_every_territory_fits_its_place_in_the_hierarchy(
     conn: AsyncConnection,
     namespace: str,
     key: str,
     parent: RecordRef | None,
-    rooted: bool,
+    level: Level,
+    fits: bool,
 ) -> None:
     await write_territory(conn, "rigour", "de", germany())
-    bw = germany(code=None, label="Baden-Württemberg", parent=ref("rigour", "de"))
+    bw = germany(
+        code=None,
+        label="Baden-Württemberg",
+        level=Level.regional,
+        parent=ref("rigour", "de"),
+    )
     await write_territory(conn, "wikidata", "Q2", bw)
-    data = germany(code=None, label="X", parent=parent)
-    if rooted:
+    data = germany(code=None, label="X", level=level, parent=parent)
+    if fits:
         await write_territory(conn, namespace, key, data)
+        await conn.commit()
+        with pytest.raises(InvalidWrite) as lowered:
+            data = TerritoryWrite(level=Level.municipal)
+            await write_territory(conn, "rigour", "de", data)
+        assert lowered.value.loc == ("body", "level")
+        await conn.rollback()
         with pytest.raises(InvalidWrite) as reset:
             await write_territory(conn, "wikidata", "Q2", TerritoryWrite(parent=None))
         assert reset.value.loc == ("body", "parent")
     else:
-        with pytest.raises(InvalidWrite) as unrooted:
+        with pytest.raises(InvalidWrite) as unfit:
             await write_territory(conn, namespace, key, data)
-        assert unrooted.value.loc == ("body", "parent")
+        assert unfit.value.loc == ("body", "parent")

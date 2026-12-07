@@ -67,7 +67,7 @@ async def write_body(
     Only the fields the write gives are changed.
     """
     existing_id = await resolve_target(
-        conn, body_table, namespace, key, data.same_as, check_merge
+        conn, body_table, namespace, key, data.same_as, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)
     territories = territory_table.name
@@ -114,7 +114,7 @@ async def delete_body(conn: AsyncConnection, body_id: int) -> None:
 
 async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body:
     """Merge the bodies holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, body_table, refs, check_merge)
+    survivor = await merge_by_refs(conn, body_table, refs, check_before=check_merge)
     return Body(**await get_resource(conn, body_table, survivor))
 
 

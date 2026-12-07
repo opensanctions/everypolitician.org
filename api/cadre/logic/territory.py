@@ -1,6 +1,7 @@
 """Territories: reading, writing and merging them by record key."""
 
 from collections.abc import Sequence
+from typing import NamedTuple
 
 from rigour.territories import get_territory as get_rigour_territory
 from sqlalchemy import select
@@ -18,11 +19,23 @@ from cadre.logic.record import (
     records_for,
     resolve_refs,
 )
-from cadre.model import Account, Territory, record_table, territory_table
+from cadre.model import Account, Level, Territory, record_table, territory_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.territory import TerritoryDetail, TerritoryRead, TerritoryWrite
 
 RESOURCE = territory_table.name
+# From the widest level down; a territory's level is never above its parent's.
+LEVELS = list(Level)
+# A null parent marks a root, so a merge never fills it from the loser: that would move
+# one of rigour's roots below another territory.
+NULL_MEANS_ROOT = frozenset({"parent_id"})
+
+
+class HierarchyFault(NamedTuple):
+    """A rule of the hierarchy a territory breaks, and the field of a write it blames."""
+
+    field: str
+    message: str
 
 
 async def get_territory(conn: AsyncConnection, territory_id: int) -> Territory:
@@ -55,7 +68,14 @@ async def write_territory(
     Only the fields the write gives are changed.
     """
     existing_id = await resolve_target(
-        conn, territory_table, namespace, key, data.same_as, check_merge
+        conn,
+        territory_table,
+        namespace,
+        key,
+        data.same_as,
+        check_before=check_merge,
+        check_after=check_merged_survivor,
+        never_filled=NULL_MEANS_ROOT,
     )
     columns = data.given(creating=existing_id is None)
     await resolve_refs(conn, columns, {"parent": (RESOURCE, "parent_id")})
@@ -74,19 +94,56 @@ async def write_territory(
         data.facts,
         account,
     )
-    await check_chain_ends_in_rigour(conn, row["id"])
+    fault = await find_hierarchy_fault(conn, row["id"])
+    if fault is not None:
+        raise InvalidWrite(fault.message, loc=("body", fault.field))
     return Territory(**row), created
 
 
-async def check_chain_ends_in_rigour(conn: AsyncConnection, territory_id: int) -> None:
-    """Raise `InvalidWrite` unless the territory's parent chain ends in rigour's.
+async def find_hierarchy_fault(
+    conn: AsyncConnection, territory_id: int
+) -> HierarchyFault | None:
+    """Return the first rule of the hierarchy the territory breaks, or None.
 
-    The root must hold a rigour record that rigour itself knows. Run after a write,
-    which is the only way to break the rule: a rigour territory is never merged away,
-    so a root keeps its rigour records, and a territory with children is not deleted.
+    Its level is not above its parent's, no child's level is above its own, and its
+    chain ends in a territory rigour knows. Checking one step up and one step down
+    keeps the levels in order along every chain. Run after a write and on a merge's
+    survivor, the only changes that can break the rules: a territory with children is
+    never deleted.
     """
+    table = territory_table
+    parent = table.alias("parent")
+    stmt = (
+        select(table.c.level, parent.c.id, parent.c.level)
+        .select_from(table.outerjoin(parent, parent.c.id == table.c.parent_id))
+        .where(table.c.id == territory_id)
+    )
+    level, parent_id, parent_level = (await conn.execute(stmt)).one()
+    rank = LEVELS.index(Level(level))
+    if parent_id is not None and rank < LEVELS.index(Level(parent_level)):
+        msg = (
+            f"A {level} territory cannot sit below {parent_level} territory {parent_id}"
+        )
+        return HierarchyFault("parent", msg)
+    children = select(table.c.id, table.c.level).where(
+        table.c.parent_id == territory_id, table.c.merged_into_id.is_(None)
+    )
+    for child_id, child_level in await conn.execute(children):
+        if LEVELS.index(Level(child_level)) < rank:
+            msg = f"Territory {child_id} is {child_level}, above a {level} parent"
+            return HierarchyFault("level", msg)
+    if not await chain_ends_in_rigour(conn, territory_id):
+        msg = (
+            f"Territory {territory_id} has no rigour territory at the top of its chain"
+        )
+        return HierarchyFault("parent", msg)
+    return None
+
+
+async def chain_ends_in_rigour(conn: AsyncConnection, territory_id: int) -> bool:
+    """Tell whether the top of the territory's chain holds a record rigour knows."""
     chain = {territory_id} | await territories_above(conn, territory_id)
-    stmt = select(record_table.c.resource_id, record_table.c.key).where(
+    stmt = select(record_table.c.key).where(
         record_table.c.resource == RESOURCE,
         record_table.c.namespace == NAMESPACE_RIGOUR,
         record_table.c.resource_id.in_(
@@ -95,10 +152,14 @@ async def check_chain_ends_in_rigour(conn: AsyncConnection, territory_id: int) -
             )
         ),
     )
-    if any(get_rigour_territory(key) for _, key in await conn.execute(stmt)):
-        return
-    msg = f"Territory {territory_id} has no rigour territory at the top of its chain"
-    raise InvalidWrite(msg, loc=("body", "parent"))
+    return any(get_rigour_territory(key) for key in await conn.scalars(stmt))
+
+
+async def check_merged_survivor(conn: AsyncConnection, survivor: int) -> None:
+    """Refuse a merge whose survivor breaks a rule of the hierarchy."""
+    fault = await find_hierarchy_fault(conn, survivor)
+    if fault is not None:
+        raise Conflict(fault.message)
 
 
 async def check_code_free(
@@ -137,7 +198,14 @@ async def merge_territories(
     conn: AsyncConnection, refs: Sequence[RecordRef]
 ) -> Territory:
     """Merge the territories holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, territory_table, refs, check_merge)
+    survivor = await merge_by_refs(
+        conn,
+        territory_table,
+        refs,
+        check_before=check_merge,
+        check_after=check_merged_survivor,
+        never_filled=NULL_MEANS_ROOT,
+    )
     return Territory(**await get_resource(conn, territory_table, survivor))
 
 

@@ -181,7 +181,7 @@ async def test_survivor_keeps_its_columns_and_fills_its_nulls(
     )
     assert survivor.id == de.id
     assert survivor.label == "Germany" and survivor.code == "de"
-    assert survivor.population == 83_000_000
+    assert survivor.population == 83_000_000 and survivor.parent_id is None
 
     async def code_of(territory_id: int) -> str | None:
         stmt = select(territory_table.c.code).where(
@@ -302,6 +302,24 @@ async def test_a_territory_or_body_never_merges_with_an_ancestor(
         conn, [ref("wikidata", "Q12"), ref("wikidata", "Q10")]
     )
     assert (await get_body_by_key(conn, "wikidata", "Q12")) == survivor
+
+
+@pytest.mark.asyncio
+async def test_a_territory_merge_keeps_levels_in_order(
+    conn: AsyncConnection, germany: None
+) -> None:
+    de = ref("rigour", "de")
+    data = territory("Bavaria", level=Level.regional, parent=de)
+    await write_territory(conn, "wikidata", "Q1", data)
+    await write_territory(conn, "wikidata", "Q2", territory("Bayern", parent=de))
+    child = territory("Munich", parent=ref("wikidata", "Q2"))
+    munich, _ = await write_territory(conn, "wikidata", "Q3", child)
+    await conn.commit()
+    with pytest.raises(Conflict):
+        await merge_territories(conn, [ref("wikidata", "Q1"), ref("wikidata", "Q2")])
+    await conn.rollback()
+    bayern = await get_territory_by_key(conn, "wikidata", "Q2")
+    assert (await get_territory(conn, munich.id)).parent_id == bayern.id
 
 
 @pytest.mark.asyncio

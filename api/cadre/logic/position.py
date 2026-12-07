@@ -92,7 +92,7 @@ async def write_position(
     leaves the type an alignment set alone.
     """
     existing_id = await resolve_target(
-        conn, position_table, namespace, key, data.same_as, check_merge
+        conn, position_table, namespace, key, data.same_as, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)
     refs = {
@@ -122,7 +122,7 @@ async def delete_position(conn: AsyncConnection, position_id: int) -> None:
 
 async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
     """Merge the positions holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, position_table, refs, check_merge)
+    survivor = await merge_by_refs(conn, position_table, refs, check_before=check_merge)
     return Position(**await get_resource(conn, position_table, survivor))
 
 

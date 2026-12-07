@@ -3,12 +3,13 @@
 The resource with the lowest id survives. The records of the others move to it, so
 their facts and the tenure ends that name them follow with no change; rows that name
 a loser by id are repointed; each loser becomes a tombstone pointing at the survivor.
-The judgement that two resources are one is a job's or a person's; the check each
-resource module passes in only keeps apart what a rule says is distinct. Merges are
-logged, not yet audited.
+The judgement that two resources are one is a job's or a person's; the rules each
+resource module passes in only keep apart what a rule says is distinct, checked before
+anything moves and again on the survivor, in the transaction that a refusal rolls
+back. Merges are logged, not yet audited.
 """
 
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from sqlalchemy import (
@@ -37,9 +38,11 @@ log = get_logger(__name__)
 # Columns a merge never copies from the loser.
 OWN = frozenset({"id", "merged_into_id", "created_at", "updated_at", "changed_at"})
 
-# A resource's rule that keeps some of the resources distinct: it raises `Conflict` to
-# refuse the merge. The ids come sorted, so the first is the survivor.
-MergeCheck = Callable[[AsyncConnection, Sequence[int]], Coroutine[Any, Any, None]]
+# A resource's rule, raising `Conflict` to refuse a merge: before anything moves, on the
+# ids sorted so the first is the survivor; after, on the survivor's id.
+CheckBefore = Callable[[AsyncConnection, Sequence[int]], Awaitable[None]]
+CheckAfter = Callable[[AsyncConnection, int], Awaitable[None]]
+NOTHING: frozenset[str] = frozenset()
 
 
 async def resolve_target(
@@ -48,7 +51,10 @@ async def resolve_target(
     namespace: str,
     key: str,
     same_as: Sequence[RecordRef],
-    check: MergeCheck | None = None,
+    *,
+    check_before: CheckBefore | None = None,
+    check_after: CheckAfter | None = None,
+    never_filled: frozenset[str] = NOTHING,
 ) -> int | None:
     """Return the id of the resource a write addresses, or None to create one.
 
@@ -67,47 +73,75 @@ async def resolve_target(
     ids = sorted(set(held.values()))
     if not ids:
         return None
-    return await merge_resources(conn, table, ids, check)
+    return await merge_resources(
+        conn,
+        table,
+        ids,
+        check_before=check_before,
+        check_after=check_after,
+        never_filled=never_filled,
+    )
 
 
 async def merge_by_refs(
     conn: AsyncConnection,
     table: Table,
     refs: Sequence[RecordRef],
-    check: MergeCheck | None = None,
+    *,
+    check_before: CheckBefore | None = None,
+    check_after: CheckAfter | None = None,
+    never_filled: frozenset[str] = NOTHING,
 ) -> int:
     """Merge the resources holding the records; returns the survivor's id."""
     ids: list[int] = []
     for i, ref in enumerate(refs):
         loc = ("body", "records", i)
         ids.append(await resolve_ref(conn, table.name, ref, loc))
-    return await merge_resources(conn, table, ids, check)
+    return await merge_resources(
+        conn,
+        table,
+        ids,
+        check_before=check_before,
+        check_after=check_after,
+        never_filled=never_filled,
+    )
 
 
 async def merge_resources(
     conn: AsyncConnection,
     table: Table,
     ids: Sequence[int],
-    check: MergeCheck | None = None,
+    *,
+    check_before: CheckBefore | None = None,
+    check_after: CheckAfter | None = None,
+    never_filled: frozenset[str] = NOTHING,
 ) -> int:
     """Merge the resources into the one with the lowest id; returns that id.
 
     One id, or several naming one resource, is a no-op. A rule that keeps two of the
-    resources distinct refuses the whole merge with `Conflict`.
+    resources distinct, or that the merged survivor would break, refuses the whole
+    merge with `Conflict`. `never_filled` names the columns whose null is a value of
+    its own, which the loser never fills.
     """
     distinct = sorted(set(ids))
     survivor, losers = distinct[0], distinct[1:]
     if not losers:
         return survivor
-    if check is not None:
-        await check(conn, distinct)
+    if check_before is not None:
+        await check_before(conn, distinct)
     for loser in losers:
-        await merge_into(conn, table, survivor, loser)
+        await merge_into(conn, table, survivor, loser, never_filled)
+    if check_after is not None:
+        await check_after(conn, survivor)
     return survivor
 
 
 async def merge_into(
-    conn: AsyncConnection, table: Table, survivor: int, loser: int
+    conn: AsyncConnection,
+    table: Table,
+    survivor: int,
+    loser: int,
+    never_filled: frozenset[str],
 ) -> None:
     resource = table.name
     moved = (
@@ -120,7 +154,7 @@ async def merge_into(
         .returning(record_table.c.namespace, record_table.c.key)
     )
     records = [f"{r.namespace}/{r.key}" for r in await conn.execute(moved)]
-    await fill_columns(conn, table, survivor, loser)
+    await fill_columns(conn, table, survivor, loser, never_filled)
     await repoint_references(conn, table, loser, survivor)
     tombstone = update(table).where(table.c.id == loser).values(merged_into_id=survivor)
     await conn.execute(tombstone)
@@ -131,7 +165,11 @@ async def merge_into(
 
 
 async def fill_columns(
-    conn: AsyncConnection, table: Table, survivor: int, loser: int
+    conn: AsyncConnection,
+    table: Table,
+    survivor: int,
+    loser: int,
+    never_filled: frozenset[str],
 ) -> None:
     """Fill the survivor's null columns from the loser; its own values stay.
 
@@ -144,7 +182,9 @@ async def fill_columns(
     fill = {
         c.name: gone[c.name]
         for c in table.columns
-        if c.name not in OWN and kept[c.name] is None and gone[c.name] is not None
+        if c.name not in OWN | never_filled
+        and kept[c.name] is None
+        and gone[c.name] is not None
     }
     if not fill:
         return
