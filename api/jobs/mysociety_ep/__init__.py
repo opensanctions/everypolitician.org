@@ -281,11 +281,15 @@ def tenures(
         facts: Facts = defaultdict(list)
         add_fact(job, OCCUPANCY, facts, "periodStart", period.get("start_date"))
         add_fact(job, OCCUPANCY, facts, "periodEnd", period.get("end_date"))
-        starts = [m["start_date"] for m in memberships if m.get("start_date")]
-        ends = [m["end_date"] for m in memberships if m.get("end_date")]
-        # A party switch is two memberships of one term; the term runs across them.
-        add_fact(job, OCCUPANCY, facts, "startDate", min(starts, default=None))
-        add_fact(job, OCCUPANCY, facts, "endDate", max(ends, default=None))
+        # A party switch is two memberships of one term, and the term runs across
+        # them: a membership without a start began with the term, one without an end
+        # is open, so only dates every membership carries bound the term.
+        starts = [m.get("start_date") or "" for m in memberships]
+        ends = [m.get("end_date") or "" for m in memberships]
+        if all(starts):
+            add_fact(job, OCCUPANCY, facts, "startDate", min(starts))
+        if all(ends):
+            add_fact(job, OCCUPANCY, facts, "endDate", max(ends))
         for membership in memberships:
             area = areas.get(membership.get("area_id"))
             party = parties.get(membership.get("on_behalf_of_id"))
