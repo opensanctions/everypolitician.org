@@ -20,9 +20,10 @@ from cadre.logic.position import (
 )
 from cadre.logic.territory import get_territory_by_key, write_territory
 from cadre.logic.types import write_body_type, write_position_type
-from cadre.model import Level, Role, Status
+from cadre.model import Account, Level, Role, Status
 from cadre.shapes.body import BodyWrite
 from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactWrite
 from cadre.shapes.position import PositionWrite, SuccessorWrite
 from cadre.shapes.territory import TerritoryWrite
 from cadre.shapes.types import BodyTypeWrite, PositionTypeWrite
@@ -306,3 +307,34 @@ async def test_delete_waits_for_successor_links(
     await delete_successor(conn, q1, q2)
     await delete_position(conn, q1)
     await delete_position(conn, q2)
+
+
+@pytest.mark.parametrize(
+    ("label", "names", "picked"),
+    [
+        ("Chancellor", [("Bundeskanzler", "deu")], "Chancellor"),
+        (None, [("Bundeskanzler", "deu"), ("Chancellor", "eng")], "Chancellor"),
+        (None, [], None),
+    ],
+    ids=["explicit label", "picked from names", "none"],
+)
+@pytest.mark.asyncio
+async def test_label_is_picked_from_names_only_when_missing(
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
+    label: str | None,
+    names: list[tuple[str, str]],
+    picked: str | None,
+) -> None:
+    facts = {"name": [FactWrite(value=v, lang=lang) for v, lang in names]}
+    data = PositionWrite(label=label, territory=ref("rigour", "de"), facts=facts)
+    if picked is None:
+        with pytest.raises(InvalidWrite) as exc:
+            await write_position(conn, "wikidata", "Q9", data, account)
+        assert exc.value.loc == ("body", "label")
+        return
+    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    assert written.label == picked
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    assert kept.label == picked

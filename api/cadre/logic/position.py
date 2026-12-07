@@ -1,7 +1,9 @@
 """Positions: reading, writing, merging and deleting them by record key."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
+from rigour.langs import LangStr
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -19,6 +21,7 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
+from cadre.logic.text import pick_label
 from cadre.model import (
     Account,
     Position,
@@ -111,8 +114,22 @@ async def write_position(
         data.same_as,
         data.facts,
         account,
+        pick=pick_position_columns,
     )
     return Position(**row), created
+
+
+def pick_position_columns(
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Pick a position's label from its names when it has none."""
+    if columns.get("label") is not None:
+        return {}
+    label = pick_label(facts.get("name", []), facts.get("alias", []))
+    if label is None:
+        msg = "A position needs a label, or a name or alias fact to pick one from"
+        raise InvalidWrite(msg, loc=("body", "label"))
+    return {"label": label}
 
 
 async def delete_position(conn: AsyncConnection, position_id: int) -> None:

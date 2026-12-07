@@ -10,8 +10,9 @@ from cadre.shapes.fact import FactsRead
 
 
 class PositionWrite(ResourceWrite):
-    REQUIRED = frozenset({"label", "territory"})
+    REQUIRED = frozenset({"territory"})
 
+    # Picked from the name and alias facts when a write leaves it empty.
     label: str | None = Field(default=None, examples=["Minister of Finance"])
     position_type_code: str | None = Field(
         default=None, examples=["government.minister"]

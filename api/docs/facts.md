@@ -97,8 +97,9 @@ dates are the first picked columns: `start_date`, `end_date`, the term dates and
 
 Each resource has one picking function, run in every write and every retire
 (`logic.md`). Date columns are always picked, the earliest of the most precise values
-for a start and the latest for an end; `label` is picked only when it is null. A
-person's label is optional on create when a name or alias fact is given.
+for a start and the latest for an end; `label` is picked only when it is null. The
+label of a person, a body or a position is optional on create when a name or alias fact
+is given.
 
 ## Open
 
@@ -127,10 +128,10 @@ Fact state (deferred)
 
 Backfill and columns (deferred)
 
-- Whether `label` becomes optional on create for the other resources, as it is for
-  persons.
-- Which further columns are picked and which are job-set only. Candidates: label on all
-  five resources, position inception and dissolution.
+- Whether a territory's `label` becomes optional on create, as it is for persons,
+  bodies and positions.
+- Which further columns are picked and which are job-set only. Candidates: position
+  inception and dissolution.
 
 Export
 

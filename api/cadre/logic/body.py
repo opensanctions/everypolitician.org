@@ -1,7 +1,9 @@
 """Bodies: reading, writing and merging them by record key."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
+from rigour.langs import LangStr
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -17,6 +19,7 @@ from cadre.logic.record import (
     records_for,
     resolve_refs,
 )
+from cadre.logic.text import pick_label
 from cadre.model import Account, Body, body_table, body_type_table, territory_table
 from cadre.shapes.body import BodyDetail, BodyRead, BodyWrite
 from cadre.shapes.common import RecordRef
@@ -90,8 +93,22 @@ async def write_body(
         data.same_as,
         data.facts,
         account,
+        pick=pick_body_columns,
     )
     return Body(**row), created
+
+
+def pick_body_columns(
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Pick a body's label from its names when it has none."""
+    if columns.get("label") is not None:
+        return {}
+    label = pick_label(facts.get("name", []), facts.get("alias", []))
+    if label is None:
+        msg = "A body needs a label, or a name or alias fact to pick one from"
+        raise InvalidWrite(msg, loc=("body", "label"))
+    return {"label": label}
 
 
 async def read_bodies(conn: AsyncConnection, bodies: list[Body]) -> list[BodyRead]:

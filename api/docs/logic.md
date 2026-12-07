@@ -39,8 +39,7 @@ built is recorded in the code.
 
 Picking
 
-- Picking functions for territories, bodies and positions, whose labels are still
-  required on every create.
+- A picking function for territories, whose label is still required on every create.
 - A sweep that repicks, so a status whose end date passes without a write moves on.
 
 World version

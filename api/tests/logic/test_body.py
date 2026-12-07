@@ -17,9 +17,10 @@ from cadre.logic.territory import (
     write_territory,
 )
 from cadre.logic.types import write_body_type
-from cadre.model import Level, Status
+from cadre.model import Account, Level, Status
 from cadre.shapes.body import BodyWrite
 from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactWrite
 from cadre.shapes.territory import TerritoryWrite
 from cadre.shapes.types import BodyTypeWrite
 
@@ -177,3 +178,34 @@ async def test_list_filters_by_territory_type_and_parent(
     keys = [(await get_body_by_key(conn, "wikidata", k)).id for k in expected]
     assert [b.id for b in results] == keys
     assert total == len(expected)
+
+
+@pytest.mark.parametrize(
+    ("label", "names", "picked"),
+    [
+        ("Bundesbank", [("Deutsche Bundesbank", "deu")], "Bundesbank"),
+        (None, [("Deutsche Bundesbank", "deu"), ("Bundesbank", "eng")], "Bundesbank"),
+        (None, [], None),
+    ],
+    ids=["explicit label", "picked from names", "none"],
+)
+@pytest.mark.asyncio
+async def test_label_is_picked_from_names_only_when_missing(
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
+    label: str | None,
+    names: list[tuple[str, str]],
+    picked: str | None,
+) -> None:
+    facts = {"name": [FactWrite(value=v, lang=lang) for v, lang in names]}
+    data = BodyWrite(label=label, territory=ref("rigour", "de"), facts=facts)
+    if picked is None:
+        with pytest.raises(InvalidWrite) as exc:
+            await write_body(conn, "wikidata", "Q9", data, account)
+        assert exc.value.loc == ("body", "label")
+        return
+    written, _ = await write_body(conn, "wikidata", "Q9", data, account)
+    assert written.label == picked
+    kept, _ = await write_body(conn, "wikidata", "Q9", BodyWrite(), account)
+    assert kept.label == picked

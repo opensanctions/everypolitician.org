@@ -58,9 +58,9 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
         (
             "PATCH",
             "/api/1/positions/r/wikidata/Q1",
-            {"territory": {"namespace": "rigour", "key": "de"}},
+            {"label": "X"},
             400,
-            ["body", "label"],
+            ["body", "territory"],
         ),
         (
             "PATCH",

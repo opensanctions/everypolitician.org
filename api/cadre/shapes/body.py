@@ -10,8 +10,9 @@ from cadre.shapes.fact import FactsRead
 
 
 class BodyWrite(ResourceWrite):
-    REQUIRED = frozenset({"label", "territory"})
+    REQUIRED = frozenset({"territory"})
 
+    # Picked from the name and alias facts when a write leaves it empty.
     label: str | None = Field(default=None, examples=["Deutsche Bundesbank"])
     body_type_code: str | None = Field(default=None, examples=["central_bank"])
     # The jurisdiction; `seat` is where the body sits, when that differs.

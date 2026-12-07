@@ -136,7 +136,8 @@ Territories
 
 Bodies
 
-- Columns: `label`, `body_type_code` (null until aligned), `territory` (the
+- Columns: `label`, picked from the body's `name` facts, then its `alias` facts, when a
+  write leaves it empty; `body_type_code` (null until aligned), `territory` (the
   jurisdiction), `seat`, `parent` (the body this one is part of), `status`,
   `expected_size`. `territory`, `seat` and `parent` are written as records and read as
   IDs; `body_type_code` is a code both ways. A body cannot be its own parent.
@@ -145,7 +146,8 @@ Bodies
 
 Positions
 
-- Columns: `label`, `position_type_code` (null until aligned), `territory` (the
+- Columns: `label`, picked from the position's `name` facts, then its `alias` facts,
+  when a write leaves it empty; `position_type_code` (null until aligned), `territory` (the
   territory that entrusts the function, independent of the body's), `body`, `status`,
   `expected_size`. `territory` and `body` are written as records and read as IDs.
 - Filters: `/positions?territory=<id>&body=<id>&position_type=<code>&aligned=<bool>`;
