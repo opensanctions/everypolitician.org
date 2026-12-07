@@ -280,6 +280,7 @@ async def test_write_indexes_the_resource_inline(
     row = await index_row(conn, "position_type", "government.head")
     assert row is not None
     assert {"government", "head", "of", "bundestag"} <= row.lexemes
+    assert "chancellor" not in row.lexemes
 
 
 @pytest.mark.asyncio
@@ -316,6 +317,14 @@ async def test_names_outrank_aliases_which_outrank_adjacent_labels(
     hits, _ = await reconcile_persons(conn, ReconcileQuery(names=["Chancellor"]))
     assert [h.label for h in hits] == ["Chancellor Jones", "Jones", "Olaf Scholz"]
     assert hits[0].score > hits[1].score > hits[2].score > 0
+    minister = PositionTypeWrite(role=Role.member, label="Minister")
+    await write_position_type(conn, "government.minister", minister)
+    head = PositionTypeWrite(label="Head of government")
+    await write_position_type(conn, "government.head", head)
+    types, _ = await reconcile_position_types(
+        conn, CodedReconcileQuery(names=["Minister-President"])
+    )
+    assert [t.code for t in types] == ["government.head", "government.minister"]
 
 
 @pytest.mark.asyncio
@@ -552,8 +561,10 @@ async def test_sweep_indexes_missing_and_changed_rows_and_counts_them(
         .values(label="Federal Chancellor", changed_at=func.now())
     )
     await conn.commit()
-    assert await reindex_stale(conn) == 2
+    assert await reindex_stale(conn) == 3
     row = await index_row(conn, "person", str(scholz))
+    assert row is not None and "federal" in row.lexemes
+    row = await index_row(conn, "position_type", "government.head")
     assert row is not None and "federal" in row.lexemes
     await conn.commit()
     assert await reindex_stale(conn) == 0
@@ -584,6 +595,11 @@ async def test_sweep_refreshes_neighbours(
     assert mayor is not None and "stadtrat" in mayor.lexemes
     premier = await index_row(conn, "position", str(await position_id(conn, "Q2")))
     assert premier is not None and "regierungschef" in premier.lexemes
+    head_type = await index_row(conn, "position_type", "government.head")
+    assert head_type is not None
+    assert {"bundeskanzler", "minister", "president", "bavaria"} <= head_type.lexemes
+    legislature = await index_row(conn, "body_type", "legislature")
+    assert legislature is not None and "stadtrat" in legislature.lexemes
     council = await index_row(
         conn, "body", str((await get_body_by_key(conn, "wikidata", "Q100")).id)
     )

@@ -56,13 +56,16 @@ Index
   resources), a weighted tsvector, the resource's own territory ids, the neighbours
   as `resource:id` strings, and when the row was indexed. A merged-away resource has
   no row.
-- What goes in, by weight: the label, the `name` facts and the record keys at A; the
-  aliases (`alias`, `weakAlias`, `altCode`, a territory's code; a type's examples) at
-  B; a type's description at C; the labels of the neighbours at D.
+- What goes in, by weight: the label, the `name` facts and the record keys at A,
+  and for a type also its code, its examples and the labels of the positions or
+  bodies aligned to it, which are examples in all but origin; the aliases (`alias`,
+  `weakAlias`, `altCode`, a territory's code) at B; a type's description at C; the
+  labels of the neighbours at D.
 - The neighbours: a person's positions, through its live tenures whatever their
   status; a position's body and type; a body's parent, type and positions; a
   territory's parent. Holders are not a position's neighbours: a position may have
-  thousands.
+  thousands. A type has none: what is aligned to it enters as examples, and only the
+  sweep brings a new alignment to the type's row.
 - A person's territories are those of the positions it holds. A position's and a
   body's is its `territory_id`; a territory's is itself; a type has none.
 - Text is folded before it reaches Postgres, the same way on both sides: rigour's

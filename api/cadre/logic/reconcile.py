@@ -308,14 +308,24 @@ async def index_territory(conn: AsyncConnection, territory_id: int) -> None:
     await upsert_row(conn, resource, str(territory_id), parts, [territory_id], adjacent)
 
 
-async def index_coded(conn: AsyncConnection, table: Table, code: str) -> None:
+async def index_coded(
+    conn: AsyncConnection, table: Table, code: str, aligned: Column[str | None]
+) -> None:
+    """Refresh a type's row from its own texts and the labels of what is aligned to it.
+
+    The aligned labels are examples of the type in all but origin, so they rank with
+    the type's own label and examples rather than as neighbours.
+    """
     row = await coded_row(conn, table, code)
     if row is None:
         await drop_index_row(conn, table.name, code)
         return
+    labels = select(aligned.table.c.label).where(
+        aligned == code, aligned.table.c.merged_into_id.is_(None)
+    )
+    examples = list((await conn.scalars(labels)).all())
     parts = {
-        "A": [row["label"], code],
-        "B": list(row["examples"]),
+        "A": [row["label"], code, *row["examples"], *examples],
         "C": [] if row["description"] is None else [row["description"]],
     }
     await upsert_row(conn, table.name, code, parts, [], [])
@@ -323,12 +333,13 @@ async def index_coded(conn: AsyncConnection, table: Table, code: str) -> None:
 
 async def index_body_type(conn: AsyncConnection, code: str) -> None:
     """Refresh a body type's index row, or drop it if the type is gone."""
-    await index_coded(conn, body_type_table, code)
+    await index_coded(conn, body_type_table, code, body_table.c.body_type_code)
 
 
 async def index_position_type(conn: AsyncConnection, code: str) -> None:
     """Refresh a position type's index row, or drop it if the type is gone."""
-    await index_coded(conn, position_type_table, code)
+    aligned = position_table.c.position_type_code
+    await index_coded(conn, position_type_table, code, aligned)
 
 
 class Hit(NamedTuple):
@@ -622,11 +633,21 @@ def stale_territories() -> Select[int]:
     )
 
 
-def stale_coded(table: Table) -> Select[str]:
+def stale_coded(table: Table, aligned: Column[str | None]) -> Select[str]:
+    index = reconcile_table
+    aligned_changed = (
+        select(aligned)
+        .where(
+            aligned == table.c.code,
+            aligned.table.c.merged_into_id.is_(None),
+            aligned.table.c.changed_at > index.c.indexed_at,
+        )
+        .exists()
+    )
     return (
         select(table.c.code)
         .select_from(index_join(table, table.c.code))
-        .where(stale(table))
+        .where(stale(table, aligned_changed))
     )
 
 
@@ -662,12 +683,16 @@ async def reindex_stale(conn: AsyncConnection) -> int:
         conn, territory_table.c.id, stale_territories(), index_territory, 0
     )
     done += await reindex(
-        conn, body_type_table.c.code, stale_coded(body_type_table), index_body_type, ""
+        conn,
+        body_type_table.c.code,
+        stale_coded(body_type_table, body_table.c.body_type_code),
+        index_body_type,
+        "",
     )
     done += await reindex(
         conn,
         position_type_table.c.code,
-        stale_coded(position_type_table),
+        stale_coded(position_type_table, position_table.c.position_type_code),
         index_position_type,
         "",
     )
