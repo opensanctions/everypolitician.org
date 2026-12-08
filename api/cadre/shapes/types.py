@@ -17,25 +17,49 @@ def check_topic(value: str) -> str:
 
 Topic = Annotated[str, AfterValidator(check_topic)]
 
+TOPICS_DESCRIPTION = (
+    "The FollowTheMoney topics the export derives for what is aligned to the type."
+)
+EXAMPLES_DESCRIPTION = (
+    "Names of instances, indexed for reconcile beside the labels of what is aligned "
+    "to the type."
+)
+
 
 class BodyTypeWrite(WriteModel):
+    """A kind of body, which bodies are aligned to: a central bank, a legislature."""
+
     REQUIRED = frozenset({"label"})
 
     label: str | None = Field(default=None, examples=["Central bank"])
     description: str | None = None
-    topics: list[Topic] | None = Field(default=[], examples=[["gov.financial"]])
-    examples: list[str] | None = Field(default=[], examples=[["Bundesbank"]])
+    topics: list[Topic] | None = Field(
+        default=[], examples=[["gov.financial"]], description=TOPICS_DESCRIPTION
+    )
+    examples: list[str] | None = Field(
+        default=[], examples=[["Bundesbank"]], description=EXAMPLES_DESCRIPTION
+    )
 
 
 class PositionTypeWrite(WriteModel):
+    """A kind of position, which positions are aligned to and regime rules name."""
+
     REQUIRED = frozenset({"role", "label"})
 
-    body_type_code: str | None = Field(default=None, examples=["central_bank"])
+    body_type_code: str | None = Field(
+        default=None,
+        examples=["central_bank"],
+        description="The kind of body the type's positions sit in, if any.",
+    )
     role: Role | None = None
     label: str | None = Field(default=None, examples=["Central bank board member"])
     description: str | None = None
-    topics: list[Topic] | None = Field(default_factory=list)
-    examples: list[str] | None = Field(default_factory=list)
+    topics: list[Topic] | None = Field(
+        default_factory=list, description=TOPICS_DESCRIPTION
+    )
+    examples: list[str] | None = Field(
+        default_factory=list, description=EXAMPLES_DESCRIPTION
+    )
 
 
 class BodyTypeHit(BodyType):

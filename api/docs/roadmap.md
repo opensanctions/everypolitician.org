@@ -1,6 +1,6 @@
 ---
 description: Sequencing for the PEP data API, including the consolidation of position management from zavod into this application.
-date: 2026-12-06
+date: 2026-12-08
 tags: [roadmap, everypolitician, wikidata, zavod, positions]
 ---
 
@@ -9,7 +9,8 @@ tags: [roadmap, everypolitician, wikidata, zavod, positions]
 ## Build order
 
 Inside out, one layer of the model at a time, each exercised through the API by a real
-job:
+job. Steps 0 to 3 are built; `mysociety_ep` is the EveryPolitician import, and the
+Wikidata imports are next:
 
 0. **Territories.** Point zero, to get the application framework running. A Wikidata
    query-based importer is the first job to exercise the API.

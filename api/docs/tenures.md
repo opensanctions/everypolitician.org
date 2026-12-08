@@ -1,6 +1,6 @@
 ---
 description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time and in reprocess under a strict month rule, with date columns picked from facts.
-date: 2026-12-07
+date: 2026-12-08
 tags: [tenures, identity, merging, facts, succession, occupancy]
 ---
 
@@ -32,14 +32,12 @@ Identity
   keys.
 - Two tenures of one pair are one term when no same-named date contradicts, and their
   starts or their ends agree at month precision on both sides: nobody starts or leaves
-  one job twice in a month. The other pair agrees too, or is missing on one side. A
-  tenure without dates is never anyone's term. Exposure does not depend on term
-  fidelity, so a missed fold costs two Occupancies in the export and nothing else.
-- A start is the `start_date` or the `term_start`, an end the `end_date` or the
-  `term_end`, and either agrees across: a crawler's start date against another
-  source's term start. Contradiction is checked per same-named column, and any
-  contradiction blocks. A year-only value agrees with nothing and contradicts what it
-  does not prefix. The declaration date takes no part.
+  one job twice in a month. A start is the start date or the term start, an end the end
+  date or the term end, and either agrees across sources; a year-only value agrees with
+  nothing; the declaration date takes no part. A tenure without dates is never anyone's
+  term. Exposure does not depend on term fidelity, so a missed fold costs two
+  Occupancies in the export and nothing else. The rule is `same_term` in
+  `cadre/logic/tenure.py`.
 - The rule is not transitive, so a tenure matching two others that contradict each
   other is ambiguous. Only a match that is unambiguous from both sides folds; the rest
   waits for a human or a job.
@@ -58,20 +56,19 @@ Identity
 Dates
 
 - `startDate`, `endDate` and the term and declaration dates are Occupancy facts. The
-  date columns are picked from them (`facts.md`): rank only excludes deprecated
-  values, it is not an order of trust. Tenure dates are the first picked columns.
-- Where several values remain, a start column takes the earliest of the most precise
-  values and an end column the latest: 2021 beside 2021-12-08 gives 2021-12-08, and
-  2019-05 beside both gives 2019-05.
-- `status` is picked too: `unknown` is overwritten with `current` or `ended` when the
-  dates allow it, and `current` and `ended` may turn into each other but never back to
-  `unknown` (`logic.md`). Exposure uses tenures with or without dates
+  date columns are picked from them (`facts.md`): a start column takes the earliest of
+  the most precise values and an end column the latest (`cadre/logic/dates.py`).
+- `status` is picked too: the dates move `unknown` to `current` or `ended` where they
+  tell, and `current` and `ended` into each other, but never back to `unknown`; only
+  an explicit write sets `unknown`. Exposure uses tenures with or without dates
   (`exposure.md`).
 - A past death of the person holding the tenure makes its status `ended`, whatever its
   dates say. The death date is the earliest of the most precise `deathDate` facts of
   the person; one still to come is ignored.
 - A status the clock moves on, an end date or a death that passes after the last
-  write, is refreshed by `cadre reprocess`.
+  write, or a death written to the person after the tenure, is caught by `cadre
+  reprocess`. The sweep only ends tenures: an ended one is not revived until it is
+  written or its facts retired.
 
 Succession
 
@@ -82,7 +79,8 @@ Succession
 Merge
 
 - A tenure merge is the merge of `identity.md`: records move to the survivor, the loser
-  is tombstoned with `merged_into_id`, one audit entry lists the records moved.
+  is tombstoned with `merged_into_id`; once the audit log exists, one entry lists the
+  records moved.
 
 ## Open
 

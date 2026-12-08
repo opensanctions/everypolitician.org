@@ -32,6 +32,9 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
             bool, Query(description="Include retired facts")
         ] = False,
     ) -> dict[str, list[RecordFactRead]]:
+        """The facts of one record by property, retired ones with their `deleted_at`
+        when `include_deleted` is set. A resource's own read shows the live facts of
+        all its records at once."""
         return await logic.list_record_facts(
             conn, table, namespace, key, include_deleted
         )
@@ -43,6 +46,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
         dependencies=[requires(resource, Action.write)],
     )
     async def retire_record_facts(conn: ConnDep, namespace: str, key: str) -> None:
+        """Retire every live fact of the record, whoever wrote it."""
         await retire.retire_record_facts(conn, table, namespace, key)
         await conn.commit()
 
@@ -53,6 +57,8 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
+    """Retire one fact, a no-op when it is already retired; 404 on an unknown id.
+    Needs `write` on the fact's resource, whoever wrote the fact."""
     await retire.retire_facts(conn, authz, [fact_id], batch=False)
     await conn.commit()
 
@@ -63,5 +69,7 @@ async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def retire_facts(conn: ConnDep, authz: AuthzDep, data: FactIds) -> None:
+    """Retire several facts, all or nothing: an unknown id is 404 on it and a denied
+    resource 403, and either retires none. The call of a job's fact diff."""
     await retire.retire_facts(conn, authz, data.ids)
     await conn.commit()

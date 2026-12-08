@@ -3,27 +3,48 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from cadre.model import Record, Tenure, TenureStatus
 from cadre.shapes.common import RecordRead, RecordRef, ResourceWrite
 from cadre.shapes.fact import FactsRead
 
+ENDS_DESCRIPTION = (
+    "Stored as written and resolved to a resource on every read, so a merge that "
+    "moves the record carries the tenure along."
+)
+
 
 class TenureWrite(ResourceWrite):
-    """A tenure's ends and status; its dates are written as Occupancy facts."""
+    """A tenure's ends and status; its dates are written as Occupancy facts.
+
+    A write with a key no tenure holds creates one and folds it into the one live
+    tenure of the same person and position whose dates agree at month precision:
+    nobody starts or leaves one job twice in a month. A write to a known key never
+    folds.
+    """
 
     REQUIRED = frozenset({"person", "position"})
 
-    person: RecordRef | None = None
-    position: RecordRef | None = None
-    # Derived from the dates where they tell; a status they don't contradict stays.
-    status: TenureStatus | None = TenureStatus.unknown
+    person: RecordRef | None = Field(default=None, description=ENDS_DESCRIPTION)
+    position: RecordRef | None = Field(default=None, description=ENDS_DESCRIPTION)
+    status: TenureStatus | None = Field(
+        default=TenureStatus.unknown,
+        description=(
+            "Derived from the dates where they tell; a status they don't contradict "
+            "stays."
+        ),
+    )
 
 
 class TenureRead(BaseModel):
+    """A tenure as read, with its ends resolved and its dates picked.
+
+    The ends come back as written beside the resources holding them now; the date
+    columns are picked from the tenure's Occupancy facts and no write can set them.
+    """
+
     id: int
-    # The ends as stored, and the resources whose records they name now.
     person: RecordRef
     person_id: int | None
     position: RecordRef

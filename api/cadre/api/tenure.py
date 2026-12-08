@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
@@ -49,6 +49,7 @@ async def list_tenures(
 @router.post(
     "/_merge",
     summary="Merge tenures into one",
+    description=MERGE_DESCRIPTION,
     dependencies=[TENURE_WRITE],
 )
 async def merge_tenures(conn: ConnDep, data: MergeWrite) -> TenureDetail:
@@ -87,6 +88,8 @@ async def write_tenure(
     response: Response,
     account: AccountDep,
 ) -> TenureDetail:
+    """A key no tenure holds creates one and folds it into its one structural match
+    among the live tenures of the pair, answering 200 for the fold and 201 otherwise."""
     tenure, created = await logic.write_tenure(conn, namespace, key, data, account)
     await conn.commit()
     if created:

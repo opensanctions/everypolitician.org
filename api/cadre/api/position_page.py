@@ -30,6 +30,7 @@ async def list_pages(
         Query(alias="status", description="In any of these statuses"),
     ] = None,
 ) -> Page[PositionPage]:
+    """The paged queue of the page workflow across every position."""
     results, total = await logic.list_pages(conn, limit, offset, statuses=page_status)
     return Page(results=results, total=total, limit=limit, offset=offset)
 
@@ -69,6 +70,8 @@ async def write_page(
     response: Response,
     account: AccountDep,
 ) -> PositionPage:
+    """Upsert the page on (position, URL): 201 when it is new, 200 otherwise, changing
+    only the fields given. There is no delete; pages go with their position."""
     page, created = await logic.write_page(conn, namespace, key, data, account)
     await conn.commit()
     if created:

@@ -1,14 +1,19 @@
 # cadre
 
 A stand-alone API for politically exposed person data, named for the cadres who fill
-positions. There is no code yet. `docs/` holds the concept documents, `data/` the
-reference data (position and body types, regimes and their rules) that the first jobs
-will load through the API.
+positions. The code is layered: `cadre/api` (routers) calls `cadre/logic` (plain
+functions, where the integrity rules live) over `cadre/model` (SQLAlchemy Core tables),
+with `cadre/shapes` for the pydantic wire models; `jobs/` use only the API, through the
+`cadet` client in `cadet/`. `docs/` holds the design documents, `data/` the reference
+data (position and body types, regimes and their rules) that `jobs/regime_data` loads.
 
 ## Planning
 
 The documents in `docs/` are written in conversation. The conventions that have worked:
 
+- **Docs summarise what is built and specify what is not.** Mechanics of built
+  behaviour live in the code, its docstrings and the OpenAPI document; a document
+  keeps the decisions and the why. Unbuilt work stays specified until it is built.
 - **Document inputs, do not fill gaps.** The agent's job is to write down what the user
   has decided and to find the gaps. Design decisions are the user's. Where something is
   undecided, it goes under "Open" as a question, not under the rules as a guess.

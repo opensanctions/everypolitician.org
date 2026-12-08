@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
@@ -59,6 +59,7 @@ async def list_positions(
 @router.post(
     "/_merge",
     summary="Merge positions into one",
+    description=MERGE_DESCRIPTION,
     dependencies=[POSITION_WRITE],
 )
 async def merge_positions(conn: ConnDep, data: MergeWrite) -> PositionDetail:
@@ -194,6 +195,9 @@ async def list_predecessors_by_key(
 async def write_successor(
     conn: ConnDep, namespace: str, key: str, data: SuccessorWrite, response: Response
 ) -> PositionSuccessor:
+    """Upsert the link on its pair: 201 when it is new, 200 otherwise, changing only
+    the fields given. A position is never its own successor, and the link moves
+    `changed_at` on both positions."""
     link, created = await logic.write_successor(conn, namespace, key, data)
     await conn.commit()
     if created:
@@ -208,6 +212,8 @@ async def write_successor(
     dependencies=[POSITION_WRITE],
 )
 async def delete_successor(conn: ConnDep, position_id: int, successor_id: int) -> None:
+    """Remove the link; 404 when there is none. A position is not deleted while a
+    link names it at either end."""
     await logic.delete_successor(conn, position_id, successor_id)
     await conn.commit()
 

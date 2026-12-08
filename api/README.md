@@ -70,8 +70,8 @@ bodies, positions, people, tenures, facts and records, merging, accounts and rol
 Jobs: `territory_base` (rigour's territory set), `regime_data` (the YAML in
 `data/`) and `mysociety_ep` (EveryPolitician's legislators, read from GitHub).
 Reconcile ranks candidates of one type against names, territories and neighbours.
-Not yet built: exposure, the export and the admin UI. The build order is in
-`docs/roadmap.md`.
+Not yet built: exposure, the export, the admin UI, split and the audit log. The build
+order is in `docs/roadmap.md`.
 
 ## Running it
 

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
@@ -29,6 +29,7 @@ async def list_persons(
 @router.post(
     "/_merge",
     summary="Merge persons into one",
+    description=MERGE_DESCRIPTION,
     dependencies=[PERSON_WRITE],
 )
 async def merge_persons(conn: ConnDep, data: MergeWrite) -> PersonDetail:

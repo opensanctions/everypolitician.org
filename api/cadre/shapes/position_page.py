@@ -9,12 +9,22 @@ from cadre.shapes.common import WriteModel
 
 
 class PositionPageWrite(WriteModel):
-    """A URL that may describe the position the write addresses."""
+    """A URL that may describe the position the write addresses, holders included.
+
+    Pages are the queue of an agentic workflow that reads them for holders.
+    """
 
     APPLIED = frozenset({"url"})
 
-    # The position and the URL address the page, so every write names the URL.
-    url: str = Field(examples=["https://de.wikipedia.org/wiki/Bundeskanzler"])
+    url: str = Field(
+        examples=["https://de.wikipedia.org/wiki/Bundeskanzler"],
+        description="The position and the URL address the page, so every write "
+        "names the URL.",
+    )
     status: PageStatus | None = PageStatus.candidate
-    method: str | None = Field(default=None, examples=["wikipedia reference"])
+    method: str | None = Field(
+        default=None,
+        examples=["wikipedia reference"],
+        description="How the URL was found.",
+    )
     read_at: datetime | None = None

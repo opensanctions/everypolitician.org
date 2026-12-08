@@ -10,8 +10,16 @@ from cadre.shapes.fact import FactsRead
 
 
 class PersonWrite(ResourceWrite):
-    # Picked from the name and alias facts when a write leaves it empty.
-    label: str | None = Field(default=None, examples=["Olaf Scholz"])
+    """A person: a holder of positions; everything beyond the label is facts."""
+
+    label: str | None = Field(
+        default=None,
+        examples=["Olaf Scholz"],
+        description=(
+            "Picked from the name, then the alias facts when a write leaves it "
+            "empty; a create with neither is refused."
+        ),
+    )
 
 
 class PersonRead(Person):

@@ -87,6 +87,8 @@ async def get_rule(conn: ConnDep, code: str) -> RuleRead:
 async def write_rule(
     conn: ConnDep, code: str, data: RuleWrite, response: Response
 ) -> RuleRead:
+    """`position_types`, when given, replaces the rule's links as a whole; left out,
+    the links stay. A position type named twice is 400."""
     rule, created = await logic.write_rule(conn, code, data)
     await conn.commit()
     if created:

@@ -11,7 +11,11 @@ from cadre.shapes.fact import FactsWrite
 
 
 class RecordRef(BaseModel):
-    """A reference to a resource by one of its records: a namespace and a key."""
+    """A reference to a resource by one of its records: a namespace and a key.
+
+    Every reference in a request body is a record, never an id, so a job addresses
+    what it knows by the keys it holds.
+    """
 
     namespace: str = Field(examples=["wikidata"])
     key: str = Field(examples=["Q985"])
@@ -63,15 +67,31 @@ class ResourceWrite(WriteModel):
 
     APPLIED = frozenset({"same_as", "facts"})
 
-    # Further records to attach to the resource this write addresses.
-    same_as: list[RecordRef] = Field(default_factory=list)
-    # Facts to add to the record this write addresses, never to `same_as`; the
-    # calling account is their author.
-    facts: FactsWrite | None = None
+    same_as: list[RecordRef] = Field(
+        default_factory=list,
+        description=(
+            "Further records to attach to the resource this write addresses. Records "
+            "held by several resources merge them first; a merge a rule refuses "
+            "rejects the write whole."
+        ),
+    )
+    facts: FactsWrite | None = Field(
+        default=None,
+        description=(
+            "Facts to add to the record this write addresses, never to `same_as`; "
+            "the calling account is their author. The block only adds: retiring a "
+            "fact is a separate call on the fact routes."
+        ),
+    )
 
 
 class MergeWrite(BaseModel):
-    """The body of a merge: records of the resources to fold into one."""
+    """The body of a merge: records of the resources to fold into one.
+
+    The resource with the lowest id survives. The others' records move to it, so their
+    facts and the tenure ends that name them follow, and each loser becomes a
+    tombstone that redirects to the survivor.
+    """
 
     records: list[RecordRef] = Field(min_length=2)
 

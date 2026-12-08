@@ -1,6 +1,6 @@
 ---
 description: Examples of the job types that write to the PEP data API, grouped by what they do to the data.
-date: 2026-12-06
+date: 2026-12-08
 tags: [jobs, crawlers, llm, wikidata, alignment, reference-data]
 ---
 
@@ -10,7 +10,9 @@ A job is any program that writes to the API: a crawler, an LLM loop, a one-off s
 with a human in it. Jobs hold the rules of their own task and none of the integrity
 rules, which live in the API (see the principle in `spec.md`). The examples below are
 real programs that exist today, grouped by what they do. Several are zavod crawlers;
-whether those write to the API directly is open in `roadmap.md`.
+whether those write to the API directly is open in `roadmap.md`. Three jobs are built,
+in `jobs/`: `territory_base`, `regime_data` and `mysociety_ep`; each module's docstring
+says what it writes and how it runs.
 
 ## Jobs that bring facts in
 

@@ -12,9 +12,13 @@ from cadre.model.territory import Level
 class Scope(StrEnum):
     """Whose officials a rule covers, relative to the regime's issuer."""
 
+    # The issuer's own territory, or one within it at any depth.
     domestic = "domestic"
+    # Any territory outside the issuer.
     foreign = "foreign"
+    # A territory at the international or supranational level, such as un or eu.
     io = "io"
+    # No territory constraint.
     any = "any"
 
 

@@ -60,7 +60,11 @@ class TerritoryScope(StrEnum):
 class ReconcileTerms(BaseModel):
     """The part of a query every resource takes: terms, how they combine, the page."""
 
-    names: list[str] = Field(default_factory=list, examples=[["Olaf Scholz"]])
+    names: list[str] = Field(
+        default_factory=list,
+        examples=[["Olaf Scholz"]],
+        description="Free text, each folded into prefix terms.",
+    )
     match: Match = Match.any
     limit: int = Field(default=100, ge=1, le=1000)
     offset: int = Field(default=0, ge=0)
@@ -74,12 +78,30 @@ class ReconcileQuery(ReconcileTerms):
     names neighbours as `resource:id`, such as the position a person is known to hold.
     """
 
-    territory: list[int] = Field(default_factory=list)
+    territory: list[int] = Field(
+        default_factory=list,
+        description=(
+            "A hard filter, expanded per `territory_scope`. A row without "
+            "territories passes every filter, so a person without tenures stays "
+            "findable instead of getting duplicated."
+        ),
+    )
     territory_scope: TerritoryScope = TerritoryScope.below
     adjacent: list[Adjacent] = Field(
-        default_factory=list, examples=[["position:12", "body_type:legislature"]]
+        default_factory=list,
+        examples=[["position:12", "body_type:legislature"]],
+        description=(
+            "Neighbours as `resource:id`; a row sharing one ranks twice as high. "
+            "Resolve an external id through the record lookup first."
+        ),
     )
-    like: RecordRef | None = None
+    like: RecordRef | None = Field(
+        default=None,
+        description=(
+            "An existing resource whose names and neighbours become the query and "
+            "which is left out of the answer."
+        ),
+    )
 
 
 class CodedReconcileQuery(ReconcileTerms):

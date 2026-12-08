@@ -1,6 +1,6 @@
 ---
 description: What the PEP data API does, the domain rules it enforces, and the questions still open.
-date: 2026-12-06
+date: 2026-12-08
 tags: [spec, api, domain-model, facts, merging, tenures]
 ---
 
@@ -21,8 +21,8 @@ rules of its own task, such as how to find state-owned enterprises in Wikidata. 
 can override the data integrity rules encoded in the API, which applies them on every
 write so the core dataset stays coherent whatever the jobs send.
 
-"Job" is the generic term for every writer; API keys, for example, would be issued per
-job. Examples of job types are in `jobs.md`.
+"Job" is the generic term for every writer; accounts, for example, are made per job.
+Examples of job types are in `jobs.md`.
 
 ## API
 

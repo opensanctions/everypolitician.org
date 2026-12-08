@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
@@ -49,6 +49,7 @@ async def list_bodies(
 @router.post(
     "/_merge",
     summary="Merge bodies into one",
+    description=MERGE_DESCRIPTION,
     dependencies=[BODY_WRITE],
 )
 async def merge_bodies(conn: ConnDep, data: MergeWrite) -> BodyDetail:

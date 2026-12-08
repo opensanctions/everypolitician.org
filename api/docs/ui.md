@@ -1,6 +1,6 @@
 ---
 description: Architecture of the admin UI — a static Next.js export served by the API application under /admin, using the API as a client with a minted key — and the questions still open.
-date: 2026-12-06
+date: 2026-12-08
 tags: [ui, admin, nextjs, static-export, auth, deployment]
 ---
 
@@ -34,9 +34,9 @@ Routing
 
 Auth
 
-- The UI is an API client like any job. It obtains a key from the IAP-authenticated key
-  endpoint (`stack.md`) and sends it on every call. The API has no UI-specific
-  authentication path.
+- The UI is an API client like any job. It signs the user in through the IAP endpoint
+  of `security.md`, not built yet, and sends the JWT on every call; the account's roles
+  decide what it may do. The API has no UI-specific authentication path.
 - UI and API share an origin, so there is no CORS in production.
 
 Deployment
@@ -57,9 +57,9 @@ API contract
 
 Auth
 
-- How long a UI key lives and where the browser holds it: memory or sessionStorage.
-- Which scopes a UI key carries.
-- How the audit log names the user behind a UI key.
+- How long a UI JWT lives and where the browser holds it: memory or sessionStorage.
+- Which roles a user signed in through IAP holds.
+- How the audit log, once built, names the user behind a UI call.
 
 Development
 

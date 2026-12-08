@@ -10,15 +10,38 @@ from cadre.shapes.fact import FactsRead
 
 
 class TerritoryWrite(ResourceWrite):
+    """A territory: one of rigour's, or a finer unit a job adds below them.
+
+    `territory_base` writes rigour's set under the `rigour` namespace.
+    """
+
     REQUIRED = frozenset({"label", "level"})
 
-    code: str | None = Field(default=None, examples=["de-bw"])
+    code: str | None = Field(
+        default=None,
+        examples=["de-bw"],
+        description="rigour's code where the territory is one of rigour's; finer "
+        "units have none.",
+    )
     label: str | None = Field(default=None, examples=["Baden-Württemberg"])
-    level: Level | None = None
+    level: Level | None = Field(
+        default=None,
+        description="rigour's levels of government plus `submunicipal`.",
+    )
     is_country: bool | None = False
     population: int | None = Field(default=None, ge=0)
-    status: Status | None = Status.active
-    parent: RecordRef | None = None
+    status: Status | None = Field(
+        default=Status.active,
+        description=(
+            "`dissolved` no longer exists but its holders can still matter; "
+            "`historical` ceased before the temporal scope of the data and is set by "
+            "hand."
+        ),
+    )
+    parent: RecordRef | None = Field(
+        default=None,
+        description="The territory above; every chain ends in a territory of rigour's.",
+    )
 
 
 class TerritoryRead(Territory):

@@ -1,6 +1,6 @@
 ---
 description: Identity of resources — records as the handle for external IDs and for merging and splitting, writes by key, the IDs the export mints.
-date: 2026-12-06
+date: 2026-12-08
 tags: [identity, records, merging, deduplication, identifiers, wikidata, zavod, export]
 ---
 
@@ -48,19 +48,11 @@ survives merges and can be moved out again.
 
 ## Writing by key
 
-Writes address record keys, never the application's IDs:
-
-    PATCH /api/1/persons/r/wikidata/Q7747
-    {
-      "label": "X",
-      "same_as": [["zavod", "..."]],
-      "facts": {"<prop>": [{"value": "...", "rank": "authority", "source_url": "..."}]}
-    }
-
-The write follows the record to whatever resource holds it now. A key with no record
-creates a resource and the record. With `same_as`, the new record is attached to the
-resource that holds the named records instead, and records that sit on several
-resources merge them first. Attach is a merge judgement and is audit-logged as one.
+Writes address record keys, never the application's IDs: `PATCH
+/api/1/persons/r/wikidata/Q7747`. The write follows the record to whatever resource
+holds it now. A key with no record creates a resource and the record. With `same_as`,
+the new record is attached to the resource that holds the named records instead, and
+records that sit on several resources merge them first. Attach is a merge judgement.
 
 ## Merge and split
 
@@ -71,12 +63,8 @@ resources merge them first. Attach is a merge judgement and is audit-logged as o
 - A merge moves the loser's records to the survivor, tombstones the loser with
   `merged_into_id`, and touches no facts. The lower ID survives. Diverging facts on the
   survivor, two dates of birth, are fine; picking decides the columns.
-- Split is the primitive: some records move to a new resource with a fresh ID.
-  Tombstones are permanent and never revived. A `GET` on a tombstone redirects to the
+- Tombstones are permanent and never revived. A `GET` on a tombstone redirects to the
   survivor.
-- The audit log is the merge log: a merge or split is logged as the records moved, from
-  and to. Undoing an over-eager job's merges is a job that reads the log and splits, not
-  an API feature. No judgement, score or reason fields.
 - `position_successor`, the temporal statement that one position replaced another
   (`tenures.md`), also blocks merges: a position is never merged with its successor. A
   list of blocked merges written on split is a future option, not a requirement.
@@ -85,6 +73,15 @@ resources merge them first. Attach is a merge judgement and is audit-logged as o
   moves the tenure with no update. While a tenure names one of its records, a person or
   position is not deleted. How tenures are identified, folded and merged is in
   `tenures.md`.
+
+## To build
+
+- Split, the primitive: some records move to a new resource with a fresh ID. Undoing an
+  over-eager job's merges is a job that reads the merge log and splits, not an API
+  feature.
+- The audit log as the merge log: a merge, an attach or a split is logged as the records
+  moved, from and to, with no judgement, score or reason fields. Until it exists,
+  merges are written to the structured log only.
 
 ## IDs
 
