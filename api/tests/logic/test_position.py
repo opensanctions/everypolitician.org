@@ -363,6 +363,40 @@ async def test_label_is_picked_from_names_only_when_missing(
 
 
 @pytest.mark.parametrize(
+    ("territory", "written", "status"),
+    [
+        (("rigour", "de"), Status.active, Status.active),
+        (("rigour", "de"), Status.dissolved, Status.dissolved),
+        (("rigour", "suhh"), Status.active, Status.historical),
+        (("rigour", "su-ru"), Status.active, Status.historical),
+    ],
+    ids=["as written", "dissolved stays", "historical territory", "historical above"],
+)
+@pytest.mark.asyncio
+async def test_status_is_historical_in_a_historical_territory(
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
+    territory: tuple[str, str],
+    written: Status,
+    status: Status,
+) -> None:
+    soviet = TerritoryWrite(
+        code="suhh", label="USSR", level=Level.national, status=Status.historical
+    )
+    await write_territory(conn, "rigour", "suhh", soviet)
+    rsfsr = TerritoryWrite(
+        code="su-ru", label="RSFSR", level=Level.regional, parent=ref("rigour", "suhh")
+    )
+    await write_territory(conn, "rigour", "su-ru", rsfsr)
+    data = PositionWrite(label="Chairman", territory=ref(*territory), status=written)
+    created, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    assert created.status == status
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    assert kept.status == status
+
+
+@pytest.mark.parametrize(
     ("territory", "body", "expected"),
     [("fr", "Q154353", "fr"), (None, "Q154353", "de"), (None, None, None)],
     ids=["given wins", "taken from the body", "neither"],

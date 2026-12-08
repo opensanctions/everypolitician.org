@@ -33,6 +33,10 @@ only when a column value, a record or a fact actually changes (`cadre/model/base
   what rules name. Their topics are the FollowTheMoney topics the export derives for
   what is aligned; their examples are names of instances.
 
+- **world**: one row holding the world version, which every write to a territory,
+  regime, rule, body type or position type moves on. Computation over the policy side
+  is cached by it (`logic.md`).
+
 The candidate types are in `data/types.yml`, the regimes and rules in `data/regimes/`.
 
 ## Instances
@@ -46,17 +50,21 @@ The candidate types are in `data/types.yml`, the regimes and rules in `data/regi
   sit in a body elsewhere; a write that gives none takes the body's. Its FtM
   `country` and `subnationalArea` are facts derived from it: the nearest territory on
   its chain that rigour marks as an FtM country value, and the labels of those below
-  (`facts.md`). Its type is null until aligned.
+  (`facts.md`). A position whose territory, or any territory above it, is
+  `historical` is historical whatever the write says; otherwise its status is as
+  written. Its type is null until aligned.
 - **position_successor**: position A replaced position B at a point in time, a
   temporal statement. A table rather than a column, so splits and joins can be
   modelled; as a consequence the two are distinct positions and never merged.
 - **position_page**: a URL that may describe a position, its holders included, used by
   an agentic workflow to extract them. An internal artefact of the position, deleted
   with it.
-- **person**: a label and a tombstone; everything else is facts.
+- **person**: a label, the birth and death dates picked from its facts, and a
+  tombstone; everything else is facts.
 - **tenure**: one person holding one position for one term, the Occupancy of the
   export. Its ends are records, not foreign keys, resolved on every read
-  (`identity.md`); its date columns are picked from its facts (`tenures.md`).
+  (`identity.md`); its date columns and `ended_on`, the date it counts as over from,
+  are picked from its facts (`tenures.md`).
 
 ## Cross-cutting
 

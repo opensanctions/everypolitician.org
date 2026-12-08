@@ -1,5 +1,5 @@
 ---
-description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time and in reprocess under a strict month rule, with date columns picked from facts.
+description: Tenures — one per term, identified by their ends and dates rather than by text, folded at write time and in reprocess under a strict month rule, with date columns and the end they count from picked from facts.
 date: 2026-12-08
 tags: [tenures, identity, merging, facts, succession, occupancy]
 ---
@@ -63,12 +63,18 @@ Dates
   an explicit write sets `unknown`. Exposure uses tenures with or without dates
   (`exposure.md`).
 - A past death of the person holding the tenure makes its status `ended`, whatever its
-  dates say. The death date is the earliest of the most precise `deathDate` facts of
-  the person; one still to come is ignored.
-- A status the clock moves on, an end date or a death that passes after the last
-  write, or a death written to the person after the tenure, is caught by `cadre
-  reprocess`. The sweep only ends tenures: an ended one is not revived until it is
-  written or its facts retired.
+  dates say. The death date is the person's picked `death_date`, the earliest of the
+  most precise `deathDate` facts; one still to come is ignored. A person write or
+  merge that moves the death date repicks the person's live tenures.
+- `ended_on` is the date a tenure counts as over from, for retention: the end date,
+  else the term end, else the declaration date, the first of these that is set; a
+  past death of the holder replaces it when earlier. It is null when nothing is set
+  or the chosen date is still to come, so a future date never reaches exposure. A
+  declaration date only says the office was held then, so an `ended_on` taken from
+  it does not end the status.
+- A status or `ended_on` the clock moves on, an end date or a death that passes after
+  the last write, is caught by `cadre reprocess`, which repicks both on every live
+  tenure. An ended tenure is not revived by time alone.
 
 Succession
 

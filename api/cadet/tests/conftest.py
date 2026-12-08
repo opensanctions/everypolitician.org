@@ -109,6 +109,8 @@ PERSONS: list[dict[str, Any]] = [
     {
         "id": 1,
         "label": "Kathrin Rösel",
+        "birth_date": "1976",
+        "death_date": None,
         **STAMPS,
         "records": [record("ep", "1"), record("wikidata", "Q24456217")],
     }
@@ -152,6 +154,7 @@ TENURES: list[dict[str, Any]] = [
         "term_start": "2013-10-22",
         "term_end": "2017-10-24",
         "declaration_date": None,
+        "ended_on": "2017-10-24",
         "status": "ended",
         **STAMPS,
         "records": [record("ep", "1"), record("mysociety-ep", "tenure-x")],
@@ -167,6 +170,7 @@ TENURES: list[dict[str, Any]] = [
         "term_start": "2017-10-24",
         "term_end": None,
         "declaration_date": None,
+        "ended_on": None,
         "status": "unknown",
         **STAMPS,
         "records": [record("ep", "2")],

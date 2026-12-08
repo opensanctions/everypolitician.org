@@ -22,6 +22,7 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
+from cadre.logic.world import bump_world
 from cadre.model import (
     Account,
     Level,
@@ -114,6 +115,7 @@ async def write_territory(
     if fault is not None:
         raise InvalidWrite(fault.message, loc=("body", fault.field))
     await index_territory(conn, row["id"])
+    await bump_world(conn)
     return Territory(**row), created
 
 
@@ -225,6 +227,7 @@ async def read_territory(
 async def delete_territory(conn: AsyncConnection, territory_id: int) -> None:
     """Delete a territory and its records, unless something still refers to it."""
     await delete_resource(conn, territory_table, territory_id)
+    await bump_world(conn)
 
 
 async def merge_territories(
@@ -240,6 +243,7 @@ async def merge_territories(
         never_filled=NULL_MEANS_ROOT,
     )
     await index_territory(conn, survivor)
+    await bump_world(conn)
     return Territory(**await get_resource(conn, territory_table, survivor))
 
 

@@ -35,6 +35,9 @@ tenure_table = Table(
     Column("term_start", Text),
     Column("term_end", Text),
     Column("declaration_date", Text),
+    # The date the tenure counts as over from, for retention; null while it may
+    # still be held. Picked, see `pick_tenure_columns`.
+    Column("ended_on", Text),
     Column("status", Text, nullable=False),
     merged_into_column("tenure"),
     *timestamp_columns(),
@@ -57,6 +60,7 @@ class Tenure(BaseModel):
     term_start: str | None
     term_end: str | None
     declaration_date: str | None
+    ended_on: str | None
     status: TenureStatus
     created_at: datetime
     updated_at: datetime

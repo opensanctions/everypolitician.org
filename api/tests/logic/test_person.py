@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.authz import Authz
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.person import (
     LifeDates,
@@ -12,6 +13,7 @@ from cadre.logic.person import (
     read_person,
     write_person,
 )
+from cadre.logic.retire import retire_facts
 from cadre.model import Account, Rank
 from cadre.shapes.common import RecordRef
 from cadre.shapes.fact import FactWrite
@@ -82,7 +84,7 @@ async def test_label_is_picked_from_names_only_when_missing(
 
 
 @pytest.mark.asyncio
-async def test_birth_and_death_dates_are_picked_from_facts(
+async def test_life_dates_are_picked_from_facts(
     conn: AsyncConnection, account: Account
 ) -> None:
     facts = {
@@ -96,11 +98,17 @@ async def test_birth_and_death_dates_are_picked_from_facts(
     dead, _ = await write_person(
         conn, "wikidata", "Q1", PersonWrite(label="A", facts=facts), account
     )
+    assert (dead.birth_date, dead.death_date) == ("1958-06-14", "2030")
     alive, _ = await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"))
+    assert (alive.birth_date, alive.death_date) == (None, None)
     assert await birth_and_death_dates(conn, [dead.id, alive.id]) == {
         dead.id: LifeDates(birth="1958-06-14", death="2030"),
         alive.id: LifeDates(birth=None, death=None),
     }
+    await conn.commit()
+    death = (await read_person(conn, dead)).facts["deathDate"]
+    await retire_facts(conn, Authz(account), [f.id for f in death])
+    assert (await get_person(conn, dead.id)).death_date is None
 
 
 @pytest.mark.asyncio

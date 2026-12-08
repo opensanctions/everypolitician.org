@@ -1,6 +1,5 @@
 """Persons: reading, writing, merging and deleting them by record key."""
 
-from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -10,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite
 from cadre.logic import dates
-from cadre.logic.fact import facts_of, record_join, save_with_facts
+from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.reconcile import index_person, reconcile_rows
 from cadre.logic.record import (
@@ -21,21 +20,17 @@ from cadre.logic.record import (
     records_for,
     resolve_ref,
 )
+from cadre.logic.tenure import live_tenure_ids_of_person, repick_tenures
 from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
-from cadre.model import (
-    Account,
-    Person,
-    Rank,
-    fact_table,
-    person_table,
-    record_table,
-)
+from cadre.model import Account, Person, person_table
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
 from cadre.shapes.reconcile import ReconcileQuery
 
 RESOURCE = person_table.name
+# How many persons the repick sweep reads at once.
+SWEEP_BATCH = 1000
 
 
 async def get_person(conn: AsyncConnection, person_id: int) -> Person:
@@ -60,8 +55,13 @@ async def write_person(
     data: PersonWrite,
     account: Account | None = None,
 ) -> tuple[Person, bool]:
-    """Create or update the person holding a record; returns it and whether created."""
+    """Create or update the person holding a record; returns it and whether created.
+
+    A death date the write changes is carried into the person's tenures, whose
+    `ended_on` and status follow it.
+    """
     existing_id = await resolve_target(conn, person_table, namespace, key, data.same_as)
+    stored = None if existing_id is None else await get_person(conn, existing_id)
     columns = data.given(creating=existing_id is None)
     row, created = await save_with_facts(
         conn,
@@ -75,25 +75,55 @@ async def write_person(
         account,
         pick=pick_person_columns,
     )
-    await index_person(conn, row["id"])
-    return Person(**row), created
+    person = Person(**row)
+    if stored is None or stored.death_date != person.death_date:
+        await repick_tenures(conn, await live_tenure_ids_of_person(conn, person.id))
+    await index_person(conn, person.id)
+    return person, created
 
 
 def pick_person_columns(
     facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Pick a person's label from its names when it has none.
+    """Pick a person's life dates from its facts, and its label when it has none.
 
-    A label a write or a job set stays; a person with neither a label nor a name or
-    alias to pick one from is refused.
+    Each date is the earliest of the most precise values, so of two death dates the
+    one that ends a tenure sooner wins. A label a write or a job set stays; a person
+    with neither a label nor a name or alias to pick one from is refused.
     """
-    if columns.get("label") is not None:
-        return {}
-    label = pick_label(facts.get("name", []), facts.get("alias", []))
-    if label is None:
-        msg = "A person needs a label, or a name or alias fact to pick one from"
-        raise InvalidWrite(msg, loc=("body", "label"))
-    return {"label": label}
+    picked: dict[str, Any] = {
+        "birth_date": dates.earliest(facts.get("birthDate", [])),
+        "death_date": dates.earliest(facts.get("deathDate", [])),
+    }
+    if columns.get("label") is None:
+        label = pick_label(facts.get("name", []), facts.get("alias", []))
+        if label is None:
+            msg = "A person needs a label, or a name or alias fact to pick one from"
+            raise InvalidWrite(msg, loc=("body", "label"))
+        picked["label"] = label
+    return picked
+
+
+async def repick_persons(conn: AsyncConnection) -> None:
+    """Recompute the picked columns of every live person.
+
+    For `cadre reprocess`: a column added after the facts were written is only
+    filled here. The tenures of a person whose death date moves are not repicked
+    here; the tenure sweep that follows reads the columns.
+    """
+    after = 0
+    while True:
+        stmt = (
+            select(person_table.c.id)
+            .where(person_table.c.id > after, person_table.c.merged_into_id.is_(None))
+            .order_by(person_table.c.id)
+            .limit(SWEEP_BATCH)
+        )
+        ids = list((await conn.scalars(stmt)).all())
+        if not ids:
+            return
+        await repick(conn, person_table, ids, pick_person_columns)
+        after = ids[-1]
 
 
 class LifeDates(NamedTuple):
@@ -104,31 +134,20 @@ class LifeDates(NamedTuple):
 async def birth_and_death_dates(
     conn: AsyncConnection, person_ids: Sequence[int]
 ) -> dict[int, LifeDates]:
-    """Return the birth and death dates of persons, picked from their facts.
+    """Return the picked birth and death dates of persons, in one query.
 
-    For logic that turns on a person's age or death, such as a tenure's status. Each
-    date is the earliest of the most precise values, so of two death dates the one
-    that ends a tenure sooner wins. Every id asked for is in the result.
+    For logic that turns on a person's age or death. Every id asked for is in the
+    result; an unknown id has no dates.
     """
-    stmt = (
-        select(record_table.c.resource_id, fact_table.c.property, fact_table.c.value)
-        .join(record_table, record_join())
-        .where(
-            record_table.c.resource == RESOURCE,
-            record_table.c.resource_id.in_(person_ids),
-            fact_table.c.property.in_(["birthDate", "deathDate"]),
-            fact_table.c.rank != Rank.deprecated.value,
-            fact_table.c.deleted_at.is_(None),
-        )
-    )
-    values: dict[tuple[int, str], list[str]] = defaultdict(list)
-    for row in await conn.execute(stmt):
-        values[(row.resource_id, row.property)].append(row.value)
+    stmt = select(
+        person_table.c.id, person_table.c.birth_date, person_table.c.death_date
+    ).where(person_table.c.id.in_(person_ids))
+    found = {
+        row.id: LifeDates(birth=row.birth_date, death=row.death_date)
+        for row in await conn.execute(stmt)
+    }
     return {
-        person_id: LifeDates(
-            birth=dates.earliest(values[(person_id, "birthDate")]),
-            death=dates.earliest(values[(person_id, "deathDate")]),
-        )
+        person_id: found.get(person_id, LifeDates(birth=None, death=None))
         for person_id in person_ids
     }
 
@@ -139,8 +158,14 @@ async def delete_person(conn: AsyncConnection, person_id: int) -> None:
 
 
 async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:
-    """Merge the persons holding the records into one; returns the survivor."""
+    """Merge the persons holding the records into one; returns the survivor.
+
+    The survivor's columns are repicked from the facts the losers brought, and its
+    tenures follow a death date that moved.
+    """
     survivor = await merge_by_refs(conn, person_table, refs)
+    await repick(conn, person_table, [survivor], pick_person_columns)
+    await repick_tenures(conn, await live_tenure_ids_of_person(conn, survivor))
     await index_person(conn, survivor)
     return Person(**await get_resource(conn, person_table, survivor))
 

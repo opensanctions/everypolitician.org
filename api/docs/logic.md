@@ -32,13 +32,19 @@ built is recorded in the code.
   replaced in the write that changes it (`facts.md`). Today a position's `country`
   and `subnationalArea` follow its territory column.
 - What changes with the clock alone, such as a tenure's status once its end date
-  passes, or that a write leaves for later, such as the duplicate tenures a person
-  merge produces, is brought up to date by `cadre reprocess`, which calls each such
-  task by name.
+  passes, that a write leaves for later, such as the duplicate tenures a person merge
+  produces or the positions below a territory that becomes historical, or that a
+  column added later needs filled, is brought up to date by `cadre reprocess`, which
+  calls each such task by name.
 - The policy side changes rarely and is not performance-critical: territories, regimes,
-  rules, body and position types and the links between them. Computation over it may be
-  cached. The instance side is high-volume: persons, bodies, positions and tenures. It is
-  never cached.
+  rules, body and position types and the links between them. A `world` row holds a
+  version that every policy write bumps in its own transaction, and `cached_by_world`
+  in `logic/world.py` memoises a predicate's answers per (version, arguments). The
+  cache holds answers, never table contents: memory follows what was asked, and a
+  territory import, the most frequent policy write, throws answers away rather than
+  reloading tens of thousands of rows. A check inside a policy write stays uncached,
+  since it runs before the write's bump. The instance side is high-volume: persons,
+  bodies, positions and tenures. It is never cached.
 - Logic builds on rigour. `rigour.dates` compares partial dates as the intervals they
   describe. Territories use cadre's own table first and fall back to rigour's data.
 - The reconcile index is derived state like the picked columns: a write refreshes the
@@ -51,14 +57,6 @@ Picking
 
 - A picking function for territories, whose label is still required on every create.
 
-World version
-
-- A `world` table holds a version number. The logic bumps it in the transaction of every
-  policy write; there is no trigger.
-- Computation over the policy side is cached with an awaited cache keyed on the world
-  version, so one policy write invalidates all of it and instance writes invalidate
-  none.
-
 Tenures
 
 - Folding in the merge: a person or position merge leaves the duplicate tenures it
@@ -70,17 +68,14 @@ Tenures
 
 Exposure
 
-- The five exposure questions (`exposure.md`).
+- The exposure questions after the first (`exposure.md`).
 
 ## Open
 
 Cache
 
-- The awaited cache: a small decorator in `logic/world.py` that reads the version and
-  keys on (version, arguments), or a library such as `async-lru` with the version passed
-  as an argument.
-- How much policy data one process holds once finer territories from GeoNames arrive,
-  and whether a territory edit should invalidate everything.
+- A generation of cached answers is unbounded; whether to cap it once the distinct
+  (type, territory) pairs are counted.
 
 Territories
 

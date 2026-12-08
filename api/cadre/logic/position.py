@@ -1,10 +1,11 @@
 """Positions: reading, writing, merging and deleting them by record key."""
 
 from collections.abc import Mapping, Sequence
+from functools import partial
 from typing import Any
 
 from rigour.langs import LangStr
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite, NotFound
@@ -22,6 +23,7 @@ from cadre.logic.record import (
     records_for,
     resolve_ref,
     resolve_refs,
+    update_resource,
 )
 from cadre.logic.territory import (
     expand_territories,
@@ -33,6 +35,8 @@ from cadre.model import (
     Account,
     Position,
     PositionSuccessor,
+    Status,
+    Territory,
     body_table,
     position_successor_table,
     position_table,
@@ -50,6 +54,8 @@ from cadre.shapes.position import (
 from cadre.shapes.reconcile import ReconcileQuery
 
 RESOURCE = position_table.name
+# How many positions the status sweep reads at once.
+SWEEP_BATCH = 1000
 
 
 async def get_position(conn: AsyncConnection, position_id: int) -> Position:
@@ -102,7 +108,8 @@ async def write_position(
 
     Only the fields the write gives are changed, so a crawler re-sending a position
     leaves the type an alignment set alone. A write that leaves the territory empty
-    takes the body's. The account authors the facts derived from the territory.
+    takes the body's. A position in a historical territory is historical whatever
+    the write says. The account authors the facts derived from the territory.
     """
     existing_id = await resolve_target(
         conn, position_table, namespace, key, data.same_as, check_before=check_merge
@@ -123,6 +130,12 @@ async def write_position(
             raise InvalidWrite(msg, loc=("body", "territory"))
         columns["territory_id"] = await body_territory(conn, body_id)
     await coded.check_codes(conn, columns, {"position_type_code": position_type_table})
+    territory_id: int = (
+        columns["territory_id"]
+        if stored is None
+        else columns.get("territory_id", stored.territory_id)
+    )
+    chain = await territory_chain(conn, territory_id)
     row, created = await save_with_facts(
         conn,
         position_table,
@@ -133,15 +146,26 @@ async def write_position(
         data.same_as,
         data.facts,
         account,
-        pick=pick_position_columns,
+        pick=partial(pick_position_columns, historical=chain_is_historical(chain)),
     )
     position = Position(**row)
     if stored is None or stored.territory_id != position.territory_id:
-        await derive_territory_facts(conn, position, account.id)
+        await derive_territory_facts(conn, position, account.id, chain)
     else:
         await drop_merged_derived_facts(conn, position.id)
     await index_position(conn, position.id)
     return await get_position(conn, position.id), created
+
+
+def chain_is_historical(chain: Sequence[Territory]) -> bool:
+    """Tell whether a territory chain holds a historical territory at any depth."""
+    return any(t.status == Status.historical for t in chain)
+
+
+async def in_historical_territory(conn: AsyncConnection, position_id: int) -> bool:
+    """Tell whether a position's territory, or one above it, is historical."""
+    position = await get_position(conn, position_id)
+    return chain_is_historical(await territory_chain(conn, position.territory_id))
 
 
 async def body_territory(conn: AsyncConnection, body_id: int) -> int:
@@ -150,7 +174,7 @@ async def body_territory(conn: AsyncConnection, body_id: int) -> int:
 
 
 async def derive_territory_facts(
-    conn: AsyncConnection, position: Position, author: int
+    conn: AsyncConnection, position: Position, author: int, chain: Sequence[Territory]
 ) -> None:
     """Replace a position's derived facts with those of its territory chain.
 
@@ -158,7 +182,7 @@ async def derive_territory_facts(
     own `ep` record, so no source's record carries them.
     """
     await retire_derived_facts(conn, position_table, position.id)
-    rows = territory_facts(await territory_chain(conn, position.territory_id))
+    rows = territory_facts(chain)
     record = {"resource": RESOURCE, "namespace": NAMESPACE_EP, "key": str(position.id)}
     await add_facts(conn, record, rows, author)
     await mark_changed(conn, position_table, [position.id])
@@ -175,16 +199,60 @@ async def drop_merged_derived_facts(conn: AsyncConnection, position_id: int) -> 
 
 
 def pick_position_columns(
-    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any], historical: bool
 ) -> dict[str, Any]:
-    """Pick a position's label from its names when it has none."""
-    if columns.get("label") is not None:
-        return {}
-    label = pick_label(facts.get("name", []), facts.get("alias", []))
-    if label is None:
-        msg = "A position needs a label, or a name or alias fact to pick one from"
-        raise InvalidWrite(msg, loc=("body", "label"))
-    return {"label": label}
+    """Pick a position's label when it has none, and its status from its territory.
+
+    `historical` says whether the territory chain holds a historical territory; bind
+    it with `functools.partial` to pass this as a `Pick`. It makes the position
+    historical whatever was written; otherwise the status stands as written.
+    """
+    picked: dict[str, Any] = {}
+    if historical:
+        picked["status"] = Status.historical.value
+    if columns.get("label") is None:
+        label = pick_label(facts.get("name", []), facts.get("alias", []))
+        if label is None:
+            msg = "A position needs a label, or a name or alias fact to pick one from"
+            raise InvalidWrite(msg, loc=("body", "label"))
+        picked["label"] = label
+    return picked
+
+
+async def refresh_position_statuses(conn: AsyncConnection) -> int:
+    """Make every live position in a historical territory historical.
+
+    For `cadre reprocess`: a territory write does not touch the positions below it,
+    so a territory that becomes historical is only carried into them here. The
+    sweep never moves a position out of `historical`, since the status written
+    before it is not kept. Returns how many positions changed.
+    """
+    changed = 0
+    after = 0
+    while True:
+        stmt = (
+            select(position_table)
+            .where(
+                position_table.c.id > after,
+                position_table.c.merged_into_id.is_(None),
+                position_table.c.status != Status.historical.value,
+            )
+            .order_by(position_table.c.id)
+            .limit(SWEEP_BATCH)
+        )
+        positions = [Position(**row._mapping) for row in await conn.execute(stmt)]
+        if not positions:
+            return changed
+        for position in positions:
+            chain = await territory_chain(conn, position.territory_id)
+            if chain_is_historical(chain):
+                values = {
+                    "status": Status.historical.value,
+                    "changed_at": func.now(),
+                }
+                await update_resource(conn, position_table, position.id, values)
+                changed += 1
+        after = positions[-1].id
 
 
 async def delete_position(conn: AsyncConnection, position_id: int) -> None:

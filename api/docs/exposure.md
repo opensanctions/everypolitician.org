@@ -1,17 +1,17 @@
 ---
-description: Exposure — which rules of which regimes apply to a position, a tenure or a person, and how long their data is kept. A first sketch.
-date: 2026-12-06
+description: Exposure — which rules of which regimes apply to a position, a tenure or a person, and how long their data is kept. The first question is built; the rest are sketched.
+date: 2026-12-08
 tags: [exposure, regime, rule, retention, tenure, person, territory, logic]
 ---
 
 # Exposure
 
-A first sketch. Exposure is the answer to five questions: which rules apply to a
-position, which apply to a tenure, which regimes apply to a person, and how long the
-data on a tenure and on a person is kept. It is computed from what the model already
-holds: a rule's levels, `min_population`, scope, `after_office_minimum` and
-`max_retention`; the regime's issuer; the `position_type_rule` links; a position's type
-and territory; a tenure's dates; a person's birth and death dates.
+Exposure is the answer to five questions: which rules apply to a position, which
+apply to a tenure, which regimes apply to a person, and how long the data on a tenure
+and on a person is kept. It is computed from what the model already holds: a rule's
+levels, `min_population`, scope, `after_office_minimum` and `max_retention`; the
+regime's issuer; the `position_type_rule` links; a position's type, territory and
+status; a tenure's start and `ended_on`; a person's birth and death dates.
 
 Exposure replaces zavod's `stateful/positions.py`, which gives each position a reviewed
 `is_pep` flag and a period after office chosen by topic.
@@ -41,6 +41,13 @@ Rules and territories
 Tenures
 
 - Undated tenures are exposed and used.
+- A tenure's end, for the window after office and for retention, is its picked
+  `ended_on` (`tenures.md`): the end date, else the term end, else the declaration
+  date, a death of the holder replacing any of them when earlier, and null while the
+  date is still to come. Its status is picked beside it. Exposure reads the columns
+  and never the dates behind them.
+- A position in a historical territory is historical (`model.md`) and out of
+  exposure.
 
 System rules
 
@@ -53,21 +60,20 @@ Computation
 - Exposure is computed on read, at dedicated API endpoints and in the bulk export. It is
   not stored.
 - The policy part is cached by world version (`logic.md`).
+- The first question is built: `rules_for_position` in `cadre/logic/exposure.py`,
+  cached on (world version, position type, territory). The pure parts, `rule_covers`
+  and `scope_holds`, take the territory chain and no connection.
 
 ## Sketch
 
 Each question builds on the one before.
 
-1. **Rules for a position.** A rule applies when the position's type is linked to it,
-   the territory's level is in its levels, the territory's population reaches its
-   `min_population`, and its scope holds. The inputs are policy data plus two keys, the
-   position type and the territory, so the answer is cached on (world version, type,
-   territory): many positions share few pairs.
+1. **Rules for a position.** Built, see above.
 2. **Rules for a tenure.** The rules of its position, each with a window that opens at
-   the start date and closes after office.
+   the start date and closes `after_office_minimum` after `ended_on`.
 3. **Regimes for a person.** The regimes of the rules of all their live tenures, the
    ends resolved through records; none when a system rule discards the person.
-4. **Retention of a tenure.** The end date plus the longest `max_retention` of its
+4. **Retention of a tenure.** `ended_on` plus the longest `max_retention` of its
    rules; a null `max_retention` has no end.
 5. **Retention of a person.** The latest retention of their tenures, cut short by the
    system rules.
@@ -90,15 +96,10 @@ Windows and retention
   for the minimum and retention is capped by the maximum, or otherwise.
 - The retention of an undated tenure, and whether a tenure without an end counts as
   current until it is marked ended.
-- Whether the date signals zavod uses carry over, into status picking or into the
-  window:
-  - a future term end means unknown, not current, since an MP can leave early;
-  - a past dissolution date on the position ends a tenure without an end date;
-  - a declaration date is the last date the office is known to be held, and the window
-    after office runs from it;
-  - a start date more than 40 years old, with no declaration, is not exposed;
-  - a past death ends the tenure, and a future death date is a data error;
-  - a future end date beyond a source's coverage is distrusted.
+- Two of zavod's date signals have no column to read from and stay open: a past
+  dissolution date on the position ending a tenure without an end date, and a start
+  date more than 40 years old with no declaration not being exposed. A future end date
+  beyond a source's coverage is distrusted in zavod; here it leaves `ended_on` null.
 - What scope `any` should become.
 
 System rules
@@ -111,5 +112,5 @@ System rules
 API and layout
 
 - The paths and shapes of the exposure endpoints.
-- Where the five questions live: the position part in `logic/world.py`, the rest in the
-  tenure and person modules, or a module of its own.
+- Whether questions two to five join `logic/exposure.py` or sit in the tenure and
+  person modules.

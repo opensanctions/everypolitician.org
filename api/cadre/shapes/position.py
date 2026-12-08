@@ -44,7 +44,13 @@ class PositionWrite(ResourceWrite):
     body: RecordRef | None = Field(
         default=None, description="The body the position sits in, if any."
     )
-    status: Status | None = Status.active
+    status: Status | None = Field(
+        default=Status.active,
+        description=(
+            "A position whose territory, or any territory above it, is historical "
+            "is historical whatever is written; otherwise the status is as written."
+        ),
+    )
     expected_size: int | None = Field(default=None, ge=0)
 
 

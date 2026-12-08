@@ -61,10 +61,11 @@ Lineage lives on the facts. Each resource's picking function derives its operati
 columns from its live, non-deprecated facts, in every write and every retire
 (`logic.md`), so the columns stay simple for logic to query on. A missing `label` of a
 person, body or position is picked from name and alias facts with rigour's name
-picking, so the label is optional on create when such a fact is given. Tenure dates and
-status are picked from the Occupancy date facts (`tenures.md`): a start takes the
-earliest of the most precise values, an end the latest. Territories have no picking
-function yet.
+picking, so the label is optional on create when such a fact is given. A person's
+birth and death dates are the earliest of the most precise `birthDate` and
+`deathDate` facts. Tenure dates, `ended_on` and status are picked from the Occupancy
+date facts (`tenures.md`): a start takes the earliest of the most precise values, an
+end the latest. Territories have no picking function yet.
 
 ## Open
 

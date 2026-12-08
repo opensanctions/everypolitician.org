@@ -257,13 +257,17 @@ class TenureStatus(StrEnum):
 
 
 class Person(Shape):
-    """A person as lists show them: `label` is picked from name, then alias facts.
+    """A person as lists show them, with the columns picked from their facts.
 
+    `label` is picked from name, then alias facts; `birth_date` and `death_date`
+    are the earliest of the most precise `birthDate` and `deathDate` facts.
     Everything else about a person is facts on their records.
     """
 
     id: int
     label: str
+    birth_date: str | None
+    death_date: str | None
     created_at: datetime
     updated_at: datetime
     changed_at: datetime
@@ -335,7 +339,10 @@ class Tenure(Shape):
     merge that moves the records moves the tenure. The date columns are picked from
     the tenure's Occupancy date facts, the earliest of the most precise values for a
     start and the latest for an end. `status` follows the dates where they tell and
-    the holder's death, and stays `unknown` otherwise.
+    the holder's death, and stays `unknown` otherwise. `ended_on` is the date the
+    tenure counts as over from, for retention: the end date, else the term end, else
+    the declaration date, a death of the holder replacing any of them when earlier;
+    null while nothing says it is over, or the date is still to come.
     """
 
     id: int
@@ -348,6 +355,7 @@ class Tenure(Shape):
     term_start: str | None
     term_end: str | None
     declaration_date: str | None
+    ended_on: str | None
     status: TenureStatus
     created_at: datetime
     updated_at: datetime

@@ -26,6 +26,7 @@ from cadre.logic.account import create_account
 from cadre.logic.regime import write_regime, write_rule
 from cadre.logic.territory import write_territory
 from cadre.logic.types import write_body_type, write_position_type
+from cadre.logic.world import forget_world
 from cadre.model import Account, AccountKind, Level, Role, Scope, metadata
 from cadre.shapes.common import RecordRef
 from cadre.shapes.regime import RegimeWrite, RuleLink, RuleWrite
@@ -64,6 +65,7 @@ async def clean_tables() -> AsyncIterator[None]:
     yield
     async with get_engine().begin() as conn:
         await conn.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
+    forget_world()
 
 
 @pytest_asyncio.fixture
