@@ -66,6 +66,11 @@ TABLES: dict[str, Table] = {
     t.name: t
     for t in (territory_table, body_table, position_table, person_table, tenure_table)
 }
+# Properties cadre derives itself, each with the field of the write that feeds it; a
+# write may not assert them.
+DERIVED: dict[str, dict[str, str]] = {
+    position_table.name: {"country": "territory", "subnationalArea": "territory"},
+}
 # Within one record and author, a fact is the same fact when these match.
 IDENTITY = ("property", "value", "lang")
 # The evidence behind a claim, replaced by what the latest write of the claim sends.
@@ -75,6 +80,10 @@ SUPPORT = ("original_value", "source_url", "origin", "rank")
 def get_property(resource: str, name: str) -> Property:
     """Return the FtM property a fact of the resource may use, or raise."""
     loc = ("body", "facts", name)
+    source = DERIVED.get(resource, {}).get(name)
+    if source is not None:
+        msg = f"Property {name!r} of a {resource} is derived; set `{source}` instead"
+        raise InvalidWrite(msg, loc=loc)
     for schema_name in SCHEMATA[resource]:
         schema = model.get(schema_name)
         prop = None if schema is None else schema.get(name)
@@ -97,6 +106,9 @@ def clean_facts(resource: str, facts: FactsWrite) -> list[dict[str, Any]]:
     for name, values in facts.items():
         prop = get_property(resource, name)
         for i, fact in enumerate(values):
+            if fact.rank == Rank.derived:
+                msg = "Rank 'derived' is cadre's own; a write may not send it"
+                raise InvalidWrite(msg, loc=("body", "facts", name, i))
             cleaned = prop.type.clean(fact.value)
             if cleaned is None:
                 msg = f"Not a valid {prop.type.name} for {name!r}: {fact.value!r}"
@@ -232,6 +244,40 @@ async def save_with_facts(
             await mark_changed(conn, table, [row["id"]])
             row = await get_resource(conn, table, row["id"])
     return row, created
+
+
+async def retire_derived_facts(
+    conn: AsyncConnection,
+    table: Table,
+    resource_id: int,
+    keep: tuple[str, str] | None = None,
+) -> bool:
+    """Retire a resource's live derived facts, those on the `keep` record excepted.
+
+    For a writer before it derives afresh, and after a merge, which brings the
+    loser's derived facts along: `keep` names the survivor's own record. Returns
+    whether any were retired.
+    """
+    records = select(record_table.c.namespace, record_table.c.key).where(
+        record_table.c.resource == table.name,
+        record_table.c.resource_id == resource_id,
+    )
+    stmt = (
+        update(fact_table)
+        .where(
+            fact_table.c.resource == table.name,
+            tuple_(fact_table.c.namespace, fact_table.c.key).in_(records),
+            fact_table.c.rank == Rank.derived.value,
+            fact_table.c.deleted_at.is_(None),
+        )
+        .values(deleted_at=func.now())
+        .returning(fact_table.c.id)
+    )
+    if keep is not None:
+        stmt = stmt.where(
+            tuple_(fact_table.c.namespace, fact_table.c.key) != tuple_(*keep)
+        )
+    return (await conn.execute(stmt)).first() is not None
 
 
 def record_join() -> ColumnElement[bool]:

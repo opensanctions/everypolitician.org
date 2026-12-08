@@ -21,15 +21,26 @@ from cadre.model.base import metadata, timestamp_columns
 class Rank(StrEnum):
     """The kind of source behind a fact, or the verdict that it is false.
 
-    Unordered labels for now; `docs/facts.md` defines each.
+    Rank is not an order of trust between sources: picking only excludes `deprecated`
+    values, and export and derivation sort the rest out.
     """
 
+    # Published by the body responsible for the fact: a government or parliament page,
+    # an official gazette, a register, a court record.
     authority = "authority"
+    # Journalism: newspapers, broadcasters, news agencies.
     media = "media"
+    # Other websites, Wikipedia and Wikidata included.
     web = "web"
+    # Compiled datasets and studies, curated reference data such as rigour included.
     research = "research"
+    # No source vouches for the value; the default when a write gives none.
     unsourced = "unsourced"
+    # Known to be false, kept so that no import reinstates it.
     deprecated = "deprecated"
+    # Produced by cadre from data it already holds, never sent by a write; a job's
+    # diff leaves it alone.
+    derived = "derived"
 
 
 fact_table = Table(

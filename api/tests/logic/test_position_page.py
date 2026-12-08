@@ -19,13 +19,13 @@ def page(url: str, **kwargs: object) -> PositionPageWrite:
 
 
 @pytest_asyncio.fixture
-async def positions(conn: AsyncConnection) -> None:
+async def positions(conn: AsyncConnection, account: Account) -> None:
     data = TerritoryWrite(code="de", label="Germany", level=Level.national)
     await write_territory(conn, "rigour", "de", data)
     territory = RecordRef(namespace="rigour", key="de")
     for key in ("Q1", "Q2"):
         position = PositionWrite(label=key, territory=territory)
-        await write_position(conn, "wikidata", key, position)
+        await write_position(conn, "wikidata", key, position, account)
 
 
 @pytest_asyncio.fixture

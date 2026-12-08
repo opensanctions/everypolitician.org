@@ -67,6 +67,9 @@ class Rank(StrEnum):
     research = "research"
     unsourced = "unsourced"
     deprecated = "deprecated"
+    # Produced by cadre from a resource's relations; a write may not send it, and a
+    # job's diff leaves it alone.
+    derived = "derived"
 
 
 class Match(StrEnum):

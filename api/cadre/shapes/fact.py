@@ -8,22 +8,40 @@ from cadre.model import Rank
 
 
 class FactWrite(BaseModel):
-    """One value of a property, sent inline with a resource write."""
+    """One value of a property, sent inline with a resource write.
+
+    The property, value and lang are the claim, which identifies the fact within a
+    record and author; the rest is its support. Sending a live claim again refreshes
+    its support in place, and a different value or lang is a new fact.
+    """
 
     value: str = Field(examples=["Baden-Württemberg"])
-    # The value before cleaning; the value as sent when left out.
-    original_value: str | None = None
+    original_value: str | None = Field(
+        default=None,
+        description=(
+            "The value before cleaning; the value as sent when left out, and null "
+            "when cleaning changed nothing."
+        ),
+    )
     lang: str | None = Field(default=None, examples=["deu"])
     source_url: str | None = None
-    # The mechanism that produced the value.
-    origin: str | None = None
-    rank: Rank = Rank.unsourced
+    origin: str | None = Field(
+        default=None, description="The mechanism that produced the value."
+    )
+    rank: Rank = Field(
+        default=Rank.unsourced,
+        description=(
+            "The kind of source behind the value, or `deprecated` for a value known "
+            "to be false and kept so that no import reinstates it. `derived` marks "
+            "the facts cadre produces from data it already holds; a write may not "
+            "send it."
+        ),
+    )
 
 
 class FactRead(BaseModel):
     id: int
-    # The record the fact is attached to.
-    namespace: str
+    namespace: str = Field(description="The record the fact is attached to.")
     key: str
     value: str
     original_value: str | None
@@ -31,7 +49,7 @@ class FactRead(BaseModel):
     source_url: str | None
     origin: str | None
     rank: Rank
-    author: int
+    author: int = Field(description="The account that wrote the fact.")
     created_at: datetime
     updated_at: datetime
 
@@ -48,4 +66,6 @@ FactsRead = dict[str, list[FactRead]]
 
 
 class FactIds(BaseModel):
+    """The facts to retire together; one unknown id retires none of them."""
+
     ids: list[int] = Field(examples=[[1, 2]])

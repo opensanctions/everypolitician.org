@@ -1,6 +1,6 @@
 ---
 description: Authentication and authorization — accounts, bearer tokens, roles and the resource actions they permit — and the questions still open.
-date: 2026-12-06
+date: 2026-12-08
 tags: [security, auth, authz, accounts, roles, jwt, iap]
 ---
 
@@ -21,11 +21,11 @@ Authentication
   - a user's JWT, signed with the server's secret key (`CADRE_SECRET_KEY`) and carrying
     the account ID, issued by a Google IAP endpoint that is not built yet. The API
     verifies JWTs now so that endpoint only has to issue them.
-- Routes receive the caller through dependency injection (`OptionalAccountDep`,
-  `AccountDep`); logic never reads headers.
+- Routes receive the caller through dependency injection; logic never reads headers.
 - A missing or invalid token where an account is needed is 401.
 - Accounts are managed with the CLI: `cadre account create` prints a new account's
-  secret once, `cadre account rotate` replaces it.
+  secret once, `cadre account rotate` replaces it, `cadre account roles` replaces its
+  roles.
 
 Authorization
 
@@ -42,9 +42,12 @@ Authorization
     them;
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
-  - `data-editor`: persons, positions, bodies and tenures.
+  - `data-editor`: persons, positions, bodies and tenures, and territories without a
+    code, the finer units its positions sit in; a write that gives a code or lands
+    on a coded territory, by key or by `same_as`, needs `policy-editor`.
 - Jobs run with the editor roles: `territory_base` and `regime_data` as
-  `policy-editor`, a crawler of people and positions as `data-editor`.
+  `policy-editor`, a crawler of people and positions, or of GeoNames or Wikidata
+  territories, as `data-editor`.
 - Roles exist only in code: the mapping from role to permissions is hard-coded in its
   own module (`cadre/authz.py`), not in settings, and there is no roles table.
 - An account carries its roles as slugs in a text array (`account.roles`, e.g.
@@ -52,9 +55,8 @@ Authorization
   account holds at least one role, which the database enforces; `cadre account create`
   gives `visitor` unless told otherwise. Roles are read from the
   database on each request, not from the token, so a change takes effect at once.
-- An `Authz` object, injected like the account, knows the caller's roles and answers
-  yes or no for a resource and an action. Routes ask it for plain cases; logic asks it
-  where the resource is only known after a lookup, as for `DELETE /facts/{id}`.
+- Routes check the permission of their resource; logic checks it where the resource is
+  only known after a lookup, as when retiring a fact by id (`cadre/authz.py`).
 - A denied request is 401 for an anonymous caller and 403 for an account.
 - The secret key signs and verifies JWTs only when it is at least 32 characters long;
   a shorter or missing key refuses every JWT, and the server warns at startup.

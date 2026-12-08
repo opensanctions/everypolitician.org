@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
-from cadre.authz import Action, Resource, requires
+from cadre.authz import Action, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import territory as logic
 from cadre.model import territory_table
@@ -34,6 +34,7 @@ async def list_territories(
 @router.post(
     "/_merge",
     summary="Merge territories into one",
+    description=MERGE_DESCRIPTION,
     dependencies=[TERRITORY_WRITE],
 )
 async def merge_territories(conn: ConnDep, data: MergeWrite) -> TerritoryDetail:
@@ -78,7 +79,6 @@ async def get_territory_by_key(
     "/r/{namespace}/{key}",
     summary="Create or update a territory by record key",
     responses={status.HTTP_201_CREATED: {"model": TerritoryDetail}},
-    dependencies=[TERRITORY_WRITE],
 )
 async def write_territory(
     conn: ConnDep,
@@ -87,7 +87,11 @@ async def write_territory(
     data: TerritoryWrite,
     response: Response,
     account: AccountDep,
+    authz: AuthzDep,
 ) -> TerritoryDetail:
+    """An uncoded territory may also be written by an account that writes positions."""
+    coded = await logic.touches_coded_territory(conn, namespace, key, data)
+    authz.require_territory_write(coded)
     territory, created = await logic.write_territory(
         conn, namespace, key, data, account
     )

@@ -179,7 +179,7 @@ async def world(conn: AsyncConnection, account: Account) -> None:
             ),
         ),
     ]:
-        await write_position(conn, "wikidata", key, position)
+        await write_position(conn, "wikidata", key, position, account)
     for key, label, aliases, previous in [
         ("Q10", "Olaf Scholz", ["Scholzomat"], []),
         ("Q11", "Markus Söder", [], ["Markus Huber"]),
@@ -588,14 +588,16 @@ async def test_sweep_refreshes_neighbours(
     await conn.commit()
     await write_body(conn, "wikidata", "Q100", BodyWrite(label="Stadtrat"))
     await conn.commit()
-    await write_position(conn, "wikidata", "Q1", PositionWrite(label="Bundeskanzler"))
+    await write_position(
+        conn, "wikidata", "Q1", PositionWrite(label="Bundeskanzler"), account
+    )
     await write_body_type(conn, "legislature", BodyTypeWrite(label="Parliament"))
     head = PositionTypeWrite(label="Regierungschef")
     await write_position_type(conn, "government.head", head)
     await write_territory(conn, "rigour", "de-by", TerritoryWrite(label="Bayern"))
     new = PositionWrite(label="Munich Treasurer", territory=ref("wikidata", "Q1726"))
     new.body = ref("wikidata", "Q100")
-    await write_position(conn, "wikidata", "Q4", new)
+    await write_position(conn, "wikidata", "Q4", new, account)
     await conn.commit()
     await reindex_stale(conn)
     scholz = await index_row(conn, "person", str(await person_id(conn, "Q10")))

@@ -15,7 +15,7 @@ from cadre.logic.types import (
     write_body_type,
     write_position_type,
 )
-from cadre.model import Role
+from cadre.model import Account, Role
 from cadre.shapes.body import BodyWrite
 from cadre.shapes.common import RecordRef
 from cadre.shapes.position import PositionWrite
@@ -97,7 +97,9 @@ async def test_unknown_codes_are_not_found(conn: AsyncConnection) -> None:
 
 @pytest.mark.asyncio
 async def test_delete_is_refused_while_referenced(
-    conn: AsyncConnection, seeded: None
+    conn: AsyncConnection,
+    seeded: None,
+    account: Account,
 ) -> None:
     with pytest.raises(InvalidWrite):
         await delete_body_type(conn, "government")
@@ -117,7 +119,7 @@ async def test_delete_is_refused_while_referenced(
     await write_position_type(
         conn, "government.junior", PositionTypeWrite(role=Role.junior, label="Junior")
     )
-    await write_position(conn, "wikidata", "Q1", president)
+    await write_position(conn, "wikidata", "Q1", president, account)
     with pytest.raises(InvalidWrite):
         await delete_position_type(conn, "government.junior")
 

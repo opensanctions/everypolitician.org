@@ -77,10 +77,9 @@ async def write_body(
         conn, body_table, namespace, key, data.same_as, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)
-    territories = territory_table.name
     refs = {
-        "territory": (territories, "territory_id"),
-        "seat": (territories, "seat_id"),
+        "territory": (territory_table.name, "territory_id"),
+        "seat": (territory_table.name, "seat_id"),
         "parent": (RESOURCE, "parent_id"),
     }
     await resolve_refs(conn, columns, refs)

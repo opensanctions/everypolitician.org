@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import CadreError, InvalidWrite, NotFound
 from cadre.logic.body import get_body_by_key, write_body
+from cadre.logic.fact import facts_of
 from cadre.logic.position import (
     delete_position,
     delete_successor,
@@ -20,7 +21,7 @@ from cadre.logic.position import (
 )
 from cadre.logic.territory import get_territory_by_key, write_territory
 from cadre.logic.types import write_body_type, write_position_type
-from cadre.model import Account, Level, Role, Status
+from cadre.model import Account, Level, Rank, Role, Status
 from cadre.shapes.body import BodyWrite
 from cadre.shapes.common import RecordRef
 from cadre.shapes.fact import FactWrite
@@ -44,6 +45,14 @@ async def places(conn: AsyncConnection) -> None:
     for code in ("de", "fr"):
         data = TerritoryWrite(code=code, label=code, level=Level.national)
         await write_territory(conn, "rigour", code, data)
+    bavaria = TerritoryWrite(
+        code="de-by", label="Bavaria", level=Level.regional, parent=ref("rigour", "de")
+    )
+    await write_territory(conn, "rigour", "de-by", bavaria)
+    munich = TerritoryWrite(
+        label="Munich", level=Level.municipal, parent=ref("rigour", "de-by")
+    )
+    await write_territory(conn, "geonames", "2867714", munich)
     await write_body_type(conn, "government", BodyTypeWrite(label="Government"))
     for code in ("government.minister", "government.head"):
         position_type = PositionTypeWrite(role=Role.member, label=code)
@@ -53,7 +62,7 @@ async def places(conn: AsyncConnection) -> None:
 
 
 @pytest_asyncio.fixture
-async def positions(conn: AsyncConnection, places: None) -> None:
+async def positions(conn: AsyncConnection, places: None, account: Account) -> None:
     for key, data in [
         (
             "Q1",
@@ -74,12 +83,14 @@ async def positions(conn: AsyncConnection, places: None) -> None:
         ("Q3", position("Mayor of Munich")),
         ("Q4", position("Prime Minister", "fr", position_type_code="government.head")),
     ]:
-        await write_position(conn, "wikidata", key, data)
+        await write_position(conn, "wikidata", key, data, account)
 
 
 @pytest.mark.asyncio
 async def test_write_creates_then_updates_by_key(
-    conn: AsyncConnection, places: None
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
 ) -> None:
     de = await get_territory_by_key(conn, "rigour", "de")
     government = await get_body_by_key(conn, "wikidata", "Q154353")
@@ -88,6 +99,7 @@ async def test_write_creates_then_updates_by_key(
         "wikidata",
         "Q1",
         position("Chancellor", body=ref("wikidata", "Q154353"), expected_size=1),
+        account,
     )
     assert is_new
     assert created.territory_id == de.id and created.body_id == government.id
@@ -104,15 +116,21 @@ async def test_write_creates_then_updates_by_key(
 
 @pytest.mark.asyncio
 async def test_alignment_survives_a_partial_write(
-    conn: AsyncConnection, places: None
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
 ) -> None:
-    await write_position(conn, "wikidata", "Q1", position("Chancellor"))
+    await write_position(conn, "wikidata", "Q1", position("Chancellor"), account)
     aligned, _ = await write_position(
-        conn, "wikidata", "Q1", PositionWrite(position_type_code="government.head")
+        conn,
+        "wikidata",
+        "Q1",
+        PositionWrite(position_type_code="government.head"),
+        account,
     )
     assert aligned.label == "Chancellor"
     relabeled, _ = await write_position(
-        conn, "wikidata", "Q1", position("Federal Chancellor")
+        conn, "wikidata", "Q1", position("Federal Chancellor"), account
     )
     assert relabeled.position_type_code == "government.head"
     assert relabeled.label == "Federal Chancellor"
@@ -129,10 +147,14 @@ async def test_alignment_survives_a_partial_write(
 )
 @pytest.mark.asyncio
 async def test_unknown_references_are_not_found(
-    conn: AsyncConnection, places: None, data: PositionWrite, loc: tuple[str, ...]
+    conn: AsyncConnection,
+    places: None,
+    data: PositionWrite,
+    loc: tuple[str, ...],
+    account: Account,
 ) -> None:
     with pytest.raises(NotFound) as exc:
-        await write_position(conn, "wikidata", "Q1", data)
+        await write_position(conn, "wikidata", "Q1", data, account)
     assert exc.value.loc == loc
 
 
@@ -338,3 +360,90 @@ async def test_label_is_picked_from_names_only_when_missing(
     assert written.label == picked
     kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
     assert kept.label == picked
+
+
+@pytest.mark.parametrize(
+    ("territory", "body", "expected"),
+    [("fr", "Q154353", "fr"), (None, "Q154353", "de"), (None, None, None)],
+    ids=["given wins", "taken from the body", "neither"],
+)
+@pytest.mark.asyncio
+async def test_territory_is_taken_from_the_body_when_missing(
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
+    territory: str | None,
+    body: str | None,
+    expected: str | None,
+) -> None:
+    data = PositionWrite(
+        label="Minister",
+        territory=None if territory is None else ref("rigour", territory),
+        body=None if body is None else ref("wikidata", body),
+    )
+    if expected is None:
+        with pytest.raises(InvalidWrite) as exc:
+            await write_position(conn, "wikidata", "Q9", data, account)
+        assert exc.value.loc == ("body", "territory")
+        return
+    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    assert (
+        written.territory_id
+        == (await get_territory_by_key(conn, "rigour", expected)).id
+    )
+    nulled = PositionWrite(territory=None)
+    taken, _ = await write_position(conn, "wikidata", "Q9", nulled, account)
+    assert taken.territory_id == (await get_territory_by_key(conn, "rigour", "de")).id
+
+
+@pytest.mark.parametrize(
+    ("namespace", "key", "country", "areas"),
+    [
+        ("geonames", "2867714", "de", ["Munich", "Bavaria"]),
+        ("rigour", "de-by", "de", ["Bavaria"]),
+        ("rigour", "de", "de", []),
+    ],
+    ids=["municipal", "regional with a code", "national"],
+)
+@pytest.mark.asyncio
+async def test_country_and_area_facts_are_derived_from_the_territory(
+    conn: AsyncConnection,
+    places: None,
+    account: Account,
+    namespace: str,
+    key: str,
+    country: str,
+    areas: list[str],
+) -> None:
+    keys = {"Munich": ("geonames", "2867714"), "Bavaria": ("rigour", "de-by")}
+
+    async def territory_id(namespace: str, key: str) -> int:
+        return (await get_territory_by_key(conn, namespace, key)).id
+
+    async def derived(position_id: int) -> dict[str, list[tuple[str, str | None]]]:
+        facts = (await read_position(conn, await get_position(conn, position_id))).facts
+        found = {}
+        for prop, rows in facts.items():
+            assert all(r.rank == Rank.derived for r in rows)
+            assert all((r.namespace, r.key) == ("ep", str(position_id)) for r in rows)
+            found[prop] = [(r.value, r.original_value) for r in rows]
+        return found
+
+    data = PositionWrite(label="Mayor", territory=ref(namespace, key))
+    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    expected = {
+        "country": [(country, f"territory:{await territory_id('rigour', country)}")]
+    }
+    if areas:
+        expected["subnationalArea"] = [
+            (label, f"territory:{await territory_id(*keys[label])}") for label in areas
+        ]
+    assert await derived(written.id) == expected
+    before = await facts_of(conn, "position", written.id)
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    assert await facts_of(conn, "position", kept.id) == before
+    moved, _ = await write_position(
+        conn, "wikidata", "Q9", PositionWrite(territory=ref("rigour", "fr")), account
+    )
+    fr = await territory_id("rigour", "fr")
+    assert await derived(moved.id) == {"country": [("fr", f"territory:{fr}")]}

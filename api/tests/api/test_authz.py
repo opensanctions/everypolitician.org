@@ -8,10 +8,17 @@ from tests.conftest import ClientFactory
 GERMANY: dict[str, Any] = {"code": "de", "label": "Germany", "level": "national"}
 NAMES: dict[str, Any] = {"name": [{"value": "Germany"}]}
 DE = "/api/1/territories/r/rigour/de"
+RIGOUR_DE = {"namespace": "rigour", "key": "de"}
 REGIME: dict[str, Any] = {
     "label": "Test regime",
     "issuer": {"namespace": "rigour", "key": "de"},
 }
+MUNICH: dict[str, Any] = {
+    "label": "Munich",
+    "level": "municipal",
+    "parent": {"namespace": "rigour", "key": "de"},
+}
+MUNICH_PATH = "/api/1/territories/r/geonames/2867714"
 
 
 @pytest.mark.parametrize(
@@ -61,6 +68,10 @@ async def test_an_anonymous_write_is_unauthorized(
             201,
         ),
         ("policy-editor", "/api/1/regimes/XX", REGIME, 201),
+        ("data-editor", MUNICH_PATH, MUNICH, 201),
+        ("data-editor", DE, {"label": "Deutschland"}, 403),
+        ("data-editor", MUNICH_PATH, {**MUNICH, "same_as": [RIGOUR_DE]}, 403),
+        ("policy-editor", MUNICH_PATH, MUNICH, 201),
     ],
 )
 @pytest.mark.asyncio

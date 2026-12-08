@@ -1,6 +1,6 @@
 ---
 description: The logic layer — the principles it follows and the functionality it still has to build.
-date: 2026-12-07
+date: 2026-12-08
 tags: [logic, principles, naming, picking, predicates, cache, world, reconcile, exposure]
 ---
 
@@ -12,9 +12,10 @@ built is recorded in the code.
 
 ## Principles
 
-- Logic is plain functions over SQLAlchemy Core: one module per resource, plus
-  `logic/dates.py` for partial dates and `logic/world.py` for computation over the
-  policy side. There are no service classes.
+- Logic is plain functions over SQLAlchemy Core: one module per resource, `dates.py`
+  for partial dates, `text.py` for names, and the cross-cutting modules the resource
+  modules call: `record`, `fact`, `merge`, `retire`, `reprocess`, `reconcile`, and
+  `coded` for the code-addressed resources. There are no service classes.
 - Naming is the main design tool. A function's name says exactly what it computes or
   refuses, in the domain's words, so that a rule reads as a sentence of calls. A helper
   whose name must stay vague to serve several resources is split into concrete ones,
@@ -27,6 +28,9 @@ built is recorded in the code.
 - A resource's picked columns follow from its live facts: its picking function runs in
   every write and every retire that touches them, and is passed in or called by name,
   never looked up.
+- Derived facts run the other way: data cadre holds produces facts of rank `derived`,
+  replaced in the write that changes it (`facts.md`). Today a position's `country`
+  and `subnationalArea` follow its territory column.
 - What changes with the clock alone, such as a tenure's status once its end date
   passes, or that a write leaves for later, such as the duplicate tenures a person
   merge produces, is brought up to date by `cadre reprocess`, which calls each such
@@ -36,8 +40,7 @@ built is recorded in the code.
   cached. The instance side is high-volume: persons, bodies, positions and tenures. It is
   never cached.
 - Logic builds on rigour. `rigour.dates` compares partial dates as the intervals they
-  describe. Territories use cadre's own table first and fall back to rigour's data and
-  functions; `territories_intersect` shows the kind of richer semantics on offer.
+  describe. Territories use cadre's own table first and fall back to rigour's data.
 - The reconcile index is derived state like the picked columns: a write refreshes the
   row of the resource it writes, by an explicit call beside the pick, and `cadre
   reprocess` refreshes the rows a neighbour's change leaves behind (`reconcile.md`).

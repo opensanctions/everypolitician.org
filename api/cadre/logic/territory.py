@@ -1,10 +1,10 @@
 """Territories: reading, writing and merging them by record key."""
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from rigour.territories import get_territory as get_rigour_territory
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite
@@ -18,10 +18,18 @@ from cadre.logic.record import (
     get_resource_by_key,
     page_resources,
     records_for,
+    resolve_records,
     resolve_ref,
     resolve_refs,
 )
-from cadre.model import Account, Level, Territory, record_table, territory_table
+from cadre.model import (
+    Account,
+    Level,
+    Rank,
+    Territory,
+    record_table,
+    territory_table,
+)
 from cadre.shapes.common import RecordRef
 from cadre.shapes.reconcile import ReconcileQuery, TerritoryScope
 from cadre.shapes.territory import (
@@ -308,3 +316,74 @@ async def check_parent_not_below(
     ):
         msg = f"Territory {parent_id} is the territory itself or below it"
         raise InvalidWrite(msg, loc=("body", "parent"))
+
+
+async def touches_coded_territory(
+    conn: AsyncConnection, namespace: str, key: str, data: TerritoryWrite
+) -> bool:
+    """Tell whether a territory write gives a code or lands on a territory that has one.
+
+    For the write route's permission check, before the write: `Authz` lets a data
+    editor write uncoded territories only. The records the write names, the key and
+    every `same_as`, are resolved to their holders, since a `same_as` merges.
+    """
+    if data.code is not None:
+        return True
+    refs = [RecordRef(namespace=namespace, key=key), *data.same_as]
+    ids = set((await resolve_records(conn, RESOURCE, refs)).values())
+    if not ids:
+        return False
+    stmt = select(func.count()).where(
+        territory_table.c.id.in_(ids), territory_table.c.code.is_not(None)
+    )
+    return bool(await conn.scalar(stmt))
+
+
+async def territory_chain(conn: AsyncConnection, territory_id: int) -> list[Territory]:
+    """Return a territory and its ancestors, nearest first.
+
+    Walks cadre's own parents, since the finer units below rigour's set are unknown
+    to rigour. A repeat ends the walk, so a cycle in stored data still returns.
+    """
+    chain: list[Territory] = []
+    seen: set[int] = set()
+    next_id: int | None = territory_id
+    while next_id is not None and next_id not in seen:
+        seen.add(next_id)
+        territory = await get_territory(conn, next_id)
+        chain.append(territory)
+        next_id = territory.parent_id
+    return chain
+
+
+def territory_facts(chain: Sequence[Territory]) -> list[dict[str, Any]]:
+    """Derive the FtM `country` and `subnationalArea` rows of a territory chain.
+
+    The country is the nearest territory whose code rigour marks as an FtM country
+    value; every territory below it gives a `subnationalArea` with its label, nearest
+    first, so a position in Munich reads `de` and Munich, Bavaria. A chain with no
+    such territory gives areas only. Each row names its territory in
+    `original_value` as `territory:<id>`.
+    """
+    rows: list[dict[str, Any]] = []
+    for territory in chain:
+        rigour = (
+            None if territory.code is None else get_rigour_territory(territory.code)
+        )
+        if rigour is not None and rigour.is_ftm:
+            rows.append(derived_row("country", rigour.code, territory))
+            break
+        rows.append(derived_row("subnationalArea", territory.label, territory))
+    return rows
+
+
+def derived_row(prop: str, value: str, territory: Territory) -> dict[str, Any]:
+    return {
+        "property": prop,
+        "value": value,
+        "original_value": f"territory:{territory.id}",
+        "lang": None,
+        "source_url": None,
+        "origin": None,
+        "rank": Rank.derived.value,
+    }

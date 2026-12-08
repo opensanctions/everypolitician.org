@@ -97,9 +97,9 @@ async def germany(conn: AsyncConnection) -> None:
 
 
 @pytest_asyncio.fixture
-async def chancellor(conn: AsyncConnection, germany: None) -> None:
-    await write_position(conn, "wikidata", "Q1", position("Chancellor"))
-    await write_position(conn, "wikidata", "Q2", position("Minister"))
+async def chancellor(conn: AsyncConnection, germany: None, account: Account) -> None:
+    await write_position(conn, "wikidata", "Q1", position("Chancellor"), account)
+    await write_position(conn, "wikidata", "Q2", position("Minister"), account)
     await write_person(conn, "wikidata", "Q10", person("Olaf Scholz"))
     await write_person(conn, "wikidata", "Q11", person("Friedrich Merz"))
 
@@ -224,8 +224,8 @@ async def test_rows_naming_the_loser_name_the_survivor(
     assert munich.parent_id == bavaria.id
     rows, _ = await list_territories(conn, 10, 0)
     assert [t.id for t in rows] == [1, 2, 4]
-    await write_position(conn, "wikidata", "Q3", position("Vice-Chancellor"))
-    await write_position(conn, "wikidata", "Q4", position("Deputy"))
+    await write_position(conn, "wikidata", "Q3", position("Vice-Chancellor"), account)
+    await write_position(conn, "wikidata", "Q4", position("Deputy"), account)
     await write_successor(
         conn, "wikidata", "Q3", SuccessorWrite(successor=ref("wikidata", "Q1"))
     )
@@ -267,14 +267,16 @@ async def test_rows_naming_the_loser_name_the_survivor(
 
 @pytest.mark.asyncio
 async def test_a_position_never_merges_with_its_successor(
-    conn: AsyncConnection, chancellor: None
+    conn: AsyncConnection,
+    chancellor: None,
+    account: Account,
 ) -> None:
     await write_successor(
         conn, "wikidata", "Q1", SuccessorWrite(successor=ref("wikidata", "Q2"))
     )
     with pytest.raises(Conflict):
         await merge_positions(conn, [ref("wikidata", "Q2"), ref("wikidata", "Q1")])
-    await write_position(conn, "wikidata", "Q3", position("Chancellor (copy)"))
+    await write_position(conn, "wikidata", "Q3", position("Chancellor (copy)"), account)
     survivor = await merge_positions(
         conn, [ref("wikidata", "Q3"), ref("wikidata", "Q1")]
     )

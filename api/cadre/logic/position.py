@@ -8,8 +8,9 @@ from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite, NotFound
+from cadre.keys import NAMESPACE_EP
 from cadre.logic import coded
-from cadre.logic.fact import facts_of, save_with_facts
+from cadre.logic.fact import add_facts, facts_of, retire_derived_facts, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.reconcile import index_position, reconcile_rows
 from cadre.logic.record import (
@@ -22,7 +23,11 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
-from cadre.logic.territory import expand_territories
+from cadre.logic.territory import (
+    expand_territories,
+    territory_chain,
+    territory_facts,
+)
 from cadre.logic.text import pick_label
 from cadre.model import (
     Account,
@@ -91,22 +96,32 @@ async def write_position(
     namespace: str,
     key: str,
     data: PositionWrite,
-    account: Account | None = None,
+    account: Account,
 ) -> tuple[Position, bool]:
     """Create or update the position holding a record; returns it and whether created.
 
     Only the fields the write gives are changed, so a crawler re-sending a position
-    leaves the type an alignment set alone.
+    leaves the type an alignment set alone. A write that leaves the territory empty
+    takes the body's. The account authors the facts derived from the territory.
     """
     existing_id = await resolve_target(
         conn, position_table, namespace, key, data.same_as, check_before=check_merge
     )
+    stored = None if existing_id is None else await get_position(conn, existing_id)
     columns = data.given(creating=existing_id is None)
     refs = {
         "territory": (territory_table.name, "territory_id"),
         "body": (body_table.name, "body_id"),
     }
     await resolve_refs(conn, columns, refs)
+    if "territory_id" in columns and columns["territory_id"] is None:
+        body_id = columns.get("body_id")
+        if "body_id" not in columns and stored is not None:
+            body_id = stored.body_id
+        if body_id is None:
+            msg = "A position needs a territory, or a body to take it from"
+            raise InvalidWrite(msg, loc=("body", "territory"))
+        columns["territory_id"] = await body_territory(conn, body_id)
     await coded.check_codes(conn, columns, {"position_type_code": position_type_table})
     row, created = await save_with_facts(
         conn,
@@ -120,8 +135,43 @@ async def write_position(
         account,
         pick=pick_position_columns,
     )
-    await index_position(conn, row["id"])
-    return Position(**row), created
+    position = Position(**row)
+    if stored is None or stored.territory_id != position.territory_id:
+        await derive_territory_facts(conn, position, account.id)
+    else:
+        await drop_merged_derived_facts(conn, position.id)
+    await index_position(conn, position.id)
+    return await get_position(conn, position.id), created
+
+
+async def body_territory(conn: AsyncConnection, body_id: int) -> int:
+    stmt = select(body_table.c.territory_id).where(body_table.c.id == body_id)
+    return int((await conn.execute(stmt)).scalar_one())
+
+
+async def derive_territory_facts(
+    conn: AsyncConnection, position: Position, author: int
+) -> None:
+    """Replace a position's derived facts with those of its territory chain.
+
+    For the write that sets or moves the territory. The facts sit on the position's
+    own `ep` record, so no source's record carries them.
+    """
+    await retire_derived_facts(conn, position_table, position.id)
+    rows = territory_facts(await territory_chain(conn, position.territory_id))
+    record = {"resource": RESOURCE, "namespace": NAMESPACE_EP, "key": str(position.id)}
+    await add_facts(conn, record, rows, author)
+    await mark_changed(conn, position_table, [position.id])
+
+
+async def drop_merged_derived_facts(conn: AsyncConnection, position_id: int) -> None:
+    """Retire the derived facts a merge brought along on the losers' records.
+
+    The survivor's territory stands, so its own record's derived facts stay.
+    """
+    own = (NAMESPACE_EP, str(position_id))
+    if await retire_derived_facts(conn, position_table, position_id, keep=own):
+        await mark_changed(conn, position_table, [position_id])
 
 
 def pick_position_columns(
@@ -145,8 +195,9 @@ async def delete_position(conn: AsyncConnection, position_id: int) -> None:
 async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
     """Merge the positions holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(conn, position_table, refs, check_before=check_merge)
+    await drop_merged_derived_facts(conn, survivor)
     await index_position(conn, survivor)
-    return Position(**await get_resource(conn, position_table, survivor))
+    return await get_position(conn, survivor)
 
 
 async def read_positions(

@@ -93,13 +93,28 @@ def test_values_are_cleaned_and_keep_what_was_sent(
     assert row["rank"] == Rank.unsourced
 
 
+@pytest.mark.parametrize(
+    ("sent", "loc"),
+    [
+        ({"country": ["de", "Atlantis"]}, ("body", "facts", "country", 1)),
+        (
+            {"name": [{"value": "Germany", "rank": "derived"}]},
+            ("body", "facts", "name", 0),
+        ),
+    ],
+    ids=["fails cleaning", "rank derived"],
+)
 @pytest.mark.asyncio
-async def test_a_value_that_fails_cleaning_rejects_the_write(
-    conn: AsyncConnection, account: Account
+async def test_an_invalid_fact_rejects_the_write(
+    conn: AsyncConnection,
+    account: Account,
+    sent: dict[str, list[Any]],
+    loc: tuple[str | int, ...],
 ) -> None:
+    data = TerritoryWrite(label="Germany", level=Level.national, facts=facts(**sent))
     with pytest.raises(InvalidWrite) as raised:
-        await write(conn, account, country=["de", "Atlantis"])
-    assert raised.value.loc == ("body", "facts", "country", 1)
+        await write_territory(conn, "rigour", "de", data, account)
+    assert raised.value.loc == loc
     await conn.rollback()
     with pytest.raises(NotFound):
         await get_territory_by_key(conn, "rigour", "de")
@@ -117,6 +132,8 @@ async def test_a_value_that_fails_cleaning_rejects_the_write(
         ("body", "parent", False),
         ("position", "inceptionDate", True),
         ("position", "holders", False),
+        ("position", "country", False),
+        ("position", "subnationalArea", False),
         ("person", "birthDate", True),
         ("person", "capital", False),
         ("tenure", "sourceUrl", True),

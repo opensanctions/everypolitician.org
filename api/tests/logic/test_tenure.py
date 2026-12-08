@@ -79,13 +79,13 @@ def dates(**values: str | list[str]) -> dict[str, list[FactWrite]]:
 
 
 @pytest_asyncio.fixture
-async def ends(conn: AsyncConnection) -> None:
+async def ends(conn: AsyncConnection, account: Account) -> None:
     data = TerritoryWrite(code="de", label="Germany", level=Level.national)
     await write_territory(conn, "rigour", "de", data)
     territory = ref("rigour", "de")
     for key, label in [("Q1", "Chancellor"), ("Q2", "Minister of Finance")]:
         position = PositionWrite(label=label, territory=territory)
-        await write_position(conn, "wikidata", key, position)
+        await write_position(conn, "wikidata", key, position, account)
     scholz = PersonWrite(label="Olaf Scholz", same_as=[ref("zavod", "scholz")])
     await write_person(conn, "wikidata", "Q10", scholz)
     await write_person(conn, "wikidata", "Q11", PersonWrite(label="Friedrich Merz"))

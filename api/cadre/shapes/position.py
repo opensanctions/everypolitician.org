@@ -10,16 +10,40 @@ from cadre.shapes.fact import FactsRead
 
 
 class PositionWrite(ResourceWrite):
-    REQUIRED = frozenset({"territory"})
+    """A position: an office, in a territory and maybe in a body.
 
-    # Picked from the name and alias facts when a write leaves it empty.
-    label: str | None = Field(default=None, examples=["Minister of Finance"])
-    position_type_code: str | None = Field(
-        default=None, examples=["government.minister"]
+    Exposure follows from the type the position is aligned to, never from a flag.
+    """
+
+    label: str | None = Field(
+        default=None,
+        examples=["Minister of Finance"],
+        description=(
+            "Picked from the name, then the alias facts when a write leaves it "
+            "empty; a create with neither is refused."
+        ),
     )
-    # The territory that entrusts the function, independent of the body's.
-    territory: RecordRef | None = None
-    body: RecordRef | None = None
+    position_type_code: str | None = Field(
+        default=None,
+        examples=["government.minister"],
+        description=(
+            "Null until the position is aligned to a type; `aligned=false` lists the "
+            "queue."
+        ),
+    )
+    territory: RecordRef | None = Field(
+        default=None,
+        description=(
+            "The territory that entrusts the function, independent of the body's: "
+            "most positions have no body, and some, diplomats, sit in a body "
+            "elsewhere. A write that leaves it empty takes the body's territory; a "
+            "create with neither is refused. The `country` and `subnationalArea` "
+            "facts are derived from it and cannot be written."
+        ),
+    )
+    body: RecordRef | None = Field(
+        default=None, description="The body the position sits in, if any."
+    )
     status: Status | None = Status.active
     expected_size: int | None = Field(default=None, ge=0)
 
@@ -43,12 +67,18 @@ class PositionDetail(PositionRead):
 
 
 class SuccessorWrite(WriteModel):
-    """A link from the position the write addresses to the one that replaced it."""
+    """A link from the position the write addresses to the one that replaced it.
+
+    A temporal statement: position A replaced position B at a point in time. It is a
+    table rather than a column so that splits and joins can be modelled, which is why
+    the two are distinct positions and never merged.
+    """
 
     APPLIED = frozenset({"successor"})
 
-    # The pair addresses the link, so every write names the successor.
-    successor: RecordRef
+    successor: RecordRef = Field(
+        description="The pair addresses the link, so every write names the successor."
+    )
     source_url: str | None = None
     note: str | None = None
 
