@@ -12,6 +12,8 @@ import re
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from typing import Any, NamedTuple
 
+from followthemoney import model
+from followthemoney.types import registry
 from rigour.text import ascii_text
 from rigour.text.normalize import Normalize, normalize
 from sqlalchemy import (
@@ -34,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import InvalidWrite, NotFound
 from cadre.keys import NAMESPACE_EP
 from cadre.logic.coded import drop_index_row, noun
-from cadre.logic.fact import fact_values
+from cadre.logic.fact import SCHEMATA, fact_values
 from cadre.model import (
     body_table,
     body_type_table,
@@ -162,8 +164,29 @@ async def record_keys(
     return list((await conn.scalars(stmt)).all())
 
 
-def values(facts: Mapping[str, Sequence[str]], *properties: str) -> list[str]:
-    return [str(v) for prop in properties for v in facts.get(prop, [])]
+class Names(NamedTuple):
+    names: list[str]
+    others: list[str]
+
+
+def name_values(resource: str, facts: Mapping[str, Sequence[str]]) -> Names:
+    """Split a resource's facts into its names and its other name-type values.
+
+    Every name-type property of the resource's schemata counts (`alias`, `weakAlias`,
+    `previousName`, `abbreviation`): a job may write any of them, and each is a name
+    of the thing. Identifiers stay out, since the record keys already cover them.
+    """
+    names: list[str] = []
+    others: list[str] = []
+    for prop, found in facts.items():
+        for schema_name in SCHEMATA[resource]:
+            schema = model.get(schema_name)
+            if schema is None or prop not in schema.properties:
+                continue
+            if schema.properties[prop].type == registry.name:
+                (names if prop == "name" else others).extend(str(v) for v in found)
+            break
+    return Names(names, others)
 
 
 class Held(NamedTuple):
@@ -216,11 +239,12 @@ async def index_person(conn: AsyncConnection, person_id: int) -> None:
         await drop_index_row(conn, resource, str(person_id))
         return
     facts = await fact_values(conn, resource, person_id)
+    named = name_values(resource, facts)
     held = await positions_held(conn, person_id)
     parts = {
-        "A": [row["label"], *values(facts, "name")]
+        "A": [row["label"], *named.names]
         + await record_keys(conn, resource, person_id),
-        "B": values(facts, "alias"),
+        "B": named.others,
         "D": [h.label for h in held],
     }
     adjacent = [adjacent_ref(position_table.name, h.position_id) for h in held]
@@ -237,11 +261,12 @@ async def index_position(conn: AsyncConnection, position_id: int) -> None:
         await drop_index_row(conn, resource, str(position_id))
         return
     facts = await fact_values(conn, resource, position_id)
+    named = name_values(resource, facts)
     body_id, type_code = row["body_id"], row["position_type_code"]
     parts = {
-        "A": [row["label"], *values(facts, "name")]
+        "A": [row["label"], *named.names]
         + await record_keys(conn, resource, position_id),
-        "B": values(facts, "alias"),
+        "B": named.others,
         "D": await label_of(conn, body_table, body_id)
         + await label_of(conn, position_type_table, type_code),
     }
@@ -263,15 +288,15 @@ async def index_body(conn: AsyncConnection, body_id: int) -> None:
         await drop_index_row(conn, resource, str(body_id))
         return
     facts = await fact_values(conn, resource, body_id)
+    named = name_values(resource, facts)
     parent_id, type_code = row["parent_id"], row["body_type_code"]
     positions = select(position_table.c.id, position_table.c.label).where(
         position_table.c.body_id == body_id, position_table.c.merged_into_id.is_(None)
     )
     held = [(r.id, r.label) for r in await conn.execute(positions)]
     parts = {
-        "A": [row["label"], *values(facts, "name")]
-        + await record_keys(conn, resource, body_id),
-        "B": values(facts, "alias"),
+        "A": [row["label"], *named.names] + await record_keys(conn, resource, body_id),
+        "B": named.others,
         "D": await label_of(conn, body_table, parent_id)
         + await label_of(conn, body_type_table, type_code)
         + [label for _, label in held],
@@ -294,12 +319,13 @@ async def index_territory(conn: AsyncConnection, territory_id: int) -> None:
         await drop_index_row(conn, resource, str(territory_id))
         return
     facts = await fact_values(conn, resource, territory_id)
+    named = name_values(resource, facts)
     parent_id = row["parent_id"]
     codes = [] if row["code"] is None else [row["code"]]
     parts = {
-        "A": [row["label"], *values(facts, "name")]
+        "A": [row["label"], *named.names]
         + await record_keys(conn, resource, territory_id),
-        "B": codes + values(facts, "alias", "weakAlias", "altCode"),
+        "B": codes + named.others,
         "D": await label_of(conn, territory_table, parent_id),
     }
     adjacent: list[str] = []

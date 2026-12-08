@@ -150,8 +150,9 @@ async def world(conn: AsyncConnection, account: Account) -> None:
         label="Munich City Council",
         territory=ref("wikidata", "Q1726"),
         body_type_code="legislature",
+        facts={"weakAlias": names("Rathaus"), "abbreviation": names("MCC")},
     )
-    await write_body(conn, "wikidata", "Q100", council)
+    await write_body(conn, "wikidata", "Q100", council, account)
     for key, position in [
         (
             "Q1",
@@ -179,12 +180,16 @@ async def world(conn: AsyncConnection, account: Account) -> None:
         ),
     ]:
         await write_position(conn, "wikidata", key, position)
-    for key, label, aliases in [
-        ("Q10", "Olaf Scholz", ["Scholzomat"]),
-        ("Q11", "Markus Söder", []),
-        ("Q12", "Dieter Reiter", []),
+    for key, label, aliases, previous in [
+        ("Q10", "Olaf Scholz", ["Scholzomat"], []),
+        ("Q11", "Markus Söder", [], ["Markus Huber"]),
+        ("Q12", "Dieter Reiter", [], []),
     ]:
-        facts = {"name": names(label), "alias": names(*aliases)}
+        facts = {
+            "name": names(label),
+            "alias": names(*aliases),
+            "previousName": names(*previous),
+        }
         person = PersonWrite(facts=facts)
         await write_person(conn, "wikidata", key, person, account)
     for key, holder, held in [
@@ -261,8 +266,11 @@ async def test_write_indexes_the_resource_inline(
     row = await index_row(conn, "body", str(council))
     assert row is not None
     assert {"munich", "council", "q100", "legislature"} <= row.lexemes
+    assert {"rathaus", "mcc"} <= row.lexemes
     assert row.territory_ids == [munich]
     assert row.adjacent == ["body_type:legislature"]
+    soder = await index_row(conn, "person", str(await person_id(conn, "Q11")))
+    assert soder is not None and "huber" in soder.lexemes
 
     row = await index_row(conn, "territory", str(munich))
     assert row is not None
@@ -306,13 +314,14 @@ async def test_record_keys_and_codes_match_as_names(
     assert [h.code for h in hits] == ["government.head"] and total == 1
 
 
+@pytest.mark.parametrize("other", ["alias", "weakAlias", "previousName"])
 @pytest.mark.asyncio
-async def test_names_outrank_aliases_which_outrank_adjacent_labels(
-    conn: AsyncConnection, world: None, account: Account
+async def test_names_outrank_other_names_which_outrank_adjacent_labels(
+    conn: AsyncConnection, world: None, account: Account, other: str
 ) -> None:
     named = PersonWrite(facts={"name": names("Chancellor Jones")})
     await write_person(conn, "wikidata", "Q20", named, account)
-    aliased = PersonWrite(facts={"name": names("Jones"), "alias": names("Chancellor")})
+    aliased = PersonWrite(facts={"name": names("Jones"), other: names("Chancellor")})
     await write_person(conn, "wikidata", "Q21", aliased, account)
     hits, _ = await reconcile_persons(conn, ReconcileQuery(names=["Chancellor"]))
     assert [h.label for h in hits] == ["Chancellor Jones", "Jones", "Olaf Scholz"]
