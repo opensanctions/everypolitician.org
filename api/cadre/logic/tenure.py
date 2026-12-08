@@ -186,7 +186,7 @@ async def write_tenure(
     persons the tenure names before and after the write are reindexed, since the
     tenure is what links them to their positions.
     """
-    existing_id = await resolve_target(
+    existing_id, _ = await resolve_target(
         conn, tenure_table, namespace, key, data.same_as, check_before=check_merge
     )
     holders: set[int] = set()

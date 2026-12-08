@@ -1,7 +1,7 @@
 """Persons: reading, writing, merging and deleting them by record key."""
 
 from collections.abc import Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any
 
 from rigour.langs import LangStr
 from sqlalchemy import select
@@ -57,10 +57,12 @@ async def write_person(
 ) -> tuple[Person, bool]:
     """Create or update the person holding a record; returns it and whether created.
 
-    A death date the write changes is carried into the person's tenures, whose
-    `ended_on` and status follow it.
+    A death date the write changes, or a `same_as` merge brings, is carried into the
+    person's tenures, whose `ended_on` and status follow it.
     """
-    existing_id = await resolve_target(conn, person_table, namespace, key, data.same_as)
+    existing_id, merged = await resolve_target(
+        conn, person_table, namespace, key, data.same_as
+    )
     stored = None if existing_id is None else await get_person(conn, existing_id)
     columns = data.given(creating=existing_id is None)
     row, created = await save_with_facts(
@@ -76,7 +78,9 @@ async def write_person(
         pick=pick_person_columns,
     )
     person = Person(**row)
-    if stored is None or stored.death_date != person.death_date:
+    # A merge fills the survivor's death from a loser before `stored` is read, so
+    # the dates agree while the loser's tenures are still picked against its life.
+    if merged or stored is None or stored.death_date != person.death_date:
         await repick_tenures(conn, await live_tenure_ids_of_person(conn, person.id))
     await index_person(conn, person.id)
     return person, created
@@ -124,32 +128,6 @@ async def repick_persons(conn: AsyncConnection) -> None:
             return
         await repick(conn, person_table, ids, pick_person_columns)
         after = ids[-1]
-
-
-class LifeDates(NamedTuple):
-    birth: str | None
-    death: str | None
-
-
-async def birth_and_death_dates(
-    conn: AsyncConnection, person_ids: Sequence[int]
-) -> dict[int, LifeDates]:
-    """Return the picked birth and death dates of persons, in one query.
-
-    For logic that turns on a person's age or death. Every id asked for is in the
-    result; an unknown id has no dates.
-    """
-    stmt = select(
-        person_table.c.id, person_table.c.birth_date, person_table.c.death_date
-    ).where(person_table.c.id.in_(person_ids))
-    found = {
-        row.id: LifeDates(birth=row.birth_date, death=row.death_date)
-        for row in await conn.execute(stmt)
-    }
-    return {
-        person_id: found.get(person_id, LifeDates(birth=None, death=None))
-        for person_id in person_ids
-    }
 
 
 async def delete_person(conn: AsyncConnection, person_id: int) -> None:

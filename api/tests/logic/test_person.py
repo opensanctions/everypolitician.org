@@ -4,8 +4,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.authz import Authz
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.person import (
-    LifeDates,
-    birth_and_death_dates,
     delete_person,
     get_person,
     get_person_by_key,
@@ -101,10 +99,6 @@ async def test_life_dates_are_picked_from_facts(
     assert (dead.birth_date, dead.death_date) == ("1958-06-14", "2030")
     alive, _ = await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"))
     assert (alive.birth_date, alive.death_date) == (None, None)
-    assert await birth_and_death_dates(conn, [dead.id, alive.id]) == {
-        dead.id: LifeDates(birth="1958-06-14", death="2030"),
-        alive.id: LifeDates(birth=None, death=None),
-    }
     await conn.commit()
     death = (await read_person(conn, dead)).facts["deathDate"]
     await retire_facts(conn, Authz(account), [f.id for f in death])

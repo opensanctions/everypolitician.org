@@ -259,9 +259,12 @@ def test_ended_on_is_the_first_set_end_unless_still_to_come(
     assert tenure_ended_on(columns, NOW, died) == ended_on
 
 
+@pytest.mark.parametrize(
+    "dead_first", [False, True], ids=["living survives", "dead survives"]
+)
 @pytest.mark.asyncio
 async def test_the_holders_death_ends_the_tenure_from_either_write(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection, ends: None, account: Account, dead_first: bool
 ) -> None:
     data = tenure("Q10", "Q1", facts=dates(endDate="2099"))
     written, _ = await write_tenure(conn, "test", "T1", data, account)
@@ -275,6 +278,19 @@ async def test_the_holders_death_ends_the_tenure_from_either_write(
     data = tenure("Q10", "Q2", facts=dates(endDate="2099"))
     created, _ = await write_tenure(conn, "test", "T2", data, account)
     assert created.status == TenureStatus.ended and created.ended_on == "2025-02"
+    persons = [
+        ("Q12", PersonWrite(label="Dead", facts=dates(deathDate="2024-03"))),
+        ("Q13", PersonWrite(label="Living")),
+    ]
+    for key, person in persons if dead_first else reversed(persons):
+        await write_person(conn, "wikidata", key, person, account)
+    data = tenure("Q13", "Q1", facts=dates(endDate="2099"))
+    living, _ = await write_tenure(conn, "test", "T3", data, account)
+    assert living.status == TenureStatus.current and living.ended_on is None
+    folded = PersonWrite(same_as=[ref("wikidata", "Q12")])
+    await write_person(conn, "wikidata", "Q13", folded, account)
+    merged = await get_tenure(conn, living.id)
+    assert merged.status == TenureStatus.ended and merged.ended_on == "2024-03"
 
 
 @pytest.mark.asyncio

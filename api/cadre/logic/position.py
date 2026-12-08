@@ -111,7 +111,7 @@ async def write_position(
     takes the body's. A position in a historical territory is historical whatever
     the write says. The account authors the facts derived from the territory.
     """
-    existing_id = await resolve_target(
+    existing_id, _ = await resolve_target(
         conn, position_table, namespace, key, data.same_as, check_before=check_merge
     )
     stored = None if existing_id is None else await get_position(conn, existing_id)

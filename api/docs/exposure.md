@@ -46,8 +46,6 @@ Tenures
   date, a death of the holder replacing any of them when earlier, and null while the
   date is still to come. Its status is picked beside it. Exposure reads the columns
   and never the dates behind them.
-- A position in a historical territory is historical (`model.md`) and out of
-  exposure.
 
 System rules
 
@@ -69,8 +67,9 @@ Computation
 Each question builds on the one before.
 
 1. **Rules for a position.** Built, see above.
-2. **Rules for a tenure.** The rules of its position, each with a window that opens at
-   the start date and closes `after_office_minimum` after `ended_on`.
+2. **Rules for a tenure.** The rules of its position, none when the position is
+   historical (`model.md`), each with a window that opens at the start date and
+   closes `after_office_minimum` after `ended_on`.
 3. **Regimes for a person.** The regimes of the rules of all their live tenures, the
    ends resolved through records; none when a system rule discards the person.
 4. **Retention of a tenure.** `ended_on` plus the longest `max_retention` of its

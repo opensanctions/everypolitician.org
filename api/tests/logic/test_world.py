@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
@@ -51,6 +52,29 @@ async def test_answers_are_kept_until_a_policy_write(
 
     with pytest.raises(TypeError):
         await predicate(conn, "a", size=1)
+
+    arrived, released = asyncio.Event(), asyncio.Event()
+
+    @cached_by_world
+    async def parked(conn: AsyncConnection, name: str) -> str:
+        computed.append((name, 0))
+        if name == "p":
+            arrived.set()
+            await released.wait()
+        return name
+
+    async def ask_p() -> str:
+        return await parked(conn, "p")
+
+    task = asyncio.create_task(ask_p())
+    await arrived.wait()
+    data = TerritoryWrite(code="fr", label="France", level=Level.national)
+    await write_territory(conn, "rigour", "fr", data)
+    await parked(conn, "q")
+    released.set()
+    assert await task == "p"
+    await parked(conn, "p")
+    assert computed[5:] == [("p", 0), ("q", 0), ("p", 0)]
 
 
 @pytest.mark.asyncio

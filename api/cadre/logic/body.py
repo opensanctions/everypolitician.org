@@ -73,7 +73,7 @@ async def write_body(
 
     Only the fields the write gives are changed.
     """
-    existing_id = await resolve_target(
+    existing_id, _ = await resolve_target(
         conn, body_table, namespace, key, data.same_as, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)

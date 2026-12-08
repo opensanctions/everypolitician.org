@@ -32,7 +32,13 @@ async def read_version(conn: AsyncConnection) -> int:
 
 
 async def bump_world(conn: AsyncConnection) -> None:
-    """Move the world version on, in the transaction of a policy write."""
+    """Move the world version on, in the transaction of a policy write.
+
+    The version and the data become visible in one commit, so no reader caches an
+    answer under a version whose data it cannot yet see. The row lock is the price:
+    policy writes queue on it until the one holding it commits, and a bump left
+    uncommitted on one connection blocks a policy write on another.
+    """
     stmt = pg_insert(world_table).values(id=WORLD_ID, version=1)
     stmt = stmt.on_conflict_do_update(
         index_elements=[world_table.c.id],
@@ -65,9 +71,14 @@ def cached_by_world[**P, R](
         if version != generation:
             answers.clear()
             generation = version
-        if args not in answers:
-            answers[args] = await fn(conn, *args, **kwargs)
-        return answers[args]
+        if args in answers:
+            return answers[args]
+        answer = await fn(conn, *args, **kwargs)
+        # A policy write may have committed while the predicate ran, and another
+        # call moved the generation on; the answer could predate the write.
+        if generation == version:
+            answers[args] = answer
+        return answer
 
     return wrapper
 

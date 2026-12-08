@@ -84,7 +84,7 @@ async def write_territory(
 
     Only the fields the write gives are changed.
     """
-    existing_id = await resolve_target(
+    existing_id, _ = await resolve_target(
         conn,
         territory_table,
         namespace,

@@ -55,13 +55,14 @@ async def resolve_target(
     check_before: CheckBefore | None = None,
     check_after: CheckAfter | None = None,
     never_filled: frozenset[str] = NOTHING,
-) -> int | None:
+) -> tuple[int | None, bool]:
     """Return the id of the resource a write addresses, or None to create one.
 
     The path key and every `same_as` ref are resolved together: none held creates,
     one resource is the target, several are merged first and the survivor is the
-    target. A key in the `ep` namespace is one of the application's own ids and must
-    already exist.
+    target. The second value says whether a merge happened, for a writer whose
+    derived state the losers moved. A key in the `ep` namespace is one of the
+    application's own ids and must already exist.
     """
     validate_record_key(namespace, key, loc=("path",))
     for i, ref in enumerate(same_as):
@@ -72,8 +73,8 @@ async def resolve_target(
         raise NotFound(f"No {noun(table)} with id {key}", loc=("path",))
     ids = sorted(set(held.values()))
     if not ids:
-        return None
-    return await merge_resources(
+        return None, False
+    survivor = await merge_resources(
         conn,
         table,
         ids,
@@ -81,6 +82,7 @@ async def resolve_target(
         check_after=check_after,
         never_filled=never_filled,
     )
+    return survivor, len(ids) > 1
 
 
 async def merge_by_refs(
