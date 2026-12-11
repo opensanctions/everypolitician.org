@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from datetime import date
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.authz import Authz
 from cadre.exc import Conflict, InvalidWrite
 from cadre.logic.person import (
+    delete_person,
     get_person,
     merge_persons,
     read_person,
@@ -22,7 +24,7 @@ from cadre.logic.removal import (
     restrict_person,
     suppress_person,
 )
-from cadre.logic.retire import retire_facts
+from cadre.logic.retire import retire_facts, retire_record_facts
 from cadre.logic.tenure import live_tenure_ids_of_person, write_tenure
 from cadre.logic.territory import write_territory
 from cadre.model import (
@@ -32,6 +34,7 @@ from cadre.model import (
     PersonStatus,
     Scope,
     fact_table,
+    person_table,
     reconcile_table,
 )
 from cadre.shapes.common import RecordRef
@@ -214,3 +217,27 @@ async def test_a_suppressed_person_is_slimmed_at_once_and_takes_no_person_writes
 
     released = await release_person(conn, olaf.id, date(2021, 1, 1))
     assert released.status == ACTIVE
+
+
+@pytest.mark.parametrize("decide", [restrict_person, suppress_person])
+@pytest.mark.asyncio
+async def test_a_decided_person_is_not_deleted(
+    conn: AsyncConnection,
+    olaf: Person,
+    decide: Callable[[AsyncConnection, int], Awaitable[Person]],
+) -> None:
+    await decide(conn, olaf.id)
+    with pytest.raises(InvalidWrite):
+        await delete_person(conn, olaf.id)
+
+
+@pytest.mark.asyncio
+async def test_a_restricted_person_keeps_their_facts(
+    conn: AsyncConnection, olaf: Person, account: Account
+) -> None:
+    name = (await read_person(conn, olaf)).facts["name"]
+    await restrict_person(conn, olaf.id)
+    with pytest.raises(InvalidWrite):
+        await retire_facts(conn, Authz(account), [f.id for f in name])
+    with pytest.raises(InvalidWrite):
+        await retire_record_facts(conn, person_table, "wikidata", "Q10")

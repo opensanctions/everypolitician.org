@@ -8,7 +8,9 @@ from sqlalchemy import Table
 from cadre.authz import Action, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import fact as logic
-from cadre.logic import retire
+from cadre.logic import removal, retire
+from cadre.logic.person import get_person
+from cadre.model import person_table
 from cadre.shapes.fact import FactIds, RecordFactRead
 
 router = APIRouter(prefix="/facts", tags=["Facts"])
@@ -26,6 +28,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
     )
     async def list_record_facts(
         conn: ConnDep,
+        authz: AuthzDep,
         namespace: str,
         key: str,
         include_deleted: Annotated[
@@ -35,6 +38,9 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
         """The facts of one record by property, retired ones with their `deleted_at`
         when `include_deleted` is set. A resource's own read shows the live facts of
         all its records at once."""
+        if table is person_table:
+            person_id = await logic.require_record(conn, table, namespace, key)
+            removal.require_visible(authz, await get_person(conn, person_id))
         return await logic.list_record_facts(
             conn, table, namespace, key, include_deleted
         )

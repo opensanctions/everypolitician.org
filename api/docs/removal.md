@@ -60,6 +60,8 @@ Status
   the decision.
 - A merge involving a restricted or suppressed person is refused: it would move
   records, and the facts on them, into or out of a person a human has decided about.
+- So is deleting one: it frees the records, and the next import would recreate the
+  person as if nothing had been decided.
 
 Tenures
 
@@ -96,11 +98,19 @@ Suppression
 
 Restriction
 
-- A restricted person accepts writes, and their data is kept but not used.
+- A restricted person accepts writes, and their data is kept but not used. Their
+  facts cannot be retired.
+- Callers who may not decide about a restricted person see only their id, status and
+  records: no label, life dates, facts or exposure, no place in lists or reconcile.
 - The sweep skips a restricted person: restriction can exist to stop the data being
   erased.
 
 ## Open
+
+Restriction
+
+- Tenures naming a restricted person stay readable, with the person's record key and
+  the tenure's dates. Whether they are withheld too.
 
 Audit log
 

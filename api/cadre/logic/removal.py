@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
+from cadre.authz import Action, Authz, Resource
 from cadre.exc import InvalidWrite
 from cadre.logic.coded import drop_index_row
 from cadre.logic.exposure import (
@@ -23,6 +24,7 @@ from cadre.logic.exposure import (
 )
 from cadre.logic.fact import purge_facts, record_join
 from cadre.logic.person import get_person
+from cadre.logic.reconcile import index_person
 from cadre.logic.record import update_resource
 from cadre.logic.tenure import live_tenure_ids_of_person, repick_tenures
 from cadre.model import (
@@ -153,10 +155,40 @@ async def refresh_person_statuses(
         after = persons[-1].id
 
 
+def withheld(authz: Authz, person: Person) -> bool:
+    """Tell whether a caller sees only a person's id, status and records.
+
+    A restricted person's data is kept but not used, so it is shown only to callers
+    who may decide about it.
+    """
+    return person.status == PersonStatus.restricted and not authz.can(
+        Resource.person, Action.remove
+    )
+
+
+def require_visible(authz: Authz, person: Person) -> None:
+    """Refuse a read that would show a restricted person's data to a caller who may
+    not decide about it."""
+    if person.status == PersonStatus.restricted:
+        authz.require(Resource.person, Action.remove)
+
+
+def redact(person: Person) -> Person:
+    """Return the person with their label and life dates left out."""
+    return person.model_copy(
+        update={"label": None, "birth_date": None, "death_date": None}
+    )
+
+
 async def restrict_person(conn: AsyncConnection, person_id: int) -> Person:
-    """Keep a person's data but stop using it while a dispute is open."""
+    """Keep a person's data but stop using it while a dispute is open.
+
+    The person leaves the reconcile index until the restriction is lifted.
+    """
     person = await get_person(conn, person_id)
-    return await set_status(conn, person, PersonStatus.restricted)
+    restricted = await set_status(conn, person, PersonStatus.restricted)
+    await drop_index_row(conn, person_table.name, str(person_id))
+    return restricted
 
 
 async def suppress_person(conn: AsyncConnection, person_id: int) -> Person:
@@ -178,4 +210,6 @@ async def release_person(conn: AsyncConnection, person_id: int, as_of: date) -> 
         msg = f"Person {person.id} is {person.status}, not restricted or suppressed"
         raise InvalidWrite(msg, loc=("path",))
     status, _ = await computed_status(conn, person, as_of)
-    return await set_status(conn, person, status)
+    released = await set_status(conn, person, status)
+    await index_person(conn, person_id)
+    return released

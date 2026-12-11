@@ -49,9 +49,13 @@ async def get_person_by_key(conn: AsyncConnection, namespace: str, key: str) -> 
 
 
 async def list_persons(
-    conn: AsyncConnection, limit: int, offset: int
+    conn: AsyncConnection, limit: int, offset: int, withhold_restricted: bool = False
 ) -> tuple[list[Person], int]:
-    rows, total = await page_resources(conn, person_table, [], limit, offset)
+    """List persons, leaving out restricted ones when the caller may not see them."""
+    conditions = []
+    if withhold_restricted:
+        conditions.append(person_table.c.status != PersonStatus.restricted.value)
+    rows, total = await page_resources(conn, person_table, conditions, limit, offset)
     return [Person(**row) for row in rows], total
 
 
@@ -151,15 +155,25 @@ async def repick_persons(conn: AsyncConnection) -> None:
 
 
 async def delete_person(conn: AsyncConnection, person_id: int) -> None:
-    """Delete a person and their records, unless something still refers to them."""
+    """Delete a person and their records, unless something still refers to them.
+
+    A restricted or suppressed person is refused: deleting frees their records, so
+    the next import would recreate them as if nothing had been decided.
+    """
+    decided = await decided_person(conn, [person_id])
+    if decided is not None:
+        msg = f"Person {person_id} is {decided[1]} and is not deleted"
+        raise InvalidWrite(msg, loc=("path",))
     await delete_resource(conn, person_table, person_id)
 
 
-async def check_undecided(conn: AsyncConnection, ids: Sequence[int]) -> None:
-    """Refuse a merge that involves a restricted or suppressed person.
+async def decided_person(
+    conn: AsyncConnection, ids: Sequence[int]
+) -> tuple[int, str] | None:
+    """Return the first of the persons that is restricted or suppressed, and its status.
 
-    A merge moves records, and the facts on them, into or out of a person whose
-    data a human has decided about; that human resolves the merge.
+    A human has decided about such a person's data, so changes that would erase it or
+    move it between persons wait until the decision is lifted.
     """
     stmt = (
         select(person_table.c.id, person_table.c.status)
@@ -171,8 +185,14 @@ async def check_undecided(conn: AsyncConnection, ids: Sequence[int]) -> None:
         .limit(1)
     )
     row = (await conn.execute(stmt)).first()
-    if row is not None:
-        raise Conflict(f"Person {row.id} is {row.status} and is not merged")
+    return None if row is None else (row.id, row.status)
+
+
+async def check_undecided(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse a merge that involves a restricted or suppressed person."""
+    decided = await decided_person(conn, ids)
+    if decided is not None:
+        raise Conflict(f"Person {decided[0]} is {decided[1]} and is not merged")
 
 
 async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:

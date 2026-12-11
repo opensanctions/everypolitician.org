@@ -55,3 +55,36 @@ async def test_only_admin_decides_removal_and_a_suppressed_person_takes_no_write
     assert released.json()["status"] == "lapsed"
     restricted = await client.post(f"/api/1/persons/{person_id}/_restrict")
     assert restricted.json()["status"] == "restricted"
+
+
+@pytest.mark.asyncio
+async def test_a_restricted_person_is_withheld_from_callers_who_cannot_decide(
+    client: AsyncClient, client_as: ClientFactory, anonymous_client: AsyncClient
+) -> None:
+    body = {"facts": {"name": [{"value": "Olaf Scholz"}]}}
+    created = await client.patch("/api/1/persons/r/wikidata/Q61053", json=body)
+    person_id = created.json()["id"]
+    await client.post(f"/api/1/persons/{person_id}/_restrict")
+    editor = await client_as("data-editor")
+    for caller, denied in ((anonymous_client, 401), (editor, 403)):
+        read = (await caller.get(f"/api/1/persons/{person_id}")).json()
+        assert (read["status"], read["label"], read["facts"]) == (
+            "restricted",
+            None,
+            {},
+        )
+        assert (await caller.get("/api/1/persons")).json()["total"] == 0
+        facts = await caller.get("/api/1/persons/r/wikidata/Q61053/facts")
+        exposure = await caller.get(f"/api/1/persons/{person_id}/exposure")
+        assert (facts.status_code, exposure.status_code) == (denied, denied)
+    query = {"names": ["Olaf Scholz"]}
+    hits = await client.post("/api/1/persons/_reconcile", json=query)
+    assert hits.json()["total"] == 0
+
+    full = (await client.get(f"/api/1/persons/{person_id}")).json()
+    assert full["label"] == "Olaf Scholz" and full["facts"]["name"]
+    assert (await client.get("/api/1/persons")).json()["total"] == 1
+    await client.post(f"/api/1/persons/{person_id}/_release")
+    assert (await client.post("/api/1/persons/_reconcile", json=query)).json()[
+        "total"
+    ] == 1

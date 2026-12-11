@@ -11,9 +11,10 @@ from sqlalchemy import Table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.authz import Authz
+from cadre.exc import InvalidWrite
 from cadre.logic import fact
 from cadre.logic.body import pick_body_columns
-from cadre.logic.person import pick_person_columns
+from cadre.logic.person import decided_person, pick_person_columns
 from cadre.logic.position import in_historical_territory, pick_position_columns
 from cadre.logic.reconcile import (
     index_body,
@@ -34,18 +35,39 @@ from cadre.model import (
 async def retire_facts(
     conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
 ) -> None:
-    """Retire facts by id, as `fact.retire_fact_rows` does, and repick their resources."""
+    """Retire facts by id, as `fact.retire_fact_rows` does, and repick their resources.
+
+    Refused when any fact is a restricted or suppressed person's; the caller's
+    transaction then rolls the retirement back.
+    """
     changed = await fact.retire_fact_rows(conn, authz, ids, batch)
+    await refuse_decided(conn, changed.get(person_table.name, set()))
     await repick_changed(conn, changed)
 
 
 async def retire_record_facts(
     conn: AsyncConnection, table: Table, namespace: str, key: str
 ) -> None:
-    """Retire the live facts of one record and repick its resource."""
+    """Retire the live facts of one record and repick its resource.
+
+    Refused for a restricted or suppressed person, as `retire_facts` is.
+    """
     resource_id = await fact.retire_record_fact_rows(conn, table, namespace, key)
-    if resource_id is not None:
-        await repick_changed(conn, {table.name: {resource_id}})
+    if resource_id is None:
+        return
+    if table is person_table:
+        await refuse_decided(conn, {resource_id})
+    await repick_changed(conn, {table.name: {resource_id}})
+
+
+async def refuse_decided(conn: AsyncConnection, person_ids: set[int]) -> None:
+    """Refuse retiring the facts of a person whose data a human has decided about."""
+    if not person_ids:
+        return
+    decided = await decided_person(conn, sorted(person_ids))
+    if decided is not None:
+        msg = f"Person {decided[0]} is {decided[1]} and keeps their facts"
+        raise InvalidWrite(msg, loc=("path",))
 
 
 async def repick_changed(conn: AsyncConnection, changed: dict[str, set[int]]) -> None:

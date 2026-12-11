@@ -1,15 +1,16 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
-from cadre.authz import Action, Resource, requires
+from cadre.authz import Action, Authz, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import exposure, removal
 from cadre.logic import person as logic
-from cadre.model import person_table
+from cadre.model import Person, person_table
 from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.exposure import PersonExposure
 from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
@@ -22,11 +23,22 @@ PERSON_REMOVE = requires(Resource.person, Action.remove)
 router = APIRouter(prefix="/persons", tags=["Persons"])
 
 
+async def answer(conn: AsyncConnection, authz: Authz, person: Person) -> PersonDetail:
+    """Build the person read a caller may see: only id, status and records of a
+    restricted person for a caller who may not decide about them."""
+    if not removal.withheld(authz, person):
+        return await logic.read_person(conn, person)
+    read = (await logic.read_persons(conn, [removal.redact(person)]))[0]
+    return PersonDetail(**read.model_dump(), facts={})
+
+
 @router.get("", summary="List persons", dependencies=[PERSON_READ])
 async def list_persons(
-    conn: ConnDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
+    conn: ConnDep, authz: AuthzDep, limit: LimitQuery = 100, offset: OffsetQuery = 0
 ) -> Page[PersonRead]:
-    rows, total = await logic.list_persons(conn, limit, offset)
+    """Restricted persons are listed only to callers who may decide about them."""
+    withhold = not authz.can(Resource.person, Action.remove)
+    rows, total = await logic.list_persons(conn, limit, offset, withhold)
     results = await logic.read_persons(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
 
@@ -60,6 +72,7 @@ async def reconcile_persons(conn: ConnDep, query: ReconcileQuery) -> Page[Person
 )
 async def person_exposure(
     conn: ConnDep,
+    authz: AuthzDep,
     person_id: int,
     as_of: AsOfQuery = None,
     regime: Annotated[
@@ -67,7 +80,10 @@ async def person_exposure(
         Query(description="Narrow the regimes to any of these codes."),
     ] = None,
 ) -> PersonExposure:
+    """A restricted person's exposure is read only by callers who may decide about
+    them."""
     person = await logic.get_person(conn, person_id)
+    removal.require_visible(authz, person)
     return await exposure.person_exposure(
         conn, person, as_of or exposure.today(), regime
     )
@@ -120,9 +136,9 @@ async def release_person(conn: ConnDep, person_id: int) -> PersonDetail:
 
 
 @router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])
-async def get_person(conn: ConnDep, person_id: int) -> PersonDetail:
+async def get_person(conn: ConnDep, authz: AuthzDep, person_id: int) -> PersonDetail:
     person = await logic.get_person(conn, person_id)
-    return await logic.read_person(conn, person)
+    return await answer(conn, authz, person)
 
 
 @router.get(
@@ -130,9 +146,11 @@ async def get_person(conn: ConnDep, person_id: int) -> PersonDetail:
     summary="Get a person by record key",
     dependencies=[PERSON_READ],
 )
-async def get_person_by_key(conn: ConnDep, namespace: str, key: str) -> PersonDetail:
+async def get_person_by_key(
+    conn: ConnDep, authz: AuthzDep, namespace: str, key: str
+) -> PersonDetail:
     person = await logic.get_person_by_key(conn, namespace, key)
-    return await logic.read_person(conn, person)
+    return await answer(conn, authz, person)
 
 
 @router.patch(
@@ -148,12 +166,13 @@ async def write_person(
     data: PersonWrite,
     response: Response,
     account: AccountDep,
+    authz: AuthzDep,
 ) -> PersonDetail:
     person, created = await logic.write_person(conn, namespace, key, data, account)
     await conn.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
-    return await logic.read_person(conn, person)
+    return await answer(conn, authz, person)
 
 
 @router.delete(
