@@ -37,6 +37,8 @@ class Resource(StrEnum):
     person = "person"
     tenure = "tenure"
     account = "account"
+    # The audit log, read through resource histories.
+    audit = "audit"
 
 
 class Action(StrEnum):
@@ -58,11 +60,14 @@ ANONYMOUS = "anonymous"
 # Every account holds at least one role; one with nothing more holds this.
 VISITOR = "visitor"
 
+# Resources only admin reads.
+CLOSED = frozenset({Resource.account, Resource.audit})
+
 ROLES: dict[str, frozenset[Permission]] = {
-    ANONYMOUS: grant(Action.read, *(r for r in Resource if r != Resource.account)),
+    ANONYMOUS: grant(Action.read, *(r for r in Resource if r not in CLOSED)),
     # The same reads as anonymous today, but a role an account can hold: when some
     # reads close to anonymous callers later, a signed-in visitor keeps them.
-    VISITOR: grant(Action.read, *(r for r in Resource if r != Resource.account)),
+    VISITOR: grant(Action.read, *(r for r in Resource if r not in CLOSED)),
     "admin": frozenset((r, a) for r in Resource for a in Action),
     "policy-editor": grant(
         Action.write,

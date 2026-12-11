@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from cadre.api.audit import add_history_route
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import (
     MERGE_DESCRIPTION,
@@ -150,3 +151,4 @@ async def delete_tenure_by_key(
 
 
 add_fact_routes(router, tenure_table)
+add_history_route(router, tenure_table)

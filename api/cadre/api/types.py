@@ -2,12 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from cadre.api.audit import add_coded_history_route
 from cadre.api.params import NOTE, LimitQuery, OffsetQuery, OperationDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import types as logic
 from cadre.logic.operation import commit
-from cadre.model import BodyType, PositionType
+from cadre.model import BodyType, PositionType, body_type_table, position_type_table
 from cadre.shapes.common import Page
 from cadre.shapes.reconcile import CodedReconcileQuery
 from cadre.shapes.types import (
@@ -148,3 +149,7 @@ async def write_position_type(
 async def delete_position_type(conn: ConnDep, op: OperationDep, code: str) -> None:
     await logic.delete_position_type(conn, code, op)
     await commit(conn, op)
+
+
+add_coded_history_route(body_type_router, body_type_table)
+add_coded_history_route(position_type_router, position_type_table)

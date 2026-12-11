@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.logic.audit import read_events
 from cadre.model import Account, audit_event_table
 from cadre.shapes.audit import EventRead, TouchedResource
+from tests.conftest import ClientFactory
 
 PREFIXES = {
     "territory": "territories",
@@ -354,3 +355,49 @@ async def test_a_refused_write_leaves_no_event(
     response = await client.delete("/api/1/territories/r/test/t1")
     assert response.status_code == 400
     assert await conn.scalar(count) == before
+
+
+@pytest.mark.asyncio
+async def test_history_lists_a_resources_events_and_a_tombstone_keeps_its_own(
+    client: AsyncClient, world: None
+) -> None:
+    survivor = await resource_id(client, "person", "h2")
+    loser = await resource_id(client, "person", "h3")
+    body = {"records": [ref("h2"), ref("h3")], "audit": {"note": NOTE}}
+    assert (await client.post("/api/1/persons/_merge", json=body)).is_success
+    await client.patch("/api/1/persons/r/test/h2", json={"label": "H"})
+
+    survivor_history = (await client.get(f"/api/1/persons/{survivor}/history")).json()
+    loser_history = (await client.get(f"/api/1/persons/{loser}/history")).json()
+    assert survivor_history["total"] == 3
+    actions = [e["action"] for e in survivor_history["results"]]
+    assert actions == [
+        "PATCH /persons/r/{namespace}/{key}",
+        "POST /persons/_merge",
+        "PATCH /persons/r/{namespace}/{key}",
+    ]
+    merge = survivor_history["results"][1]
+    assert loser_history["results"] == [merge, *loser_history["results"][1:]]
+    assert loser_history["total"] == 2
+    assert {(m["key"], m["from_id"], m["to_id"]) for m in merge["moved"]} == {
+        ("h3", loser, survivor),
+        (str(loser), loser, survivor),
+    }
+    rule = (await client.get("/api/1/rules/A-1/history")).json()
+    assert rule["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("roles", "status"),
+    [(None, 401), (["visitor"], 403), (["data-editor"], 403), (["admin"], 200)],
+)
+@pytest.mark.asyncio
+async def test_history_is_read_by_admin_only(
+    client_as: ClientFactory, roles: list[str] | None, status: int
+) -> None:
+    if roles is None:
+        caller = await client_as(anonymous=True)
+    else:
+        caller = await client_as(*roles)
+    response = await caller.get("/api/1/persons/1/history")
+    assert response.status_code == status

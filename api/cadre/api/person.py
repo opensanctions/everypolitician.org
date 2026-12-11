@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.api.audit import add_history_route
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import (
     MERGE_DESCRIPTION,
@@ -215,3 +216,4 @@ async def delete_person_by_key(
 
 
 add_fact_routes(router, person_table)
+add_history_route(router, person_table)

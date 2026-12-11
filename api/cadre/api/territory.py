@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Response, status
 
+from cadre.api.audit import add_history_route
 from cadre.api.fact import add_fact_routes
 from cadre.api.params import (
     MERGE_DESCRIPTION,
@@ -130,3 +131,4 @@ async def delete_territory_by_key(
 
 
 add_fact_routes(router, territory_table)
+add_history_route(router, territory_table)
