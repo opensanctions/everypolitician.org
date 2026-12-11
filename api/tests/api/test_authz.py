@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 import pytest
@@ -21,33 +22,33 @@ MUNICH: dict[str, Any] = {
 MUNICH_PATH = "/api/1/territories/r/geonames/2867714"
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "json"),
-    [
-        ("PATCH", "/api/1/territories/r/rigour/fr", {**GERMANY, "code": "fr"}),
-        ("PATCH", DE, {"facts": NAMES}),
-        ("DELETE", DE, None),
-        ("PATCH", "/api/1/regimes/XX", REGIME),
-        ("DELETE", f"{DE}/facts", None),
-        ("DELETE", "/api/1/facts/{fact}", None),
-        ("POST", "/api/1/facts/_delete", {"ids": ["{fact}"]}),
-    ],
-)
+async def write_routes(client: AsyncClient) -> list[tuple[str, str]]:
+    spec = (await client.get("/openapi.json")).json()
+    return [
+        (method.upper(), path)
+        for path, item in spec["paths"].items()
+        for method in item
+        if method != "get" and not path.endswith("/_reconcile")
+    ]
+
+
+def placeholder(match: re.Match[str]) -> str:
+    return "1" if match.group(1).endswith("_id") else "x"
+
+
 @pytest.mark.asyncio
-async def test_an_anonymous_write_is_unauthorized(
-    client: AsyncClient,
-    anonymous_client: AsyncClient,
-    method: str,
-    path: str,
-    json: Any,
+async def test_every_write_route_refuses_an_anonymous_caller(
+    client: AsyncClient, anonymous_client: AsyncClient
 ) -> None:
     written = await client.patch(DE, json={**GERMANY, "facts": NAMES})
-    fact = written.json()["facts"]["name"][0]["id"]
-    if json is not None and json.get("ids"):
-        json = {"ids": [fact]}
-    response = await anonymous_client.request(method, path.format(fact=fact), json=json)
-    assert response.status_code == 401, response.text
-    assert response.json()["errors"] == []
+    routes = await write_routes(client)
+    assert len(routes) > 30
+    for method, path in routes:
+        url = re.sub(r"\{(\w+)\}", placeholder, path)
+        json: dict[str, Any] | None = {} if method in ("POST", "PATCH") else None
+        response = await anonymous_client.request(method, url, json=json)
+        assert response.status_code == 401, f"{method} {path}: {response.text}"
+        assert response.json()["errors"] == []
     assert (await client.get(DE)).json() == written.json()
 
 

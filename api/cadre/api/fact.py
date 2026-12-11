@@ -2,9 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import Table
 
+from cadre.auth import require_account
 from cadre.authz import Action, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import fact as logic
@@ -14,6 +15,9 @@ from cadre.model import person_table
 from cadre.shapes.fact import FactIds, RecordFactRead
 
 router = APIRouter(prefix="/facts", tags=["Facts"])
+# Which resource a fact id belongs to is only known after a lookup, so these routes
+# check the permission in logic; an anonymous caller is refused before that lookup.
+ACCOUNT = Depends(require_account)
 
 
 def add_fact_routes(router: APIRouter, table: Table) -> None:
@@ -61,6 +65,7 @@ def add_fact_routes(router: APIRouter, table: Table) -> None:
     "/{fact_id}",
     summary="Retire a fact",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[ACCOUNT],
 )
 async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
     """Retire one fact, a no-op when it is already retired; 404 on an unknown id.
@@ -73,6 +78,7 @@ async def retire_fact(conn: ConnDep, authz: AuthzDep, fact_id: int) -> None:
     "/_delete",
     summary="Retire several facts",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[ACCOUNT],
 )
 async def retire_facts(conn: ConnDep, authz: AuthzDep, data: FactIds) -> None:
     """Retire several facts, all or nothing: an unknown id is 404 on it and a denied

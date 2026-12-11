@@ -56,7 +56,10 @@ Authorization
   gives `visitor` unless told otherwise. Roles are read from the
   database on each request, not from the token, so a change takes effect at once.
 - Routes check the permission of their resource; logic checks it where the resource is
-  only known after a lookup, as when retiring a fact by id (`cadre/authz.py`).
+  only known after a lookup, as when retiring a fact by id (`cadre/authz.py`). Every
+  write route refuses an anonymous caller before any lookup, which a test over the
+  OpenAPI document holds for routes added later.
+- Restricted persons are withheld from callers without `remove` (`removal.md`).
 - A denied request is 401 for an anonymous caller and 403 for an account.
 - The secret key signs and verifies JWTs only when it is at least 32 characters long;
   a shorter or missing key refuses every JWT, and the server warns at startup.
@@ -68,9 +71,10 @@ Roles
 - Which resources will later be closed to anonymous reads beyond accounts.
 - `include_deleted` shows retired facts to anonymous readers. Revisit with removal
   (`removal.md`) and fact state.
-- The fact retire routes look facts up before checking permission, so an unknown ID is
-  404 even for a caller who may not write. That reveals nothing while facts are public;
-  if facts close to some readers, these routes must deny before the lookup.
+- The fact retire routes look facts up before checking an account's permission, so an
+  unknown ID is 404 even for an account that may not write. That reveals nothing while
+  facts are public; if facts close to some readers, these routes must deny before the
+  lookup.
 
 Deployment
 
