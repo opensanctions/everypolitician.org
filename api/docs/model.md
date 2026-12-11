@@ -78,18 +78,13 @@ The candidate types are in `data/types.yml`, the regimes and rules in `data/regi
   written by a job (`reconcile.md`).
 - **account**: a user or a job, the author of every fact. Secrets are stored hashed;
   roles are slugs in a text array, never empty.
+- **audit_event** and **audit_resource**: one row per write call, and one per resource
+  it touched (`audit_log.md`). An event's body is nullable, since a call may have none
+  and removal may drop it. A touched resource is named by its id as text or its code,
+  with no foreign key, so a deleted resource keeps its history.
 
 ## To build
 
-- **audit_event**: one row per write call (`audit_log.md`). It holds the account, the
-  action (the route), the note, the request body as JSONB, the records a merge, attach
-  or split moved, from and to, and the database time. The body is nullable, since a
-  call may have none and removal may drop it. There is no `updated_at`, since an event
-  is not edited. Ids are 64-bit, as for facts.
-- **audit_resource**: one row per resource an event touched. It names the resource by
-  type and by its id or, for reference resources, its code, and is indexed for the
-  history of one resource. It has no foreign key to the resource, so a deleted resource
-  keeps its history.
 - **Removal**: the states in which a person's data stops being processed
   (`removal.md`).
 

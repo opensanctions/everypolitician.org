@@ -197,13 +197,16 @@ class CadreClient:
         """
         return self.patch(resource_path(resource, ref), json)
 
-    def delete(self, path: str) -> Response:
+    def delete(self, path: str, note: str | None = None) -> Response:
         """Delete the resource at `path`, freeing its records and codes for reuse.
 
         The API refuses (400) while any row still refers to the resource: a child
-        territory, a body in it, a tenure naming one of its records.
+        territory, a body in it, a tenure naming one of its records. `note` says why,
+        for the call's audit event; a write with a body sends it there instead, as
+        `{"audit": {"note": ...}}`.
         """
-        return self.request("DELETE", path)
+        params = None if note is None else {"note": note}
+        return self.request("DELETE", path, params=params)
 
     def pages(
         self, path: str, *, params: Params | None = None, limit: int = PAGE_SIZE

@@ -183,6 +183,12 @@ def test_write_bodies_are_sent_as_plain_json(client: CadreClient) -> None:
     }
 
 
+def test_a_delete_sends_its_note_as_a_query_parameter(client: CadreClient) -> None:
+    noted = client.delete("persons/1", note="Duplicate of Q61053")
+    assert noted.request.url.params["note"] == "Duplicate of Q61053"
+    assert "note" not in client.delete("persons/1").request.url.params
+
+
 def test_reconcile_posts_the_query_and_reads_the_page(
     client: CadreClient, api: FakeApi
 ) -> None:

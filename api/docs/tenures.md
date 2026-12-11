@@ -72,8 +72,8 @@ Succession
 Merge
 
 - A tenure merge is the merge of `identity.md`: records move to the survivor, the loser
-  is tombstoned with `merged_into_id`; once the audit log exists, one entry lists the
-  records moved.
+  is tombstoned with `merged_into_id`; the call's audit event lists the records moved
+  (`audit_log.md`).
 
 ## Open
 

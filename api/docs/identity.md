@@ -79,9 +79,8 @@ records that sit on several resources merge them first. Attach is a merge judgem
 - Split, the primitive: some records move to a new resource with a fresh ID. Undoing an
   over-eager job's merges is a job that reads the merge log and splits, not an API
   feature.
-- The audit log as the merge log: a merge, an attach or a split is logged as the records
-  moved, from and to (`audit_log.md`). Until it exists, merges are written to the
-  structured log only.
+- A split's audit event lists the records it moved, from and to, as a merge's and an
+  attach's do (`audit_log.md`).
 
 ## IDs
 

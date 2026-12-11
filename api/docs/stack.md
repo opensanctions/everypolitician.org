@@ -34,6 +34,9 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **Configuration.** Twelve-factor, on the yente pattern: one flat `settings.py` whose
   constants are each read once from `CADRE_*` variables through rigour's helpers.
 - **Authentication.** Accounts with roles, job secrets and JWTs, in `security.md`.
+- **Audit log.** Every write route hands logic an operation, the caller and what the
+  call did, and commits through it, which writes the call's audit event
+  (`audit_log.md`).
 - **Logging.** structlog with context variables merged into every line, JSON when
   `CADRE_LOG_JSON` is set, a console renderer otherwise.
 - **Tests.** A real Postgres `cadre_test`, its schema built from the migrations once per
@@ -56,8 +59,6 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **Docker and CI image.** A two-stage Dockerfile on the yente pattern,
   `python:3.13-slim` and a non-root `app` user, pushed to ghcr from CI.
 - **Streaming export.** Exports stream rather than materialise.
-- **Audit log on everything.** Every change names the job and the user behind it
-  (`audit_log.md`).
 - **Admin UI.** A static Next.js export from `ui/`, served under `/admin` (`ui.md`).
 - **Job-facing documentation.** Many jobs will be written by AI, so guides beyond the
   OpenAPI document live in this repo and are published as a site the API links to.
