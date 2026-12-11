@@ -1,6 +1,7 @@
 """The database model: tables on one metadata, and a typed row model per table."""
 
 from cadre.model.account import Account, AccountKind, account_table
+from cadre.model.audit import AuditEvent, audit_event_table, audit_resource_table
 from cadre.model.base import metadata
 from cadre.model.body import Body, body_table
 from cadre.model.fact import Fact, Rank, fact_table
@@ -39,6 +40,7 @@ __all__ = [
     "REMOVED",
     "Account",
     "AccountKind",
+    "AuditEvent",
     "Body",
     "BodyType",
     "Fact",
@@ -63,6 +65,8 @@ __all__ = [
     "TenureStatus",
     "Territory",
     "account_table",
+    "audit_event_table",
+    "audit_resource_table",
     "body_table",
     "body_type_table",
     "fact_table",

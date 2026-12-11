@@ -21,8 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from cadre import settings
 from cadre.app import create_app
+from cadre.authz import Authz
 from cadre.db import get_engine
 from cadre.logic.account import create_account
+from cadre.logic.operation import Operation
 from cadre.logic.regime import write_regime, write_rule
 from cadre.logic.territory import write_territory
 from cadre.logic.types import write_body_type, write_position_type
@@ -102,6 +104,12 @@ async def credentials(conn: AsyncConnection, roles: list[str]) -> tuple[Account,
 @pytest.fixture
 def account(credentials: tuple[Account, str]) -> Account:
     return credentials[0]
+
+
+@pytest.fixture
+def op(account: Account) -> Operation:
+    """A write call by the test's account, for logic called directly."""
+    return Operation(account, Authz(account), "test")
 
 
 @pytest.fixture
