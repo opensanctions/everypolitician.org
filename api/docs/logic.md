@@ -66,10 +66,6 @@ Tenures
   stays the catch-all. Timing only; a wrong merge a human later splits leaves the
   folded tenures merged either way.
 
-Exposure
-
-- The exposure questions after the first (`exposure.md`).
-
 ## Open
 
 Cache
