@@ -89,7 +89,7 @@ Resources
 - Bodies and positions: `aligned=false` on positions is the queue of positions without
   a type. A position's successors and pages hang off it under `/successors` and
   `/pages`; `/position-pages?status=` is the paged queue of the page workflow.
-- Persons: no filters, and no suppression yet.
+- Persons: no filters. Removal is in `removal.md`.
 - Tenures: dates are written as Occupancy facts and read as picked columns; a write
   with a new key folds into its one structural match (`tenures.md`).
 - Facts: the inline block on every record-addressed write, the per-record listing and
@@ -106,7 +106,6 @@ Authentication
 Writes
 
 - How a record leaves a resource: a `DELETE` on the record, or only through a split.
-- Person suppression, a status beside `DELETE`, gets its own design round.
 
 Reads
 

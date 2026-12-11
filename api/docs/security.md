@@ -66,8 +66,8 @@ Authorization
 Roles
 
 - Which resources will later be closed to anonymous reads beyond accounts.
-- `include_deleted` shows retired facts to anonymous readers. Revisit with person
-  suppression and fact state.
+- `include_deleted` shows retired facts to anonymous readers. Revisit with removal
+  (`removal.md`) and fact state.
 - The fact retire routes look facts up before checking permission, so an unknown ID is
   404 even for a caller who may not write. That reveals nothing while facts are public;
   if facts close to some readers, these routes must deny before the lookup.

@@ -84,9 +84,8 @@ The candidate types are in `data/types.yml`, the regimes and rules in `data/regi
 - **audit_log**: an append-only log of every change, naming the account behind it.
   Merges and splits become audit entries listing the records moved, from and to; there
   is no separate merge log.
-- **Person suppression**: `suppressed_at` and a reason (`expired`, `dead`, `nonpep`).
-  Suppression hard-deletes the person's facts but keeps the records, scrubs them from
-  the audit log, clears the label and deletes their tenures.
+- **Removal**: the states in which a person's data stops being processed
+  (`removal.md`).
 
 ## Open
 
