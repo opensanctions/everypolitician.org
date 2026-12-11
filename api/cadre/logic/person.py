@@ -212,10 +212,19 @@ async def merge_persons(
     survivor = await merge_by_refs(
         conn, person_table, refs, op, check_before=check_undecided
     )
-    await repick(conn, person_table, [survivor], pick_person_columns)
-    await repick_tenures(conn, await live_tenure_ids_of_person(conn, survivor))
-    await index_person(conn, survivor)
+    await refresh_person(conn, survivor)
     return Person(**await get_resource(conn, person_table, survivor))
+
+
+async def refresh_person(conn: AsyncConnection, person_id: int) -> None:
+    """Repick and reindex a person whose facts changed outside a write.
+
+    For a merge, which brings the losers' facts, and for retiring facts. The live
+    tenures are repicked too, since the death date may have moved.
+    """
+    await repick(conn, person_table, [person_id], pick_person_columns)
+    await repick_tenures(conn, await live_tenure_ids_of_person(conn, person_id))
+    await index_person(conn, person_id)
 
 
 async def read_persons(

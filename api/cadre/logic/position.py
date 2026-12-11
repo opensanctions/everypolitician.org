@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import Conflict, InvalidWrite, NotFound
 from cadre.keys import NAMESPACE_EP
 from cadre.logic import coded
-from cadre.logic.fact import add_facts, facts_of, retire_derived_facts, save_with_facts
+from cadre.logic.fact import (
+    add_facts,
+    facts_of,
+    repick,
+    retire_derived_facts,
+    save_with_facts,
+)
 from cadre.logic.merge import merge_by_refs, resolve_target
 from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_position, reconcile_rows
@@ -169,10 +175,13 @@ def chain_is_historical(chain: Sequence[Territory]) -> bool:
     return any(t.status == Status.historical for t in chain)
 
 
-async def in_historical_territory(conn: AsyncConnection, position_id: int) -> bool:
-    """Tell whether a position's territory, or one above it, is historical."""
+async def refresh_position(conn: AsyncConnection, position_id: int) -> None:
+    """Repick and reindex a position whose facts changed outside a write."""
     position = await get_position(conn, position_id)
-    return chain_is_historical(await territory_chain(conn, position.territory_id))
+    chain = await territory_chain(conn, position.territory_id)
+    pick = partial(pick_position_columns, historical=chain_is_historical(chain))
+    await repick(conn, position_table, [position_id], pick)
+    await index_position(conn, position_id)
 
 
 async def body_territory(conn: AsyncConnection, body_id: int) -> int:
