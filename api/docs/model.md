@@ -81,8 +81,15 @@ The candidate types are in `data/types.yml`, the regimes and rules in `data/regi
 
 ## To build
 
-- **audit_log**: an append-only log of one event per write call, naming the account
-  behind it (`audit_log.md`).
+- **audit_event**: one row per write call (`audit_log.md`). It holds the account, the
+  action (the route), the note, the request body as JSONB, the records a merge, attach
+  or split moved, from and to, and the database time. The body is nullable, since a
+  call may have none and removal may drop it. There is no `updated_at`, since an event
+  is not edited. Ids are 64-bit, as for facts.
+- **audit_resource**: one row per resource an event touched. It names the resource by
+  type and by its id or, for reference resources, its code, and is indexed for the
+  history of one resource. It has no foreign key to the resource, so a deleted resource
+  keeps its history.
 - **Removal**: the states in which a person's data stops being processed
   (`removal.md`).
 
