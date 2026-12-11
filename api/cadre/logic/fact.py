@@ -21,6 +21,7 @@ from sqlalchemy import (
     RowMapping,
     Table,
     and_,
+    delete,
     func,
     insert,
     select,
@@ -332,6 +333,23 @@ async def facts_of(conn: AsyncConnection, resource: str, resource_id: int) -> Fa
         fact = Fact(**row._mapping)
         facts[fact.property].append(FactRead.model_validate(fact.model_dump()))
     return dict(facts)
+
+
+async def purge_facts(conn: AsyncConnection, resource: str, resource_id: int) -> None:
+    """Delete every fact row on a resource's records, retired ones included.
+
+    For removal, where the data itself must go: retiring keeps the row and its value.
+    """
+    records = select(record_table.c.namespace, record_table.c.key).where(
+        record_table.c.resource == resource,
+        record_table.c.resource_id == resource_id,
+    )
+    await conn.execute(
+        delete(fact_table).where(
+            fact_table.c.resource == resource,
+            tuple_(fact_table.c.namespace, fact_table.c.key).in_(records),
+        )
+    )
 
 
 async def list_record_facts(

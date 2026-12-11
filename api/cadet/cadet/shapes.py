@@ -256,18 +256,29 @@ class TenureStatus(StrEnum):
     unknown = "unknown"
 
 
+class PersonStatus(StrEnum):
+    """Whether cadre processes a person's data."""
+
+    active = "active"
+    lapsed = "lapsed"
+    restricted = "restricted"
+    suppressed = "suppressed"
+
+
 class Person(Shape):
     """A person as lists show them, with the columns picked from their facts.
 
     `label` is picked from name, then alias facts; `birth_date` and `death_date`
-    are the earliest of the most precise `birthDate` and `deathDate` facts.
-    Everything else about a person is facts on their records.
+    are the earliest of the most precise `birthDate` and `deathDate` facts. A
+    removed person whose facts were deleted has no label and only the years of
+    their life dates. Everything else about a person is facts on their records.
     """
 
     id: int
-    label: str
+    label: str | None
     birth_date: str | None
     death_date: str | None
+    status: PersonStatus
     created_at: datetime
     updated_at: datetime
     changed_at: datetime

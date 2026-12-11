@@ -89,7 +89,8 @@ Resources
 - Bodies and positions: `aligned=false` on positions is the queue of positions without
   a type. A position's successors and pages hang off it under `/successors` and
   `/pages`; `/position-pages?status=` is the paged queue of the page workflow.
-- Persons: no filters. Removal is in `removal.md`.
+- Persons: no filters. Admin restricts, suppresses and releases a person under
+  `/_restrict`, `/_suppress` and `/_release` (`removal.md`).
 - Tenures: dates are written as Occupancy facts and read as picked columns; a write
   with a new key folds into its one structural match (`tenures.md`).
 - Facts: the inline block on every record-addressed write, the per-record listing and

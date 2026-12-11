@@ -30,8 +30,9 @@ Authentication
 Authorization
 
 - A permission is a whole resource and an action; roles never cover part of a resource
-  (some facts, certain ranks). The actions are `read` and `write`; `write` covers every
-  change: create, update, delete, merge.
+  (some facts, certain ranks). The actions are `read`, `write` and `remove`; `write`
+  covers every change: create, update, delete, merge. `remove` sets or lifts a
+  removal decision on a person (`removal.md`), and only `admin` holds it.
 - Facts, records, successor links and pages are subsidiary to their resource and take
   its permission: adding an alias to a person is writing the person.
 - The roles:

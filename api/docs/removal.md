@@ -52,7 +52,14 @@ Status
   the person, a sweep keeps it current.
 - `restricted` and `suppressed` are decisions, set and lifted by a human, and outrank
   the computed value: the sweep never overwrites them. When a decision is lifted, the
-  sweep sets the computed value again.
+  person takes the computed value at once.
+- Only admin sets or lifts a decision; jobs never do.
+- `person` stores the status and nothing else about a decision. Who decided, when and
+  why is the decision's audit event, its note the reason (`audit_log.md`). The note
+  carries no personal data, so that scrubbing the person's events keeps the record of
+  the decision.
+- A merge involving a restricted or suppressed person is refused: it would move
+  records, and the facts on them, into or out of a person a human has decided about.
 
 Tenures
 
@@ -70,9 +77,14 @@ Continuity
 
 Lapse
 
-- A sweep deletes the facts of a person whose lapse is older than the grace period.
-  Deletion is hard: retiring keeps the row and would keep the data. Records and
-  tenures stay.
+- The sweep in `cadre reprocess` slims a person who has been lapsed for six months,
+  the grace period, a constant in settings.
+- Slimming deletes the person's facts and label. Deletion is hard: retiring keeps the
+  row and would keep the data. Records and tenures stay, and so do the years of the
+  person's life dates, since the system rules and the tenures' ends read them.
+- A year reads as its last day, so slimming can move a death date, and the cutoff and
+  tenure ends that follow it, up to a year later. A person slimmed within a year of
+  lapsing may read as active until that year runs out; no data returns.
 - A lapsed person accepts writes. A new tenure that retains them makes them active
   again, and jobs repopulate their facts.
 - Jobs that keep sending a removed person's facts store them until the next sweep
@@ -81,8 +93,8 @@ Lapse
 
 Suppression
 
-- Suppression deletes the person's facts at once and refuses any fact written to the
-  person afterwards. Records and tenures stay.
+- Suppression slims the person at once and refuses any write to the person
+  afterwards. Records and tenures stay.
 - A new tenure that would expose the person flags them for re-assessment; they stay
   suppressed until a human lifts the decision.
 

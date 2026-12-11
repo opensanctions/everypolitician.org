@@ -111,6 +111,7 @@ PERSONS: list[dict[str, Any]] = [
         "label": "Kathrin Rösel",
         "birth_date": "1976",
         "death_date": None,
+        "status": "active",
         **STAMPS,
         "records": [record("ep", "1"), record("wikidata", "Q24456217")],
     }

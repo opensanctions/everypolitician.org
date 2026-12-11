@@ -4,7 +4,7 @@ from cadre.model.account import Account, AccountKind, account_table
 from cadre.model.base import metadata
 from cadre.model.body import Body, body_table
 from cadre.model.fact import Fact, Rank, fact_table
-from cadre.model.person import Person, person_table
+from cadre.model.person import DECIDED, REMOVED, Person, PersonStatus, person_table
 from cadre.model.position import (
     Position,
     PositionSuccessor,
@@ -35,6 +35,8 @@ from cadre.model.types import (
 from cadre.model.world import world_table
 
 __all__ = [
+    "DECIDED",
+    "REMOVED",
     "Account",
     "AccountKind",
     "Body",
@@ -43,6 +45,7 @@ __all__ = [
     "Level",
     "PageStatus",
     "Person",
+    "PersonStatus",
     "Position",
     "PositionPage",
     "PositionSuccessor",

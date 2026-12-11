@@ -7,7 +7,7 @@ from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQue
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
-from cadre.logic import exposure
+from cadre.logic import exposure, removal
 from cadre.logic import person as logic
 from cadre.model import person_table
 from cadre.shapes.common import MergeWrite, Page
@@ -17,6 +17,7 @@ from cadre.shapes.reconcile import ReconcileQuery
 
 PERSON_READ = requires(Resource.person, Action.read)
 PERSON_WRITE = requires(Resource.person, Action.write)
+PERSON_REMOVE = requires(Resource.person, Action.remove)
 
 router = APIRouter(prefix="/persons", tags=["Persons"])
 
@@ -70,6 +71,52 @@ async def person_exposure(
     return await exposure.person_exposure(
         conn, person, as_of or exposure.today(), regime
     )
+
+
+@router.post(
+    "/{person_id}/_restrict",
+    summary="Restrict a person while a dispute is open",
+    description=(
+        "The person's data is kept but not used, and the status sweep leaves them "
+        "alone until the restriction is lifted. Admin only."
+    ),
+    dependencies=[PERSON_REMOVE],
+)
+async def restrict_person(conn: ConnDep, person_id: int) -> PersonDetail:
+    person = await removal.restrict_person(conn, person_id)
+    await conn.commit()
+    return await logic.read_person(conn, person)
+
+
+@router.post(
+    "/{person_id}/_suppress",
+    summary="Suppress a person after a successful objection or erasure",
+    description=(
+        "Deletes the person's facts and label at once, keeps the years of their "
+        "life dates, their records and their tenures, and refuses any later write "
+        "to the person. Admin only."
+    ),
+    dependencies=[PERSON_REMOVE],
+)
+async def suppress_person(conn: ConnDep, person_id: int) -> PersonDetail:
+    person = await removal.suppress_person(conn, person_id)
+    await conn.commit()
+    return await logic.read_person(conn, person)
+
+
+@router.post(
+    "/{person_id}/_release",
+    summary="Lift a person's restriction or suppression",
+    description=(
+        "The person takes the status their exposure gives today, active or lapsed. "
+        "Admin only."
+    ),
+    dependencies=[PERSON_REMOVE],
+)
+async def release_person(conn: ConnDep, person_id: int) -> PersonDetail:
+    person = await removal.release_person(conn, person_id, exposure.today())
+    await conn.commit()
+    return await logic.read_person(conn, person)
 
 
 @router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])

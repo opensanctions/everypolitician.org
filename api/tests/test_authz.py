@@ -8,7 +8,7 @@ from cadre.exc import CadreError, Forbidden, Unauthorized
 from cadre.model import Account, AccountKind
 
 R = Resource
-READ, WRITE = Action.read, Action.write
+READ, WRITE, REMOVE = Action.read, Action.write, Action.remove
 
 
 def caller(*roles: str) -> Account:
@@ -40,6 +40,7 @@ def caller(*roles: str) -> Account:
         (["admin"], R.account, READ, True),
         (["admin"], R.account, WRITE, True),
         (["admin"], R.tenure, WRITE, True),
+        (["admin"], R.person, REMOVE, True),
         (["policy-editor"], R.territory, WRITE, True),
         (["policy-editor"], R.regime, WRITE, True),
         (["policy-editor"], R.rule, WRITE, True),
@@ -52,6 +53,7 @@ def caller(*roles: str) -> Account:
         (["data-editor"], R.position, WRITE, True),
         (["data-editor"], R.body, WRITE, True),
         (["data-editor"], R.tenure, WRITE, True),
+        (["data-editor"], R.person, REMOVE, False),
         (["data-editor"], R.regime, WRITE, False),
         (["data-editor"], R.territory, WRITE, False),
         (["data-editor", "policy-editor"], R.regime, WRITE, True),

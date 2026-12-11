@@ -1,5 +1,7 @@
 """Application settings, each read once from the environment with a `CADRE_` prefix."""
 
+from datetime import timedelta
+
 from rigour.env import env_bool, env_int, env_str
 
 DATABASE_URL = env_str("CADRE_DATABASE_URL", "postgresql+asyncpg://localhost/cadre")
@@ -10,6 +12,8 @@ HOST = env_str("CADRE_HOST", "0.0.0.0")
 PORT = env_int("CADRE_PORT", 8000)
 # Signs the bearer tokens; with none set, every token is rejected.
 SECRET_KEY = env_str("CADRE_SECRET_KEY", "")
+# How long a lapsed person keeps their facts before the sweep slims them: six months.
+LAPSE_GRACE = timedelta(days=183)
 
 TITLE = "cadre"
 DESCRIPTION = """An API for politically exposed person data: the positions that make a

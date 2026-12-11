@@ -232,10 +232,14 @@ async def positions_held(conn: AsyncConnection, person_id: int) -> list[Held]:
 
 
 async def index_person(conn: AsyncConnection, person_id: int) -> None:
-    """Refresh a person's index row, or drop it if the person is gone or merged away."""
+    """Refresh a person's index row, or drop it if the person is gone or merged away.
+
+    A slimmed person, who has no label, is not indexed: there is nothing left to
+    reconcile against, and jobs reach them by their records.
+    """
     resource = person_table.name
     row = await live_row(conn, person_table, person_id)
-    if row is None:
+    if row is None or row["label"] is None:
         await drop_index_row(conn, resource, str(person_id))
         return
     facts = await fact_values(conn, resource, person_id)
@@ -582,6 +586,7 @@ def stale_persons() -> Select[int]:
         .select_from(index_join(person, person.c.id))
         .where(
             person.c.merged_into_id.is_(None),
+            person.c.label.is_not(None),
             stale(person, tenure_changed, position_changed),
         )
     )

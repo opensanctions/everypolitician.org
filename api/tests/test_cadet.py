@@ -68,6 +68,7 @@ async def test_cadet_shapes_have_the_fields_the_api_answers(
         shapes.Role,
         shapes.Rank,
         shapes.TenureStatus,
+        shapes.PersonStatus,
         shapes.Match,
         shapes.TerritoryScope,
         shapes.WindowState,

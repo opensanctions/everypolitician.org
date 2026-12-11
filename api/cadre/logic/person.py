@@ -7,7 +7,7 @@ from rigour.langs import LangStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.exc import InvalidWrite
+from cadre.exc import Conflict, InvalidWrite
 from cadre.logic import dates
 from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
@@ -23,7 +23,14 @@ from cadre.logic.record import (
 from cadre.logic.tenure import live_tenure_ids_of_person, repick_tenures
 from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
-from cadre.model import Account, Person, person_table
+from cadre.model import (
+    DECIDED,
+    REMOVED,
+    Account,
+    Person,
+    PersonStatus,
+    person_table,
+)
 from cadre.shapes.common import RecordRef
 from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
 from cadre.shapes.reconcile import ReconcileQuery
@@ -58,12 +65,16 @@ async def write_person(
     """Create or update the person holding a record; returns it and whether created.
 
     A death date the write changes, or a `same_as` merge brings, is carried into the
-    person's tenures, whose `ended_on` and status follow it.
+    person's tenures, whose `ended_on` and status follow it. A suppressed person
+    takes no writes.
     """
     existing_id, merged = await resolve_target(
-        conn, person_table, namespace, key, data.same_as
+        conn, person_table, namespace, key, data.same_as, check_before=check_undecided
     )
     stored = None if existing_id is None else await get_person(conn, existing_id)
+    if stored is not None and stored.status == PersonStatus.suppressed:
+        msg = f"Person {stored.id} is suppressed and takes no writes"
+        raise InvalidWrite(msg, loc=("path",))
     columns = data.given(creating=existing_id is None)
     row, created = await save_with_facts(
         conn,
@@ -92,16 +103,25 @@ def pick_person_columns(
     """Pick a person's life dates from its facts, and its label when it has none.
 
     Each date is the earliest of the most precise values, so of two death dates the
-    one that ends a tenure sooner wins. A label a write or a job set stays; a person
-    with neither a label nor a name or alias to pick one from is refused.
+    one that ends a tenure sooner wins. A label a write or a job set stays; a create
+    with neither a label nor a name or alias to pick one from is refused. A slimmed
+    person keeps the years of their life dates where no fact gives one, while they
+    are removed or still without a label, since exposure reads them.
     """
-    picked: dict[str, Any] = {
-        "birth_date": dates.earliest(facts.get("birthDate", [])),
-        "death_date": dates.earliest(facts.get("deathDate", [])),
-    }
+    existing = "id" in columns
+    slimmed = existing and (
+        columns.get("status") in REMOVED or columns.get("label") is None
+    )
+    picked: dict[str, Any] = {}
+    for column, prop in (("birth_date", "birthDate"), ("death_date", "deathDate")):
+        value = dates.earliest(facts.get(prop, []))
+        stored = columns.get(column)
+        if value is None and slimmed and stored is not None and len(stored) == 4:
+            value = stored
+        picked[column] = value
     if columns.get("label") is None:
         label = pick_label(facts.get("name", []), facts.get("alias", []))
-        if label is None:
+        if label is None and not existing:
             msg = "A person needs a label, or a name or alias fact to pick one from"
             raise InvalidWrite(msg, loc=("body", "label"))
         picked["label"] = label
@@ -135,13 +155,35 @@ async def delete_person(conn: AsyncConnection, person_id: int) -> None:
     await delete_resource(conn, person_table, person_id)
 
 
+async def check_undecided(conn: AsyncConnection, ids: Sequence[int]) -> None:
+    """Refuse a merge that involves a restricted or suppressed person.
+
+    A merge moves records, and the facts on them, into or out of a person whose
+    data a human has decided about; that human resolves the merge.
+    """
+    stmt = (
+        select(person_table.c.id, person_table.c.status)
+        .where(
+            person_table.c.id.in_(ids),
+            person_table.c.status.in_([s.value for s in DECIDED]),
+        )
+        .order_by(person_table.c.id)
+        .limit(1)
+    )
+    row = (await conn.execute(stmt)).first()
+    if row is not None:
+        raise Conflict(f"Person {row.id} is {row.status} and is not merged")
+
+
 async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:
     """Merge the persons holding the records into one; returns the survivor.
 
     The survivor's columns are repicked from the facts the losers brought, and its
     tenures follow a death date that moved.
     """
-    survivor = await merge_by_refs(conn, person_table, refs)
+    survivor = await merge_by_refs(
+        conn, person_table, refs, check_before=check_undecided
+    )
     await repick(conn, person_table, [survivor], pick_person_columns)
     await repick_tenures(conn, await live_tenure_ids_of_person(conn, survivor))
     await index_person(conn, survivor)

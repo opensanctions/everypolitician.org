@@ -43,6 +43,8 @@ class Action(StrEnum):
     read = "read"
     # Every change: create, update, delete, merge.
     write = "write"
+    # Set or lift a removal decision; only admin holds it (`docs/removal.md`).
+    remove = "remove"
 
 
 Permission = tuple[Resource, Action]

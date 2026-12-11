@@ -38,7 +38,7 @@ from followthemoney.types import registry
 from httpx2 import Client
 from rigour.territories import get_territory
 
-from cadet import CadreClient, RecordRef
+from cadet import CadreClient, Conflict, InvalidWrite, RecordRef
 
 log = logging.getLogger("jobs.mysociety_ep")
 
@@ -399,9 +399,18 @@ def write_legislature(
             counts["persons_unnamed"] += 1
             continue
         payload = {"same_as": same_as(person, redirects), "facts": facts}
-        response = job.client.write("persons", ref(f"person-{person['id']}"), payload)
-        counts["persons_created" if response.status_code == 201 else "persons"] += 1
         written.add(person["id"])
+        try:
+            response = job.client.write(
+                "persons", ref(f"person-{person['id']}"), payload
+            )
+        except (InvalidWrite, Conflict) as exc:
+            # A suppressed person takes no writes and a restricted or suppressed one
+            # no merges; their tenures still go in, so a new office is seen.
+            log.warning("Person %s refused: %s", person["id"], exc.detail)
+            counts["persons_refused"] += 1
+            continue
+        counts["persons_created" if response.status_code == 201 else "persons"] += 1
     for key, payload in tenures(job, data, org_id, written, file_url).items():
         response = job.client.write("tenures", ref(key), payload)
         counts["tenures_created" if response.status_code == 201 else "tenures"] += 1
