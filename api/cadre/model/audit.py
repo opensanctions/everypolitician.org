@@ -24,7 +24,7 @@ audit_event_table = Table(
     # 64-bit, as for facts: imports write one event per call, on every run.
     Column("id", BigInteger, Identity(), primary_key=True),
     Column("account_id", Integer, ForeignKey("account.id"), nullable=False),
-    # The route: its method and path template.
+    # The route: its method and its path template within the API version.
     Column("action", Text, nullable=False),
     Column("note", Text),
     # The request body as sent. Null for a call without one, and nullable so that a

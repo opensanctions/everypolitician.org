@@ -3,13 +3,20 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQuery
-from cadre.auth import AccountDep
+from cadre.api.params import (
+    MERGE_DESCRIPTION,
+    NOTE,
+    AsOfQuery,
+    LimitQuery,
+    OffsetQuery,
+    OperationDep,
+)
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.exc import NotFound
 from cadre.logic import exposure
 from cadre.logic import tenure as logic
+from cadre.logic.operation import commit
 from cadre.model import TenureStatus, tenure_table
 from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.exposure import TenureExposure
@@ -55,9 +62,11 @@ async def list_tenures(
     description=MERGE_DESCRIPTION,
     dependencies=[TENURE_WRITE],
 )
-async def merge_tenures(conn: ConnDep, data: MergeWrite) -> TenureDetail:
-    tenure = await logic.merge_tenures(conn, data.records)
-    await conn.commit()
+async def merge_tenures(
+    conn: ConnDep, op: OperationDep, data: MergeWrite
+) -> TenureDetail:
+    tenure = await logic.merge_tenures(conn, data.records, op)
+    await commit(conn, op)
     return await logic.read_tenure(conn, tenure)
 
 
@@ -104,12 +113,12 @@ async def write_tenure(
     key: str,
     data: TenureWrite,
     response: Response,
-    account: AccountDep,
+    op: OperationDep,
 ) -> TenureDetail:
     """A key no tenure holds creates one and folds it into its one structural match
     among the live tenures of the pair, answering 200 for the fold and 201 otherwise."""
-    tenure, created = await logic.write_tenure(conn, namespace, key, data, account)
-    await conn.commit()
+    tenure, created = await logic.write_tenure(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_tenure(conn, tenure)
@@ -119,23 +128,25 @@ async def write_tenure(
     "/{tenure_id}",
     summary="Delete a tenure by id",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[TENURE_WRITE],
+    dependencies=[TENURE_WRITE, NOTE],
 )
-async def delete_tenure(conn: ConnDep, tenure_id: int) -> None:
-    await logic.delete_tenure(conn, tenure_id)
-    await conn.commit()
+async def delete_tenure(conn: ConnDep, op: OperationDep, tenure_id: int) -> None:
+    await logic.delete_tenure(conn, tenure_id, op)
+    await commit(conn, op)
 
 
 @router.delete(
     "/r/{namespace}/{key}",
     summary="Delete a tenure by record key",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[TENURE_WRITE],
+    dependencies=[TENURE_WRITE, NOTE],
 )
-async def delete_tenure_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+async def delete_tenure_by_key(
+    conn: ConnDep, op: OperationDep, namespace: str, key: str
+) -> None:
     tenure = await logic.get_tenure_by_key(conn, namespace, key)
-    await logic.delete_tenure(conn, tenure.id)
-    await conn.commit()
+    await logic.delete_tenure(conn, tenure.id, op)
+    await commit(conn, op)
 
 
 add_fact_routes(router, tenure_table)

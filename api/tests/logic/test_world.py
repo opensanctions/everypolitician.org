@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from cadre.logic.operation import Operation
 from cadre.logic.person import write_person
 from cadre.logic.regime import write_rule
 from cadre.logic.territory import write_territory
@@ -16,7 +17,9 @@ from cadre.shapes.territory import TerritoryWrite
 
 @pytest.mark.asyncio
 async def test_answers_are_kept_until_a_policy_write(
-    conn: AsyncConnection, seeded: None
+    conn: AsyncConnection,
+    seeded: None,
+    op: Operation,
 ) -> None:
     computed: list[tuple[str, int]] = []
 
@@ -30,19 +33,19 @@ async def test_answers_are_kept_until_a_policy_write(
     assert await predicate(conn, "a", 2) != first
     assert computed == [("a", 1), ("a", 2)]
 
-    await write_person(conn, "wikidata", "Q1", PersonWrite(label="A"))
+    await write_person(conn, "wikidata", "Q1", PersonWrite(label="A"), op)
     assert await predicate(conn, "a", 1) == first
     assert len(computed) == 2
 
     version = await read_version(conn)
     data = TerritoryWrite(code="de", label="Germany", level=Level.national)
-    await write_territory(conn, "rigour", "de", data)
+    await write_territory(conn, "rigour", "de", data, op)
     assert await read_version(conn) == version + 1
     assert await predicate(conn, "a", 1) != first
     assert len(computed) == 3
 
     rule = RuleWrite(regime_code="A", label="A-3", levels=[], scope=Scope.any)
-    await write_rule(conn, "A-3", rule)
+    await write_rule(conn, "A-3", rule, op)
     await predicate(conn, "a", 1)
     assert len(computed) == 4
 
@@ -69,7 +72,7 @@ async def test_answers_are_kept_until_a_policy_write(
     task = asyncio.create_task(ask_p())
     await arrived.wait()
     data = TerritoryWrite(code="fr", label="France", level=Level.national)
-    await write_territory(conn, "rigour", "fr", data)
+    await write_territory(conn, "rigour", "fr", data, op)
     await parked(conn, "q")
     released.set()
     assert await task == "p"

@@ -2,10 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import NOTE, LimitQuery, OffsetQuery, OperationDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import regime as logic
+from cadre.logic.operation import commit
 from cadre.model import Regime
 from cadre.shapes.common import Page
 from cadre.shapes.regime import RegimeWrite, RuleRead, RuleWrite
@@ -39,10 +40,10 @@ async def get_regime(conn: ConnDep, code: str) -> Regime:
     dependencies=[REGIME_WRITE],
 )
 async def write_regime(
-    conn: ConnDep, code: str, data: RegimeWrite, response: Response
+    conn: ConnDep, op: OperationDep, code: str, data: RegimeWrite, response: Response
 ) -> Regime:
-    regime, created = await logic.write_regime(conn, code, data)
-    await conn.commit()
+    regime, created = await logic.write_regime(conn, code, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return regime
@@ -52,11 +53,11 @@ async def write_regime(
     "/{code}",
     summary="Delete a regime",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[REGIME_WRITE],
+    dependencies=[REGIME_WRITE, NOTE],
 )
-async def delete_regime(conn: ConnDep, code: str) -> None:
-    await logic.delete_regime(conn, code)
-    await conn.commit()
+async def delete_regime(conn: ConnDep, op: OperationDep, code: str) -> None:
+    await logic.delete_regime(conn, code, op)
+    await commit(conn, op)
 
 
 @rule_router.get("", summary="List rules", dependencies=[RULE_READ])
@@ -85,12 +86,12 @@ async def get_rule(conn: ConnDep, code: str) -> RuleRead:
     dependencies=[RULE_WRITE],
 )
 async def write_rule(
-    conn: ConnDep, code: str, data: RuleWrite, response: Response
+    conn: ConnDep, op: OperationDep, code: str, data: RuleWrite, response: Response
 ) -> RuleRead:
     """`position_types`, when given, replaces the rule's links as a whole; left out,
     the links stay. A position type named twice is 400."""
-    rule, created = await logic.write_rule(conn, code, data)
-    await conn.commit()
+    rule, created = await logic.write_rule(conn, code, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_rule(conn, rule)
@@ -100,8 +101,8 @@ async def write_rule(
     "/{code}",
     summary="Delete a rule",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[RULE_WRITE],
+    dependencies=[RULE_WRITE, NOTE],
 )
-async def delete_rule(conn: ConnDep, code: str) -> None:
-    await logic.delete_rule(conn, code)
-    await conn.commit()
+async def delete_rule(conn: ConnDep, op: OperationDep, code: str) -> None:
+    await logic.delete_rule(conn, code, op)
+    await commit(conn, op)

@@ -11,6 +11,7 @@ from cadre.logic.body import (
     read_body,
     write_body,
 )
+from cadre.logic.operation import Operation
 from cadre.logic.territory import (
     delete_territory,
     get_territory_by_key,
@@ -36,16 +37,16 @@ def body(label: str, territory: str = "de", **kwargs: object) -> BodyWrite:
 
 
 @pytest_asyncio.fixture
-async def places(conn: AsyncConnection) -> None:
+async def places(conn: AsyncConnection, op: Operation) -> None:
     for code in ("de", "fr"):
         data = TerritoryWrite(code=code, label=code, level=Level.national)
-        await write_territory(conn, "rigour", code, data)
+        await write_territory(conn, "rigour", code, data, op)
     for code in ("central_bank", "legislature"):
-        await write_body_type(conn, code, BodyTypeWrite(label=code))
+        await write_body_type(conn, code, BodyTypeWrite(label=code), op)
 
 
 @pytest_asyncio.fixture
-async def bodies(conn: AsyncConnection, places: None) -> None:
+async def bodies(conn: AsyncConnection, places: None, op: Operation) -> None:
     for key, data in [
         ("Q1", body("Bundestag", body_type_code="legislature")),
         (
@@ -60,17 +61,19 @@ async def bodies(conn: AsyncConnection, places: None) -> None:
         ("Q4", body("Banque de France", "fr", body_type_code="central_bank")),
         ("Q5", body("Unaligned", "fr")),
     ]:
-        await write_body(conn, "wikidata", key, data)
+        await write_body(conn, "wikidata", key, data, op)
 
 
 @pytest.mark.asyncio
 async def test_write_creates_then_updates_by_key(
-    conn: AsyncConnection, places: None
+    conn: AsyncConnection,
+    places: None,
+    op: Operation,
 ) -> None:
     de = await get_territory_by_key(conn, "rigour", "de")
     fr = await get_territory_by_key(conn, "rigour", "fr")
     created, is_new = await write_body(
-        conn, "wikidata", "Q1", body("Bundesbank", body_type_code="central_bank")
+        conn, "wikidata", "Q1", body("Bundesbank", body_type_code="central_bank"), op
     )
     assert is_new
     assert created.territory_id == de.id
@@ -86,6 +89,7 @@ async def test_write_creates_then_updates_by_key(
         "ep",
         str(created.id),
         body("Deutsche Bundesbank", seat=ref("rigour", "fr"), expected_size=6),
+        op,
     )
     assert not is_new and updated.id == created.id
     assert updated.label == "Deutsche Bundesbank"
@@ -107,38 +111,51 @@ async def test_write_creates_then_updates_by_key(
 )
 @pytest.mark.asyncio
 async def test_unknown_references_are_not_found(
-    conn: AsyncConnection, places: None, data: BodyWrite, loc: tuple[str, ...]
+    conn: AsyncConnection,
+    places: None,
+    data: BodyWrite,
+    loc: tuple[str, ...],
+    op: Operation,
 ) -> None:
     with pytest.raises(NotFound) as exc:
-        await write_body(conn, "wikidata", "Q1", data)
+        await write_body(conn, "wikidata", "Q1", data, op)
     assert exc.value.loc == loc
 
 
 @pytest.mark.parametrize("parent", ["Q1", "Q2"], ids=["itself", "its child"])
 @pytest.mark.asyncio
 async def test_body_cannot_be_its_own_ancestor(
-    conn: AsyncConnection, bodies: None, parent: str
+    conn: AsyncConnection,
+    bodies: None,
+    parent: str,
+    op: Operation,
 ) -> None:
     with pytest.raises(InvalidWrite) as exc:
         await write_body(
-            conn, "wikidata", "Q1", body("Bundestag", parent=ref("wikidata", parent))
+            conn,
+            "wikidata",
+            "Q1",
+            body("Bundestag", parent=ref("wikidata", parent)),
+            op,
         )
     assert exc.value.loc == ("body", "parent")
 
 
 @pytest.mark.asyncio
 async def test_delete_waits_for_child_bodies(
-    conn: AsyncConnection, bodies: None
+    conn: AsyncConnection,
+    bodies: None,
+    op: Operation,
 ) -> None:
     parent = await get_body_by_key(conn, "wikidata", "Q1")
     child = await get_body_by_key(conn, "wikidata", "Q2")
     with pytest.raises(InvalidWrite):
-        await delete_body(conn, parent.id)
+        await delete_body(conn, parent.id, op)
     fr = await get_territory_by_key(conn, "rigour", "fr")
     with pytest.raises(InvalidWrite):
-        await delete_territory(conn, fr.id)
-    await delete_body(conn, child.id)
-    await delete_body(conn, parent.id)
+        await delete_territory(conn, fr.id, op)
+    await delete_body(conn, child.id, op)
+    await delete_body(conn, parent.id, op)
     with pytest.raises(NotFound):
         await get_body_by_key(conn, "wikidata", "Q1")
 
@@ -197,15 +214,16 @@ async def test_label_is_picked_from_names_only_when_missing(
     label: str | None,
     names: list[tuple[str, str]],
     picked: str | None,
+    op: Operation,
 ) -> None:
     facts = {"name": [FactWrite(value=v, lang=lang) for v, lang in names]}
     data = BodyWrite(label=label, territory=ref("rigour", "de"), facts=facts)
     if picked is None:
         with pytest.raises(InvalidWrite) as exc:
-            await write_body(conn, "wikidata", "Q9", data, account)
+            await write_body(conn, "wikidata", "Q9", data, op)
         assert exc.value.loc == ("body", "label")
         return
-    written, _ = await write_body(conn, "wikidata", "Q9", data, account)
+    written, _ = await write_body(conn, "wikidata", "Q9", data, op)
     assert written.label == picked
-    kept, _ = await write_body(conn, "wikidata", "Q9", BodyWrite(), account)
+    kept, _ = await write_body(conn, "wikidata", "Q9", BodyWrite(), op)
     assert kept.label == picked

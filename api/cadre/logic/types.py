@@ -4,6 +4,7 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic import coded
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import (
     index_body_type,
     index_position_type,
@@ -39,12 +40,12 @@ async def list_body_types(
 
 
 async def write_body_type(
-    conn: AsyncConnection, code: str, data: BodyTypeWrite
+    conn: AsyncConnection, code: str, data: BodyTypeWrite, op: Operation
 ) -> tuple[BodyType, bool]:
     """Create a body type or change the fields the write gives."""
     creating = not await coded.exists(conn, body_type_table, code)
     columns = data.given(creating)
-    row, created = await coded.upsert(conn, body_type_table, code, columns)
+    row, created = await coded.upsert(conn, body_type_table, code, columns, op)
     await index_body_type(conn, code)
     await bump_world(conn)
     return BodyType(**row), created
@@ -58,9 +59,9 @@ async def reconcile_body_types(
     return [BodyTypeHit(**row, score=scores[row["code"]]) for row in rows], total
 
 
-async def delete_body_type(conn: AsyncConnection, code: str) -> None:
+async def delete_body_type(conn: AsyncConnection, code: str, op: Operation) -> None:
     """Delete a body type, unless position types or bodies still use it."""
-    await coded.remove(conn, body_type_table, code)
+    await coded.remove(conn, body_type_table, code, op)
     await bump_world(conn)
 
 
@@ -99,13 +100,13 @@ async def list_position_types(
 
 
 async def write_position_type(
-    conn: AsyncConnection, code: str, data: PositionTypeWrite
+    conn: AsyncConnection, code: str, data: PositionTypeWrite, op: Operation
 ) -> tuple[PositionType, bool]:
     """Create a position type or change the fields the write gives."""
     creating = not await coded.exists(conn, position_type_table, code)
     columns = data.given(creating)
     await coded.check_codes(conn, columns, {"body_type_code": body_type_table})
-    row, created = await coded.upsert(conn, position_type_table, code, columns)
+    row, created = await coded.upsert(conn, position_type_table, code, columns, op)
     await index_position_type(conn, code)
     await bump_world(conn)
     return PositionType(**row), created
@@ -120,7 +121,7 @@ async def reconcile_position_types(
     return hits, total
 
 
-async def delete_position_type(conn: AsyncConnection, code: str) -> None:
+async def delete_position_type(conn: AsyncConnection, code: str, op: Operation) -> None:
     """Delete a position type, unless a rule still links it."""
-    await coded.remove(conn, position_type_table, code)
+    await coded.remove(conn, position_type_table, code, op)
     await bump_world(conn)

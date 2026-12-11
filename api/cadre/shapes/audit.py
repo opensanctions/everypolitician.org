@@ -39,7 +39,10 @@ class EventRead(BaseModel):
 
     id: int
     account_id: int
-    action: str = Field(examples=["PATCH /api/1/persons/r/{namespace}/{key}"])
+    action: str = Field(
+        description="The route: its method and its path within the API version.",
+        examples=["PATCH /persons/r/{namespace}/{key}"],
+    )
     note: str | None
     body: Any = Field(description="The request body as sent; null when it had none.")
     moved: list[MovedRecord]

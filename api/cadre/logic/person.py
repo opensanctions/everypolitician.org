@@ -11,6 +11,7 @@ from cadre.exc import Conflict, InvalidWrite
 from cadre.logic import dates
 from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_person, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
@@ -26,7 +27,6 @@ from cadre.logic.text import pick_label
 from cadre.model import (
     DECIDED,
     REMOVED,
-    Account,
     Person,
     PersonStatus,
     person_table,
@@ -64,7 +64,7 @@ async def write_person(
     namespace: str,
     key: str,
     data: PersonWrite,
-    account: Account | None = None,
+    op: Operation,
 ) -> tuple[Person, bool]:
     """Create or update the person holding a record; returns it and whether created.
 
@@ -73,7 +73,13 @@ async def write_person(
     takes no writes.
     """
     existing_id, merged = await resolve_target(
-        conn, person_table, namespace, key, data.same_as, check_before=check_undecided
+        conn,
+        person_table,
+        namespace,
+        key,
+        data.same_as,
+        op,
+        check_before=check_undecided,
     )
     stored = None if existing_id is None else await get_person(conn, existing_id)
     if stored is not None and stored.status == PersonStatus.suppressed:
@@ -89,7 +95,7 @@ async def write_person(
         key,
         data.same_as,
         data.facts,
-        account,
+        op,
         pick=pick_person_columns,
     )
     person = Person(**row)
@@ -154,7 +160,7 @@ async def repick_persons(conn: AsyncConnection) -> None:
         after = ids[-1]
 
 
-async def delete_person(conn: AsyncConnection, person_id: int) -> None:
+async def delete_person(conn: AsyncConnection, person_id: int, op: Operation) -> None:
     """Delete a person and their records, unless something still refers to them.
 
     A restricted or suppressed person is refused: deleting frees their records, so
@@ -164,7 +170,7 @@ async def delete_person(conn: AsyncConnection, person_id: int) -> None:
     if decided is not None:
         msg = f"Person {person_id} is {decided[1]} and is not deleted"
         raise InvalidWrite(msg, loc=("path",))
-    await delete_resource(conn, person_table, person_id)
+    await delete_resource(conn, person_table, person_id, op)
 
 
 async def decided_person(
@@ -195,14 +201,16 @@ async def check_undecided(conn: AsyncConnection, ids: Sequence[int]) -> None:
         raise Conflict(f"Person {decided[0]} is {decided[1]} and is not merged")
 
 
-async def merge_persons(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Person:
+async def merge_persons(
+    conn: AsyncConnection, refs: Sequence[RecordRef], op: Operation
+) -> Person:
     """Merge the persons holding the records into one; returns the survivor.
 
     The survivor's columns are repicked from the facts the losers brought, and its
     tenures follow a death date that moved.
     """
     survivor = await merge_by_refs(
-        conn, person_table, refs, check_before=check_undecided
+        conn, person_table, refs, op, check_before=check_undecided
     )
     await repick(conn, person_table, [survivor], pick_person_columns)
     await repick_tenures(conn, await live_tenure_ids_of_person(conn, survivor))

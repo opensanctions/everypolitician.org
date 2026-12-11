@@ -6,7 +6,8 @@ a loser by id are repointed; each loser becomes a tombstone pointing at the surv
 The judgement that two resources are one is a job's or a person's; the rules each
 resource module passes in only keep apart what a rule says is distinct, checked before
 anything moves and again on the survivor, in the transaction that a refusal rolls
-back. Merges are logged, not yet audited.
+back. The operation behind a merge records the records it moved and the resources it
+tombstoned, for the call's audit event.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import NotFound
 from cadre.keys import NAMESPACE_EP, validate_record_key
 from cadre.logic.coded import drop_index_row, noun, referring_columns
+from cadre.logic.operation import Operation
 from cadre.logic.record import mark_changed, resolve_records, resolve_ref
 from cadre.logs import get_logger
 from cadre.model import record_table
@@ -51,6 +53,7 @@ async def resolve_target(
     namespace: str,
     key: str,
     same_as: Sequence[RecordRef],
+    op: Operation,
     *,
     check_before: CheckBefore | None = None,
     check_after: CheckAfter | None = None,
@@ -78,6 +81,7 @@ async def resolve_target(
         conn,
         table,
         ids,
+        op,
         check_before=check_before,
         check_after=check_after,
         never_filled=never_filled,
@@ -89,6 +93,7 @@ async def merge_by_refs(
     conn: AsyncConnection,
     table: Table,
     refs: Sequence[RecordRef],
+    op: Operation,
     *,
     check_before: CheckBefore | None = None,
     check_after: CheckAfter | None = None,
@@ -99,20 +104,24 @@ async def merge_by_refs(
     for i, ref in enumerate(refs):
         loc = ("body", "records", i)
         ids.append(await resolve_ref(conn, table.name, ref, loc))
-    return await merge_resources(
+    survivor = await merge_resources(
         conn,
         table,
         ids,
+        op,
         check_before=check_before,
         check_after=check_after,
         never_filled=never_filled,
     )
+    op.touch(table.name, survivor)
+    return survivor
 
 
 async def merge_resources(
     conn: AsyncConnection,
     table: Table,
     ids: Sequence[int],
+    op: Operation | None,
     *,
     check_before: CheckBefore | None = None,
     check_after: CheckAfter | None = None,
@@ -123,7 +132,7 @@ async def merge_resources(
     One id, or several naming one resource, is a no-op. A rule that keeps two of the
     resources distinct, or that the merged survivor would break, refuses the whole
     merge with `Conflict`. `never_filled` names the columns whose null is a value of
-    its own, which the loser never fills.
+    its own, which the loser never fills. Reprocessing merges without an operation.
     """
     distinct = sorted(set(ids))
     survivor, losers = distinct[0], distinct[1:]
@@ -132,7 +141,7 @@ async def merge_resources(
     if check_before is not None:
         await check_before(conn, distinct)
     for loser in losers:
-        await merge_into(conn, table, survivor, loser, never_filled)
+        await merge_into(conn, table, survivor, loser, never_filled, op)
     if check_after is not None:
         await check_after(conn, survivor)
     return survivor
@@ -144,6 +153,7 @@ async def merge_into(
     survivor: int,
     loser: int,
     never_filled: frozenset[str],
+    op: Operation | None,
 ) -> None:
     resource = table.name
     moved = (
@@ -155,15 +165,24 @@ async def merge_into(
         .values(resource_id=survivor)
         .returning(record_table.c.namespace, record_table.c.key)
     )
-    records = [f"{r.namespace}/{r.key}" for r in await conn.execute(moved)]
+    records = [(r.namespace, r.key) for r in await conn.execute(moved)]
     await fill_columns(conn, table, survivor, loser, never_filled)
     await repoint_references(conn, table, loser, survivor)
     tombstone = update(table).where(table.c.id == loser).values(merged_into_id=survivor)
     await conn.execute(tombstone)
     await drop_index_row(conn, resource, str(loser))
     await mark_changed(conn, table, [survivor])
+    if op is not None:
+        op.touch(resource, survivor)
+        op.touch(resource, loser)
+        for namespace, key in records:
+            op.move(namespace, key, loser, survivor)
     log.info(
-        "Merged", resource=resource, survivor=survivor, loser=loser, records=records
+        "Merged",
+        resource=resource,
+        survivor=survivor,
+        loser=loser,
+        records=[f"{namespace}/{key}" for namespace, key in records],
     )
 
 

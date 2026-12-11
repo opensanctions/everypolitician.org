@@ -22,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.operation import Operation
 from cadre.model import reconcile_table
 from cadre.shapes.common import WriteModel
 
@@ -80,6 +81,7 @@ async def upsert(
     table: Table,
     code: str,
     columns: dict[str, Any],
+    op: Operation,
     changed: bool = False,
 ) -> tuple[RowMapping, bool]:
     """Create or replace the row with a code; returns it and whether it was created.
@@ -87,6 +89,7 @@ async def upsert(
     `changed_at` moves when a column differs from what is stored, or when the caller
     says that something beyond the columns changed.
     """
+    op.touch(table.name, code)
     stmt = select(table).where(table.c.code == code)
     existing = (await conn.execute(stmt)).one_or_none()
     if existing is None:
@@ -137,9 +140,10 @@ def differs(row: Mapping[Any, Any], columns: dict[str, Any]) -> bool:
     return any(row[name] != value for name, value in columns.items())
 
 
-async def remove(conn: AsyncConnection, table: Table, code: str) -> None:
+async def remove(conn: AsyncConnection, table: Table, code: str, op: Operation) -> None:
     """Delete the row with a code, unless a row anywhere still refers to it."""
     await fetch(conn, table, code)
+    op.touch(table.name, code)
     await check_unreferenced(conn, table, code)
     await conn.execute(delete(table).where(table.c.code == code))
     await drop_index_row(conn, table.name, code)

@@ -158,11 +158,11 @@ async def anonymous_client(client_as: ClientFactory) -> AsyncClient:
 
 
 @pytest_asyncio.fixture
-async def seeded(conn: AsyncConnection) -> None:
+async def seeded(conn: AsyncConnection, op: Operation) -> None:
     """Two regimes, three rules and four position types, one of them linked twice."""
     eu = TerritoryWrite(code="eu", label="EU", level=Level.supranational)
-    await write_territory(conn, "rigour", "eu", eu)
-    await write_body_type(conn, "government", BodyTypeWrite(label="Government"))
+    await write_territory(conn, "rigour", "eu", eu, op)
+    await write_body_type(conn, "government", BodyTypeWrite(label="Government"), op)
     for code, body_type in [
         ("head_of_state", None),
         ("government.head", "government"),
@@ -172,10 +172,10 @@ async def seeded(conn: AsyncConnection) -> None:
         position_type = PositionTypeWrite(
             body_type_code=body_type, role=Role.head, label=code
         )
-        await write_position_type(conn, code, position_type)
+        await write_position_type(conn, code, position_type, op)
     issuer = RecordRef(namespace="rigour", key="eu")
     for code in ("A", "B"):
-        await write_regime(conn, code, RegimeWrite(label=code, issuer=issuer))
+        await write_regime(conn, code, RegimeWrite(label=code, issuer=issuer), op)
     for code, regime, types in [
         ("A-1", "A", ["head_of_state", "government.head"]),
         ("A-2", "A", ["government.head", "government.minister"]),
@@ -188,5 +188,5 @@ async def seeded(conn: AsyncConnection) -> None:
             scope=Scope.domestic,
             position_types=[RuleLink(type=t) for t in types],
         )
-        await write_rule(conn, code, data)
+        await write_rule(conn, code, data, op)
     await conn.commit()

@@ -2,10 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from cadre.api.params import LimitQuery, OffsetQuery
+from cadre.api.params import NOTE, LimitQuery, OffsetQuery, OperationDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import types as logic
+from cadre.logic.operation import commit
 from cadre.model import BodyType, PositionType
 from cadre.shapes.common import Page
 from cadre.shapes.reconcile import CodedReconcileQuery
@@ -59,10 +60,10 @@ async def get_body_type(conn: ConnDep, code: str) -> BodyType:
     dependencies=[BODY_TYPE_WRITE],
 )
 async def write_body_type(
-    conn: ConnDep, code: str, data: BodyTypeWrite, response: Response
+    conn: ConnDep, op: OperationDep, code: str, data: BodyTypeWrite, response: Response
 ) -> BodyType:
-    body_type, created = await logic.write_body_type(conn, code, data)
-    await conn.commit()
+    body_type, created = await logic.write_body_type(conn, code, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return body_type
@@ -72,11 +73,11 @@ async def write_body_type(
     "/{code}",
     summary="Delete a body type",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[BODY_TYPE_WRITE],
+    dependencies=[BODY_TYPE_WRITE, NOTE],
 )
-async def delete_body_type(conn: ConnDep, code: str) -> None:
-    await logic.delete_body_type(conn, code)
-    await conn.commit()
+async def delete_body_type(conn: ConnDep, op: OperationDep, code: str) -> None:
+    await logic.delete_body_type(conn, code, op)
+    await commit(conn, op)
 
 
 @position_type_router.get(
@@ -125,10 +126,14 @@ async def get_position_type(conn: ConnDep, code: str) -> PositionType:
     dependencies=[POSITION_TYPE_WRITE],
 )
 async def write_position_type(
-    conn: ConnDep, code: str, data: PositionTypeWrite, response: Response
+    conn: ConnDep,
+    op: OperationDep,
+    code: str,
+    data: PositionTypeWrite,
+    response: Response,
 ) -> PositionType:
-    position_type, created = await logic.write_position_type(conn, code, data)
-    await conn.commit()
+    position_type, created = await logic.write_position_type(conn, code, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return position_type
@@ -138,8 +143,8 @@ async def write_position_type(
     "/{code}",
     summary="Delete a position type",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[POSITION_TYPE_WRITE],
+    dependencies=[POSITION_TYPE_WRITE, NOTE],
 )
-async def delete_position_type(conn: ConnDep, code: str) -> None:
-    await logic.delete_position_type(conn, code)
-    await conn.commit()
+async def delete_position_type(conn: ConnDep, op: OperationDep, code: str) -> None:
+    await logic.delete_position_type(conn, code, op)
+    await commit(conn, op)

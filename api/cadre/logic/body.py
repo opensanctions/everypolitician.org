@@ -11,6 +11,7 @@ from cadre.exc import Conflict, InvalidWrite
 from cadre.logic import coded
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_body, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
@@ -23,7 +24,7 @@ from cadre.logic.record import (
 )
 from cadre.logic.territory import expand_territories
 from cadre.logic.text import pick_label
-from cadre.model import Account, Body, body_table, body_type_table, territory_table
+from cadre.model import Body, body_table, body_type_table, territory_table
 from cadre.shapes.body import BodyDetail, BodyHit, BodyRead, BodyWrite
 from cadre.shapes.common import RecordRef
 from cadre.shapes.reconcile import ReconcileQuery
@@ -67,14 +68,14 @@ async def write_body(
     namespace: str,
     key: str,
     data: BodyWrite,
-    account: Account | None = None,
+    op: Operation,
 ) -> tuple[Body, bool]:
     """Create or update the body holding a record; returns it and whether created.
 
     Only the fields the write gives are changed.
     """
     existing_id, _ = await resolve_target(
-        conn, body_table, namespace, key, data.same_as, check_before=check_merge
+        conn, body_table, namespace, key, data.same_as, op, check_before=check_merge
     )
     columns = data.given(creating=existing_id is None)
     refs = {
@@ -95,7 +96,7 @@ async def write_body(
         key,
         data.same_as,
         data.facts,
-        account,
+        op,
         pick=pick_body_columns,
     )
     await index_body(conn, row["id"])
@@ -141,14 +142,16 @@ async def read_body(conn: AsyncConnection, body: Body) -> BodyDetail:
     return BodyDetail(**read.model_dump(), facts=facts)
 
 
-async def delete_body(conn: AsyncConnection, body_id: int) -> None:
+async def delete_body(conn: AsyncConnection, body_id: int, op: Operation) -> None:
     """Delete a body and its records, unless something still refers to it."""
-    await delete_resource(conn, body_table, body_id)
+    await delete_resource(conn, body_table, body_id, op)
 
 
-async def merge_bodies(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Body:
+async def merge_bodies(
+    conn: AsyncConnection, refs: Sequence[RecordRef], op: Operation
+) -> Body:
     """Merge the bodies holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, body_table, refs, check_before=check_merge)
+    survivor = await merge_by_refs(conn, body_table, refs, op, check_before=check_merge)
     await index_body(conn, survivor)
     return Body(**await get_resource(conn, body_table, survivor))
 

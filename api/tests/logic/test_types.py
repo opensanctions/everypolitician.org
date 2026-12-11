@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.body import write_body
+from cadre.logic.operation import Operation
 from cadre.logic.position import write_position
 from cadre.logic.types import (
     delete_body_type,
@@ -26,15 +27,17 @@ MINISTER = "government.minister"
 
 
 @pytest.mark.asyncio
-async def test_write_creates_then_changes_given_fields(conn: AsyncConnection) -> None:
+async def test_write_creates_then_changes_given_fields(
+    conn: AsyncConnection, op: Operation
+) -> None:
     full = BodyTypeWrite(
         label="Central bank", topics=["gov.financial"], examples=["Bundesbank"]
     )
-    first, created = await write_body_type(conn, "central_bank", full)
+    first, created = await write_body_type(conn, "central_bank", full, op)
     assert created
     assert first.topics == ["gov.financial"]
     second, created = await write_body_type(
-        conn, "central_bank", BodyTypeWrite(description="Issues money")
+        conn, "central_bank", BodyTypeWrite(description="Issues money"), op
     )
     assert not created
     assert second.label == "Central bank" and second.topics == ["gov.financial"]
@@ -47,16 +50,17 @@ async def test_write_creates_then_changes_given_fields(conn: AsyncConnection) ->
 @pytest.mark.asyncio
 async def test_changed_at_moves_only_when_a_value_changes(
     conn: AsyncConnection,
+    op: Operation,
 ) -> None:
     data = BodyTypeWrite(label="Court", topics=["gov.judicial"])
-    first, _ = await write_body_type(conn, "court", data)
+    first, _ = await write_body_type(conn, "court", data, op)
     await conn.commit()
-    same, _ = await write_body_type(conn, "court", data)
+    same, _ = await write_body_type(conn, "court", data, op)
     await conn.commit()
     assert same.updated_at > first.updated_at
     assert same.changed_at == first.changed_at
     data.topics = []
-    emptied, _ = await write_body_type(conn, "court", data)
+    emptied, _ = await write_body_type(conn, "court", data, op)
     assert emptied.changed_at > same.changed_at
 
 
@@ -73,26 +77,30 @@ def test_topics_must_be_ftm_topics(topics: list[str]) -> None:
 
 
 @pytest.mark.asyncio
-async def test_position_type_needs_a_known_body_type(conn: AsyncConnection) -> None:
+async def test_position_type_needs_a_known_body_type(
+    conn: AsyncConnection, op: Operation
+) -> None:
     data = PositionTypeWrite(body_type_code="court", role=Role.member, label="Judge")
     with pytest.raises(NotFound) as exc:
-        await write_position_type(conn, "court.judge", data)
+        await write_position_type(conn, "court.judge", data, op)
     assert exc.value.loc == ("body", "body_type_code")
-    await write_body_type(conn, "court", BodyTypeWrite(label="Court"))
-    position_type, created = await write_position_type(conn, "court.judge", data)
+    await write_body_type(conn, "court", BodyTypeWrite(label="Court"), op)
+    position_type, created = await write_position_type(conn, "court.judge", data, op)
     assert created and position_type.body_type_code == "court"
 
 
 @pytest.mark.asyncio
-async def test_unknown_codes_are_not_found(conn: AsyncConnection) -> None:
+async def test_unknown_codes_are_not_found(
+    conn: AsyncConnection, op: Operation
+) -> None:
     with pytest.raises(NotFound):
         await get_body_type(conn, "nothing")
     with pytest.raises(NotFound):
         await get_position_type(conn, "nothing")
     with pytest.raises(NotFound):
-        await delete_body_type(conn, "nothing")
+        await delete_body_type(conn, "nothing", op)
     with pytest.raises(NotFound):
-        await delete_position_type(conn, "nothing")
+        await delete_position_type(conn, "nothing", op)
 
 
 @pytest.mark.asyncio
@@ -100,28 +108,32 @@ async def test_delete_is_refused_while_referenced(
     conn: AsyncConnection,
     seeded: None,
     account: Account,
+    op: Operation,
 ) -> None:
     with pytest.raises(InvalidWrite):
-        await delete_body_type(conn, "government")
+        await delete_body_type(conn, "government", op)
     with pytest.raises(InvalidWrite):
-        await delete_position_type(conn, "government.head")
-    await delete_position_type(conn, "government.junior")
+        await delete_position_type(conn, "government.head", op)
+    await delete_position_type(conn, "government.junior", op)
     assert (await list_position_types(conn, 10, 0))[1] == 3
-    await write_body_type(conn, "court", BodyTypeWrite(label="Court"))
+    await write_body_type(conn, "court", BodyTypeWrite(label="Court"), op)
     territory = RecordRef(namespace="rigour", key="eu")
     court = BodyWrite(label="CJEU", body_type_code="court", territory=territory)
-    await write_body(conn, "wikidata", "Q4951", court)
+    await write_body(conn, "wikidata", "Q4951", court, op)
     with pytest.raises(InvalidWrite):
-        await delete_body_type(conn, "court")
+        await delete_body_type(conn, "court", op)
     president = PositionWrite(
         label="President", territory=territory, position_type_code="government.junior"
     )
     await write_position_type(
-        conn, "government.junior", PositionTypeWrite(role=Role.junior, label="Junior")
+        conn,
+        "government.junior",
+        PositionTypeWrite(role=Role.junior, label="Junior"),
+        op,
     )
-    await write_position(conn, "wikidata", "Q1", president, account)
+    await write_position(conn, "wikidata", "Q1", president, op)
     with pytest.raises(InvalidWrite):
-        await delete_position_type(conn, "government.junior")
+        await delete_position_type(conn, "government.junior", op)
 
 
 @pytest.mark.parametrize(

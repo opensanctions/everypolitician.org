@@ -18,6 +18,7 @@ from cadre.logic.exposure import (
     tenure_retention,
     tenure_windows,
 )
+from cadre.logic.operation import Operation
 from cadre.logic.person import get_person_by_key, write_person
 from cadre.logic.position import get_position_by_key, write_position
 from cadre.logic.regime import write_rule
@@ -440,12 +441,14 @@ def ref(namespace: str, key: str) -> RecordRef:
 
 @pytest.mark.asyncio
 async def test_rules_for_position_follow_the_links_and_the_territory(
-    conn: AsyncConnection, seeded: None
+    conn: AsyncConnection,
+    seeded: None,
+    op: Operation,
 ) -> None:
     de = TerritoryWrite(code="de", label="Germany", level=Level.national)
-    await write_territory(conn, "rigour", "de", de)
+    await write_territory(conn, "rigour", "de", de, op)
     us = TerritoryWrite(code="us", label="United States", level=Level.national)
-    await write_territory(conn, "rigour", "us", us)
+    await write_territory(conn, "rigour", "us", us, op)
     de_id = (await get_territory_by_key(conn, "rigour", "de")).id
     us_id = (await get_territory_by_key(conn, "rigour", "us")).id
 
@@ -466,23 +469,29 @@ async def test_rules_for_position_follow_the_links_and_the_territory(
         scope=Scope.foreign,
         position_types=[RuleLink(type="government.minister")],
     )
-    await write_rule(conn, "B-2", abroad)
+    await write_rule(conn, "B-2", abroad, op)
     assert await codes("government.minister", us_id) == ["B-2"]
     assert await codes("government.minister", de_id) == ["A-2", "B-1"]
 
 
 @pytest.mark.asyncio
 async def test_person_exposure_reads_live_tenures_and_their_positions(
-    conn: AsyncConnection, seeded: None, account: Account
+    conn: AsyncConnection,
+    seeded: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     de = TerritoryWrite(code="de", label="Germany", level=Level.national)
-    await write_territory(conn, "rigour", "de", de)
+    await write_territory(conn, "rigour", "de", de, op)
     germany = ref("rigour", "de")
     await write_body_type(
-        conn, "government", BodyTypeWrite(label="Government", topics=["gov.executive"])
+        conn,
+        "government",
+        BodyTypeWrite(label="Government", topics=["gov.executive"]),
+        op,
     )
     await write_position_type(
-        conn, "government.head", PositionTypeWrite(topics=["gov.head"])
+        conn, "government.head", PositionTypeWrite(topics=["gov.head"]), op
     )
     kept = RuleWrite(
         regime_code="A",
@@ -493,13 +502,13 @@ async def test_person_exposure_reads_live_tenures_and_their_positions(
         max_retention=10,
         position_types=[RuleLink(type="government.head")],
     )
-    await write_rule(conn, "A-3", kept)
+    await write_rule(conn, "A-3", kept, op)
     await write_body(
         conn,
         "wikidata",
         "Q5",
         BodyWrite(label="Cabinet", territory=germany, body_type_code="government"),
-        account,
+        op,
     )
     positions = [
         (
@@ -522,9 +531,9 @@ async def test_person_exposure_reads_live_tenures_and_their_positions(
         ("Q3", PositionWrite(label="Cabinet member", body=ref("wikidata", "Q5"))),
     ]
     for key, data in positions:
-        await write_position(conn, "wikidata", key, data, account)
+        await write_position(conn, "wikidata", key, data, op)
     person = PersonWrite(label="Olaf", facts={"birthDate": [FactWrite(value="1970")]})
-    await write_person(conn, "wikidata", "Q10", person, account)
+    await write_person(conn, "wikidata", "Q10", person, op)
     tenures = [
         ("T1", "Q1", {"endDate": [FactWrite(value="2020-05-03")]}),
         ("T2", "Q2", {}),
@@ -536,7 +545,7 @@ async def test_person_exposure_reads_live_tenures_and_their_positions(
             position=ref("wikidata", position),
             facts=facts,
         )
-        await write_tenure(conn, "test", key, held, account)
+        await write_tenure(conn, "test", key, held, op)
 
     cabinet = await get_position_by_key(conn, "wikidata", "Q3")
     unaligned = await position_exposure(conn, cabinet)

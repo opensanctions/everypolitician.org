@@ -3,12 +3,18 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
-from cadre.auth import AccountDep
+from cadre.api.params import (
+    MERGE_DESCRIPTION,
+    NOTE,
+    LimitQuery,
+    OffsetQuery,
+    OperationDep,
+)
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import exposure
 from cadre.logic import position as logic
+from cadre.logic.operation import commit
 from cadre.model import PositionSuccessor, position_table
 from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.exposure import PositionExposure
@@ -74,9 +80,11 @@ async def position_exposure(conn: ConnDep, position_id: int) -> PositionExposure
     description=MERGE_DESCRIPTION,
     dependencies=[POSITION_WRITE],
 )
-async def merge_positions(conn: ConnDep, data: MergeWrite) -> PositionDetail:
-    position = await logic.merge_positions(conn, data.records)
-    await conn.commit()
+async def merge_positions(
+    conn: ConnDep, op: OperationDep, data: MergeWrite
+) -> PositionDetail:
+    position = await logic.merge_positions(conn, data.records, op)
+    await commit(conn, op)
     return await logic.read_position(conn, position)
 
 
@@ -124,10 +132,10 @@ async def write_position(
     key: str,
     data: PositionWrite,
     response: Response,
-    account: AccountDep,
+    op: OperationDep,
 ) -> PositionDetail:
-    position, created = await logic.write_position(conn, namespace, key, data, account)
-    await conn.commit()
+    position, created = await logic.write_position(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_position(conn, position)
@@ -137,23 +145,25 @@ async def write_position(
     "/{position_id}",
     summary="Delete a position by id",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[POSITION_WRITE],
+    dependencies=[POSITION_WRITE, NOTE],
 )
-async def delete_position(conn: ConnDep, position_id: int) -> None:
-    await logic.delete_position(conn, position_id)
-    await conn.commit()
+async def delete_position(conn: ConnDep, op: OperationDep, position_id: int) -> None:
+    await logic.delete_position(conn, position_id, op)
+    await commit(conn, op)
 
 
 @router.delete(
     "/r/{namespace}/{key}",
     summary="Delete a position by record key",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[POSITION_WRITE],
+    dependencies=[POSITION_WRITE, NOTE],
 )
-async def delete_position_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+async def delete_position_by_key(
+    conn: ConnDep, op: OperationDep, namespace: str, key: str
+) -> None:
     position = await logic.get_position_by_key(conn, namespace, key)
-    await logic.delete_position(conn, position.id)
-    await conn.commit()
+    await logic.delete_position(conn, position.id, op)
+    await commit(conn, op)
 
 
 @router.get(
@@ -205,13 +215,18 @@ async def list_predecessors_by_key(
     dependencies=[POSITION_WRITE],
 )
 async def write_successor(
-    conn: ConnDep, namespace: str, key: str, data: SuccessorWrite, response: Response
+    conn: ConnDep,
+    op: OperationDep,
+    namespace: str,
+    key: str,
+    data: SuccessorWrite,
+    response: Response,
 ) -> PositionSuccessor:
     """Upsert the link on its pair: 201 when it is new, 200 otherwise, changing only
     the fields given. A position is never its own successor, and the link moves
     `changed_at` on both positions."""
-    link, created = await logic.write_successor(conn, namespace, key, data)
-    await conn.commit()
+    link, created = await logic.write_successor(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return link
@@ -221,13 +236,15 @@ async def write_successor(
     "/{position_id}/successors/{successor_id}",
     summary="Unlink a position from its successor",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[POSITION_WRITE],
+    dependencies=[POSITION_WRITE, NOTE],
 )
-async def delete_successor(conn: ConnDep, position_id: int, successor_id: int) -> None:
+async def delete_successor(
+    conn: ConnDep, op: OperationDep, position_id: int, successor_id: int
+) -> None:
     """Remove the link; 404 when there is none. A position is not deleted while a
     link names it at either end."""
-    await logic.delete_successor(conn, position_id, successor_id)
-    await conn.commit()
+    await logic.delete_successor(conn, position_id, successor_id, op)
+    await commit(conn, op)
 
 
 add_fact_routes(router, position_table)

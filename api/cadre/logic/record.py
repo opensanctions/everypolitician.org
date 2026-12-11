@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import Conflict, InvalidWrite, Loc, Merged, NotFound
 from cadre.keys import NAMESPACE_EP
 from cadre.logic.coded import check_unreferenced, differs, drop_index_row, noun
+from cadre.logic.operation import Operation
 from cadre.model import Record, record_table, tenure_table
 from cadre.shapes.common import RecordRef
 
@@ -301,7 +302,7 @@ async def check_unnamed(conn: AsyncConnection, table: Table, resource_id: int) -
 
 
 async def delete_resource(
-    conn: AsyncConnection, table: Table, resource_id: int
+    conn: AsyncConnection, table: Table, resource_id: int, op: Operation
 ) -> None:
     """Delete a resource and its records, unless a row anywhere still refers to it.
 
@@ -318,6 +319,7 @@ async def delete_resource(
     )
     await conn.execute(delete(table).where(table.c.id == resource_id))
     await drop_index_row(conn, table.name, str(resource_id))
+    op.touch(table.name, resource_id)
 
 
 async def mark_changed(

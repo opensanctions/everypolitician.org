@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from cadre.exc import InvalidWrite
+from cadre.shapes.audit import AuditWrite
 from cadre.shapes.fact import FactsWrite
 
 
@@ -40,13 +41,16 @@ class WriteModel(BaseModel):
     # Fields the logic applies itself rather than storing as a column.
     APPLIED: ClassVar[frozenset[str]] = frozenset({"same_as"})
 
+    audit: AuditWrite | None = None
+
     def given(self, creating: bool) -> dict[str, Any]:
         """Return the fields this write sets, by name, with enums as their values."""
         fields = type(self).model_fields
         names = fields.keys() if creating else self.model_fields_set
         values: dict[str, Any] = {}
         for name in names:
-            if name in self.APPLIED:
+            # The audit block is the write's operation's, never a column.
+            if name in self.APPLIED or name == "audit":
                 continue
             value = getattr(self, name)
             if value is None:
@@ -94,6 +98,7 @@ class MergeWrite(BaseModel):
     """
 
     records: list[RecordRef] = Field(min_length=2)
+    audit: AuditWrite | None = None
 
 
 class Page[T](BaseModel):

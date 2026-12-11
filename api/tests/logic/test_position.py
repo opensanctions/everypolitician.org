@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from cadre.exc import CadreError, InvalidWrite, NotFound
 from cadre.logic.body import get_body_by_key, write_body
 from cadre.logic.fact import facts_of
+from cadre.logic.operation import Operation
 from cadre.logic.position import (
     delete_position,
     delete_successor,
@@ -41,28 +42,32 @@ def position(label: str, territory: str = "de", **kwargs: object) -> PositionWri
 
 
 @pytest_asyncio.fixture
-async def places(conn: AsyncConnection) -> None:
+async def places(conn: AsyncConnection, op: Operation) -> None:
     for code in ("de", "fr"):
         data = TerritoryWrite(code=code, label=code, level=Level.national)
-        await write_territory(conn, "rigour", code, data)
+        await write_territory(conn, "rigour", code, data, op)
     bavaria = TerritoryWrite(
         code="de-by", label="Bavaria", level=Level.regional, parent=ref("rigour", "de")
     )
-    await write_territory(conn, "rigour", "de-by", bavaria)
+    await write_territory(conn, "rigour", "de-by", bavaria, op)
     munich = TerritoryWrite(
         label="Munich", level=Level.municipal, parent=ref("rigour", "de-by")
     )
-    await write_territory(conn, "geonames", "2867714", munich)
-    await write_body_type(conn, "government", BodyTypeWrite(label="Government"))
+    await write_territory(conn, "geonames", "2867714", munich, op)
+    await write_body_type(conn, "government", BodyTypeWrite(label="Government"), op)
     for code in ("government.minister", "government.head"):
         position_type = PositionTypeWrite(role=Role.member, label=code)
-        await write_position_type(conn, code, position_type)
+        await write_position_type(conn, code, position_type, op)
     government = BodyWrite(label="Bundesregierung", territory=ref("rigour", "de"))
-    await write_body(conn, "wikidata", "Q154353", government)
+    await write_body(conn, "wikidata", "Q154353", government, op)
 
 
 @pytest_asyncio.fixture
-async def positions(conn: AsyncConnection, places: None, account: Account) -> None:
+async def positions(
+    conn: AsyncConnection,
+    places: None,
+    op: Operation,
+) -> None:
     for key, data in [
         (
             "Q1",
@@ -83,7 +88,7 @@ async def positions(conn: AsyncConnection, places: None, account: Account) -> No
         ("Q3", position("Mayor of Munich")),
         ("Q4", position("Prime Minister", "fr", position_type_code="government.head")),
     ]:
-        await write_position(conn, "wikidata", key, data, account)
+        await write_position(conn, "wikidata", key, data, op)
 
 
 @pytest.mark.asyncio
@@ -91,6 +96,7 @@ async def test_write_creates_then_updates_by_key(
     conn: AsyncConnection,
     places: None,
     account: Account,
+    op: Operation,
 ) -> None:
     de = await get_territory_by_key(conn, "rigour", "de")
     government = await get_body_by_key(conn, "wikidata", "Q154353")
@@ -99,7 +105,7 @@ async def test_write_creates_then_updates_by_key(
         "wikidata",
         "Q1",
         position("Chancellor", body=ref("wikidata", "Q154353"), expected_size=1),
-        account,
+        op,
     )
     assert is_new
     assert created.territory_id == de.id and created.body_id == government.id
@@ -119,18 +125,15 @@ async def test_alignment_survives_a_partial_write(
     conn: AsyncConnection,
     places: None,
     account: Account,
+    op: Operation,
 ) -> None:
-    await write_position(conn, "wikidata", "Q1", position("Chancellor"), account)
+    await write_position(conn, "wikidata", "Q1", position("Chancellor"), op)
     aligned, _ = await write_position(
-        conn,
-        "wikidata",
-        "Q1",
-        PositionWrite(position_type_code="government.head"),
-        account,
+        conn, "wikidata", "Q1", PositionWrite(position_type_code="government.head"), op
     )
     assert aligned.label == "Chancellor"
     relabeled, _ = await write_position(
-        conn, "wikidata", "Q1", position("Federal Chancellor"), account
+        conn, "wikidata", "Q1", position("Federal Chancellor"), op
     )
     assert relabeled.position_type_code == "government.head"
     assert relabeled.label == "Federal Chancellor"
@@ -152,18 +155,21 @@ async def test_unknown_references_are_not_found(
     data: PositionWrite,
     loc: tuple[str, ...],
     account: Account,
+    op: Operation,
 ) -> None:
     with pytest.raises(NotFound) as exc:
-        await write_position(conn, "wikidata", "Q1", data, account)
+        await write_position(conn, "wikidata", "Q1", data, op)
     assert exc.value.loc == loc
 
 
 @pytest.mark.asyncio
 async def test_delete_removes_the_position(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
     chancellor = await get_position_by_key(conn, "wikidata", "Q1")
-    await delete_position(conn, chancellor.id)
+    await delete_position(conn, chancellor.id, op)
     with pytest.raises(NotFound):
         await get_position_by_key(conn, "wikidata", "Q1")
     assert (await list_positions(conn, 10, 0))[1] == 3
@@ -226,27 +232,33 @@ def successor(key: str, **kwargs: object) -> SuccessorWrite:
 
 @pytest.mark.asyncio
 async def test_successor_write_upserts_on_the_pair(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
     created, is_new = await write_successor(
-        conn, "wikidata", "Q1", successor("Q2", note="split")
+        conn, "wikidata", "Q1", successor("Q2", note="split"), op
     )
     assert is_new
     assert created.predecessor_id == await position_id(conn, "Q1")
     assert created.successor_id == await position_id(conn, "Q2")
     sourced, is_new = await write_successor(
-        conn, "wikidata", "Q1", successor("Q2", source_url="https://example.org")
+        conn, "wikidata", "Q1", successor("Q2", source_url="https://example.org"), op
     )
     assert not is_new
     assert sourced.note == "split" and sourced.source_url == "https://example.org"
     assert sourced.created_at == created.created_at
-    reset, _ = await write_successor(conn, "wikidata", "Q1", successor("Q2", note=None))
+    reset, _ = await write_successor(
+        conn, "wikidata", "Q1", successor("Q2", note=None), op
+    )
     assert reset.note is None and reset.source_url == "https://example.org"
 
 
 @pytest.mark.asyncio
 async def test_link_changes_mark_both_positions_changed(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
     async def changed() -> list[datetime]:
         return [
@@ -256,15 +268,15 @@ async def test_link_changes_mark_both_positions_changed(
 
     await conn.commit()
     before = await changed()
-    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"))
+    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"), op)
     await conn.commit()
     linked = await changed()
     assert linked[0] > before[0] and linked[1] > before[1] and linked[2] == before[2]
-    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"))
+    await write_successor(conn, "wikidata", "Q1", successor("Q2", note="split"), op)
     await conn.commit()
     assert await changed() == linked
     q1, q2 = await position_id(conn, "Q1"), await position_id(conn, "Q2")
-    await delete_successor(conn, q1, q2)
+    await delete_successor(conn, q1, q2, op)
     await conn.commit()
     unlinked = await changed()
     assert unlinked[0] > linked[0] and unlinked[1] > linked[1]
@@ -277,19 +289,25 @@ async def test_link_changes_mark_both_positions_changed(
 )
 @pytest.mark.asyncio
 async def test_successor_is_another_known_position(
-    conn: AsyncConnection, positions: None, key: str, error: type[CadreError]
+    conn: AsyncConnection,
+    positions: None,
+    key: str,
+    error: type[CadreError],
+    op: Operation,
 ) -> None:
     with pytest.raises(error) as exc:
-        await write_successor(conn, "wikidata", "Q1", successor(key))
+        await write_successor(conn, "wikidata", "Q1", successor(key), op)
     assert exc.value.loc == ("body", "successor")
 
 
 @pytest.mark.asyncio
 async def test_links_list_from_either_end(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
     for predecessor, key in [("Q1", "Q3"), ("Q1", "Q2"), ("Q4", "Q2")]:
-        await write_successor(conn, "wikidata", predecessor, successor(key))
+        await write_successor(conn, "wikidata", predecessor, successor(key), op)
     q1, q2 = await position_id(conn, "Q1"), await position_id(conn, "Q2")
     successors = await list_successors(conn, q1)
     assert [s.successor_id for s in successors] == [q2, await position_id(conn, "Q3")]
@@ -305,30 +323,34 @@ async def test_links_list_from_either_end(
 
 @pytest.mark.asyncio
 async def test_delete_successor_removes_the_one_link(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
     for key in ("Q2", "Q3"):
-        await write_successor(conn, "wikidata", "Q1", successor(key))
+        await write_successor(conn, "wikidata", "Q1", successor(key), op)
     q1, q2 = await position_id(conn, "Q1"), await position_id(conn, "Q2")
-    await delete_successor(conn, q1, q2)
+    await delete_successor(conn, q1, q2, op)
     remaining = await list_successors(conn, q1)
     assert [s.successor_id for s in remaining] == [await position_id(conn, "Q3")]
     with pytest.raises(NotFound):
-        await delete_successor(conn, q1, q2)
+        await delete_successor(conn, q1, q2, op)
 
 
 @pytest.mark.asyncio
 async def test_delete_waits_for_successor_links(
-    conn: AsyncConnection, positions: None
+    conn: AsyncConnection,
+    positions: None,
+    op: Operation,
 ) -> None:
-    await write_successor(conn, "wikidata", "Q1", successor("Q2"))
+    await write_successor(conn, "wikidata", "Q1", successor("Q2"), op)
     q1, q2 = await position_id(conn, "Q1"), await position_id(conn, "Q2")
     for end in (q1, q2):
         with pytest.raises(InvalidWrite):
-            await delete_position(conn, end)
-    await delete_successor(conn, q1, q2)
-    await delete_position(conn, q1)
-    await delete_position(conn, q2)
+            await delete_position(conn, end, op)
+    await delete_successor(conn, q1, q2, op)
+    await delete_position(conn, q1, op)
+    await delete_position(conn, q2, op)
 
 
 @pytest.mark.parametrize(
@@ -348,17 +370,18 @@ async def test_label_is_picked_from_names_only_when_missing(
     label: str | None,
     names: list[tuple[str, str]],
     picked: str | None,
+    op: Operation,
 ) -> None:
     facts = {"name": [FactWrite(value=v, lang=lang) for v, lang in names]}
     data = PositionWrite(label=label, territory=ref("rigour", "de"), facts=facts)
     if picked is None:
         with pytest.raises(InvalidWrite) as exc:
-            await write_position(conn, "wikidata", "Q9", data, account)
+            await write_position(conn, "wikidata", "Q9", data, op)
         assert exc.value.loc == ("body", "label")
         return
-    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    written, _ = await write_position(conn, "wikidata", "Q9", data, op)
     assert written.label == picked
-    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), op)
     assert kept.label == picked
 
 
@@ -380,19 +403,20 @@ async def test_status_is_historical_in_a_historical_territory(
     territory: tuple[str, str],
     written: Status,
     status: Status,
+    op: Operation,
 ) -> None:
     soviet = TerritoryWrite(
         code="suhh", label="USSR", level=Level.national, status=Status.historical
     )
-    await write_territory(conn, "rigour", "suhh", soviet)
+    await write_territory(conn, "rigour", "suhh", soviet, op)
     rsfsr = TerritoryWrite(
         code="su-ru", label="RSFSR", level=Level.regional, parent=ref("rigour", "suhh")
     )
-    await write_territory(conn, "rigour", "su-ru", rsfsr)
+    await write_territory(conn, "rigour", "su-ru", rsfsr, op)
     data = PositionWrite(label="Chairman", territory=ref(*territory), status=written)
-    created, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    created, _ = await write_position(conn, "wikidata", "Q9", data, op)
     assert created.status == status
-    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), op)
     assert kept.status == status
 
 
@@ -409,6 +433,7 @@ async def test_territory_is_taken_from_the_body_when_missing(
     territory: str | None,
     body: str | None,
     expected: str | None,
+    op: Operation,
 ) -> None:
     data = PositionWrite(
         label="Minister",
@@ -417,16 +442,16 @@ async def test_territory_is_taken_from_the_body_when_missing(
     )
     if expected is None:
         with pytest.raises(InvalidWrite) as exc:
-            await write_position(conn, "wikidata", "Q9", data, account)
+            await write_position(conn, "wikidata", "Q9", data, op)
         assert exc.value.loc == ("body", "territory")
         return
-    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    written, _ = await write_position(conn, "wikidata", "Q9", data, op)
     assert (
         written.territory_id
         == (await get_territory_by_key(conn, "rigour", expected)).id
     )
     nulled = PositionWrite(territory=None)
-    taken, _ = await write_position(conn, "wikidata", "Q9", nulled, account)
+    taken, _ = await write_position(conn, "wikidata", "Q9", nulled, op)
     assert taken.territory_id == (await get_territory_by_key(conn, "rigour", "de")).id
 
 
@@ -448,6 +473,7 @@ async def test_country_and_area_facts_are_derived_from_the_territory(
     key: str,
     country: str,
     areas: list[str],
+    op: Operation,
 ) -> None:
     keys = {"Munich": ("geonames", "2867714"), "Bavaria": ("rigour", "de-by")}
 
@@ -464,7 +490,7 @@ async def test_country_and_area_facts_are_derived_from_the_territory(
         return found
 
     data = PositionWrite(label="Mayor", territory=ref(namespace, key))
-    written, _ = await write_position(conn, "wikidata", "Q9", data, account)
+    written, _ = await write_position(conn, "wikidata", "Q9", data, op)
     expected = {
         "country": [(country, f"territory:{await territory_id('rigour', country)}")]
     }
@@ -474,10 +500,10 @@ async def test_country_and_area_facts_are_derived_from_the_territory(
         ]
     assert await derived(written.id) == expected
     before = await facts_of(conn, "position", written.id)
-    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), account)
+    kept, _ = await write_position(conn, "wikidata", "Q9", PositionWrite(), op)
     assert await facts_of(conn, "position", kept.id) == before
     moved, _ = await write_position(
-        conn, "wikidata", "Q9", PositionWrite(territory=ref("rigour", "fr")), account
+        conn, "wikidata", "Q9", PositionWrite(territory=ref("rigour", "fr")), op
     )
     fr = await territory_id("rigour", "fr")
     assert await derived(moved.id) == {"country": [("fr", f"territory:{fr}")]}

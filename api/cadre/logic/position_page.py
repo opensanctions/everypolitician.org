@@ -4,10 +4,10 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.logic import coded
+from cadre.logic.operation import Operation
 from cadre.logic.position import get_position, get_position_by_key
 from cadre.logic.record import mark_changed, page_resources
 from cadre.model import (
-    Account,
     PageStatus,
     PositionPage,
     position_page_table,
@@ -21,19 +21,21 @@ async def write_page(
     namespace: str,
     key: str,
     data: PositionPageWrite,
-    account: Account,
+    op: Operation,
 ) -> tuple[PositionPage, bool]:
     """Create or change the page of a position at a URL; returns it and if created.
 
-    The account that creates a page is its author; later writes keep it.
+    The operation's account, when it creates a page, is its author; later writes
+    keep it.
     """
     position = await get_position_by_key(conn, namespace, key)
     address = {"position_id": position.id, "url": data.url}
     table = position_page_table
-    author = {"author": account.id}
+    author = {"author": op.account.id}
     row, created, changed = await coded.upsert_by(conn, table, address, data, author)
     if changed:
         await mark_changed(conn, position_table, [position.id])
+    op.touch(position_table.name, position.id)
     return PositionPage(**row), created
 
 

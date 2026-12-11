@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from cadre.model import Rank
+from cadre.shapes.audit import AuditWrite
 
 
 class FactWrite(BaseModel):
@@ -69,3 +70,4 @@ class FactIds(BaseModel):
     """The facts to retire together; one unknown id retires none of them."""
 
     ids: list[int] = Field(examples=[[1, 2]])
+    audit: AuditWrite | None = None

@@ -10,10 +10,10 @@ from functools import partial
 from sqlalchemy import Table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Authz
 from cadre.exc import InvalidWrite
 from cadre.logic import fact
 from cadre.logic.body import pick_body_columns
+from cadre.logic.operation import Operation
 from cadre.logic.person import decided_person, pick_person_columns
 from cadre.logic.position import in_historical_territory, pick_position_columns
 from cadre.logic.reconcile import (
@@ -33,20 +33,20 @@ from cadre.model import (
 
 
 async def retire_facts(
-    conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
+    conn: AsyncConnection, op: Operation, ids: Sequence[int], batch: bool = True
 ) -> None:
     """Retire facts by id, as `fact.retire_fact_rows` does, and repick their resources.
 
     Refused when any fact is a restricted or suppressed person's; the caller's
     transaction then rolls the retirement back.
     """
-    changed = await fact.retire_fact_rows(conn, authz, ids, batch)
+    changed = await fact.retire_fact_rows(conn, op, ids, batch)
     await refuse_decided(conn, changed.get(person_table.name, set()))
     await repick_changed(conn, changed)
 
 
 async def retire_record_facts(
-    conn: AsyncConnection, table: Table, namespace: str, key: str
+    conn: AsyncConnection, table: Table, namespace: str, key: str, op: Operation
 ) -> None:
     """Retire the live facts of one record and repick its resource.
 
@@ -55,6 +55,7 @@ async def retire_record_facts(
     resource_id = await fact.retire_record_fact_rows(conn, table, namespace, key)
     if resource_id is None:
         return
+    op.touch(table.name, resource_id)
     if table is person_table:
         await refuse_decided(conn, {resource_id})
     await repick_changed(conn, {table.name: {resource_id}})

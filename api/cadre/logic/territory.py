@@ -11,6 +11,7 @@ from cadre.exc import Conflict, InvalidWrite
 from cadre.keys import NAMESPACE_RIGOUR
 from cadre.logic.fact import facts_of, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_territory, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
@@ -23,7 +24,6 @@ from cadre.logic.record import (
 )
 from cadre.logic.world import bump_world
 from cadre.model import (
-    Account,
     Level,
     Rank,
     Territory,
@@ -77,7 +77,7 @@ async def write_territory(
     namespace: str,
     key: str,
     data: TerritoryWrite,
-    account: Account | None = None,
+    op: Operation,
 ) -> tuple[Territory, bool]:
     """Create or update the territory holding a record; returns it and whether created.
 
@@ -89,6 +89,7 @@ async def write_territory(
         namespace,
         key,
         data.same_as,
+        op,
         check_before=check_merge,
         check_after=check_merged_survivor,
         never_filled=NULL_MEANS_ROOT,
@@ -108,7 +109,7 @@ async def write_territory(
         key,
         data.same_as,
         data.facts,
-        account,
+        op,
     )
     fault = await find_hierarchy_fault(conn, row["id"])
     if fault is not None:
@@ -223,20 +224,23 @@ async def read_territory(
     return TerritoryDetail(**read.model_dump(), facts=facts)
 
 
-async def delete_territory(conn: AsyncConnection, territory_id: int) -> None:
+async def delete_territory(
+    conn: AsyncConnection, territory_id: int, op: Operation
+) -> None:
     """Delete a territory and its records, unless something still refers to it."""
-    await delete_resource(conn, territory_table, territory_id)
+    await delete_resource(conn, territory_table, territory_id, op)
     await bump_world(conn)
 
 
 async def merge_territories(
-    conn: AsyncConnection, refs: Sequence[RecordRef]
+    conn: AsyncConnection, refs: Sequence[RecordRef], op: Operation
 ) -> Territory:
     """Merge the territories holding the records into one; returns the survivor."""
     survivor = await merge_by_refs(
         conn,
         territory_table,
         refs,
+        op,
         check_before=check_merge,
         check_after=check_merged_survivor,
         never_filled=NULL_MEANS_ROOT,

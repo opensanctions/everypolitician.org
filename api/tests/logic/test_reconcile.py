@@ -3,10 +3,10 @@ import pytest_asyncio
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Authz
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.body import get_body_by_key, write_body
 from cadre.logic.fact import facts_of
+from cadre.logic.operation import Operation
 from cadre.logic.person import (
     delete_person,
     get_person_by_key,
@@ -112,7 +112,7 @@ async def position_keys(conn: AsyncConnection, query: ReconcileQuery) -> list[st
 
 
 @pytest_asyncio.fixture
-async def world(conn: AsyncConnection, account: Account) -> None:
+async def world(conn: AsyncConnection, op: Operation) -> None:
     """Germany > Bavaria > Munich, a council, three positions, their holders."""
     for namespace, key, territory in [
         (
@@ -138,21 +138,21 @@ async def world(conn: AsyncConnection, account: Account) -> None:
             ),
         ),
     ]:
-        await write_territory(conn, namespace, key, territory)
-    await write_body_type(conn, "legislature", BodyTypeWrite(label="Legislature"))
+        await write_territory(conn, namespace, key, territory, op)
+    await write_body_type(conn, "legislature", BodyTypeWrite(label="Legislature"), op)
     for code, label in [
         ("government.head", "Head of government"),
         ("legislature.member", "Member of legislature"),
     ]:
         kind = PositionTypeWrite(role=Role.member, label=label, examples=["Bundestag"])
-        await write_position_type(conn, code, kind)
+        await write_position_type(conn, code, kind, op)
     council = BodyWrite(
         label="Munich City Council",
         territory=ref("wikidata", "Q1726"),
         body_type_code="legislature",
         facts={"weakAlias": names("Rathaus"), "abbreviation": names("MCC")},
     )
-    await write_body(conn, "wikidata", "Q100", council, account)
+    await write_body(conn, "wikidata", "Q100", council, op)
     for key, position in [
         (
             "Q1",
@@ -179,7 +179,7 @@ async def world(conn: AsyncConnection, account: Account) -> None:
             ),
         ),
     ]:
-        await write_position(conn, "wikidata", key, position, account)
+        await write_position(conn, "wikidata", key, position, op)
     for key, label, aliases, previous in [
         ("Q10", "Olaf Scholz", ["Scholzomat"], []),
         ("Q11", "Markus Söder", [], ["Markus Huber"]),
@@ -191,7 +191,7 @@ async def world(conn: AsyncConnection, account: Account) -> None:
             "previousName": names(*previous),
         }
         person = PersonWrite(facts=facts)
-        await write_person(conn, "wikidata", key, person, account)
+        await write_person(conn, "wikidata", key, person, op)
     for key, holder, held in [
         ("T1", "Q10", "Q1"),
         ("T2", "Q11", "Q2"),
@@ -200,7 +200,7 @@ async def world(conn: AsyncConnection, account: Account) -> None:
         term = TenureWrite(
             person=ref("wikidata", holder), position=ref("wikidata", held)
         )
-        await write_tenure(conn, "test", key, term)
+        await write_tenure(conn, "test", key, term, op)
 
 
 @pytest.mark.parametrize(
@@ -317,19 +317,23 @@ async def test_record_keys_and_codes_match_as_names(
 @pytest.mark.parametrize("other", ["alias", "weakAlias", "previousName"])
 @pytest.mark.asyncio
 async def test_names_outrank_other_names_which_outrank_adjacent_labels(
-    conn: AsyncConnection, world: None, account: Account, other: str
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    other: str,
+    op: Operation,
 ) -> None:
     named = PersonWrite(facts={"name": names("Chancellor Jones")})
-    await write_person(conn, "wikidata", "Q20", named, account)
+    await write_person(conn, "wikidata", "Q20", named, op)
     aliased = PersonWrite(facts={"name": names("Jones"), other: names("Chancellor")})
-    await write_person(conn, "wikidata", "Q21", aliased, account)
+    await write_person(conn, "wikidata", "Q21", aliased, op)
     hits, _ = await reconcile_persons(conn, ReconcileQuery(names=["Chancellor"]))
     assert [h.label for h in hits] == ["Chancellor Jones", "Jones", "Olaf Scholz"]
     assert hits[0].score > hits[1].score > hits[2].score > 0
     minister = PositionTypeWrite(role=Role.member, label="Minister")
-    await write_position_type(conn, "government.minister", minister)
+    await write_position_type(conn, "government.minister", minister, op)
     head = PositionTypeWrite(label="Head of government")
-    await write_position_type(conn, "government.head", head)
+    await write_position_type(conn, "government.head", head, op)
     types, _ = await reconcile_position_types(
         conn, CodedReconcileQuery(names=["Minister-President"])
     )
@@ -338,10 +342,13 @@ async def test_names_outrank_other_names_which_outrank_adjacent_labels(
 
 @pytest.mark.asyncio
 async def test_adjacent_refs_boost_the_rank(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     double = PersonWrite(facts={"name": names("Olaf Scholz")})
-    await write_person(conn, "wikidata", "Q13", double, account)
+    await write_person(conn, "wikidata", "Q13", double, op)
     chancellor = await position_id(conn, "Q1")
     plain, _ = await reconcile_persons(conn, ReconcileQuery(names=["Olaf"]))
     assert {h.score for h in plain} == {plain[0].score}
@@ -396,10 +403,13 @@ async def test_territory_filter_expands_below_or_along_the_chain(
 
 @pytest.mark.asyncio
 async def test_rows_without_territories_pass_the_filter(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     merkel = PersonWrite(facts={"name": names("Angela Merkel")})
-    await write_person(conn, "wikidata", "Q14", merkel, account)
+    await write_person(conn, "wikidata", "Q14", merkel, op)
     munich = await territory_id(conn, "wikidata", "Q1726")
     query = ReconcileQuery(names=["Merkel"], territory=[munich])
     assert await person_keys(conn, query) == ["Q14"]
@@ -412,14 +422,17 @@ async def test_rows_without_territories_pass_the_filter(
 
 @pytest.mark.asyncio
 async def test_like_searches_a_rows_own_names_and_excludes_it(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     double = PersonWrite(facts={"name": names("Olaf Scholz")})
-    await write_person(conn, "wikidata", "Q15", double, account)
+    await write_person(conn, "wikidata", "Q15", double, op)
     held = PersonWrite(facts={"name": names("Olaf Scholz")})
-    await write_person(conn, "wikidata", "Q16", held, account)
+    await write_person(conn, "wikidata", "Q16", held, op)
     term = TenureWrite(person=ref("wikidata", "Q16"), position=ref("wikidata", "Q1"))
-    await write_tenure(conn, "test", "T16", term)
+    await write_tenure(conn, "test", "T16", term, op)
     query = ReconcileQuery(like=ref("wikidata", "Q10"))
     assert await person_keys(conn, query) == ["Q16", "Q15"]
     hits, _ = await reconcile_position_types(
@@ -436,11 +449,14 @@ async def test_like_searches_a_rows_own_names_and_excludes_it(
 
 @pytest.mark.asyncio
 async def test_results_page_by_score_with_a_total(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     for key in ("Q22", "Q23"):
         double = PersonWrite(facts={"name": names("Olaf Scholz")})
-        await write_person(conn, "wikidata", key, double, account)
+        await write_person(conn, "wikidata", key, double, op)
     first, total = await reconcile_persons(
         conn, ReconcileQuery(names=["Scholz"], limit=1)
     )
@@ -467,13 +483,16 @@ async def test_a_query_needs_names_or_like(conn: AsyncConnection, world: None) -
 
 @pytest.mark.asyncio
 async def test_merge_drops_the_loser_and_reindexes_the_survivor(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     double = PersonWrite(facts={"name": names("O. Scholz")})
-    await write_person(conn, "wikidata", "Q15", double, account)
+    await write_person(conn, "wikidata", "Q15", double, op)
     loser = await person_id(conn, "Q15")
     survivor = await merge_persons(
-        conn, [ref("wikidata", "Q10"), ref("wikidata", "Q15")]
+        conn, [ref("wikidata", "Q10"), ref("wikidata", "Q15")], op
     )
     assert await index_row(conn, "person", str(loser)) is None
     row = await index_row(conn, "person", str(survivor.id))
@@ -483,7 +502,7 @@ async def test_merge_drops_the_loser_and_reindexes_the_survivor(
     data = PersonWrite(
         facts={"name": names("Markus")}, same_as=[ref("wikidata", "Q11")]
     )
-    merged, _ = await write_person(conn, "wikidata", "Q12", data, account)
+    merged, _ = await write_person(conn, "wikidata", "Q12", data, op)
     (loser,) = ids - {merged.id}
     assert await index_row(conn, "person", str(loser)) is None
     row = await index_row(conn, "person", str(merged.id))
@@ -493,61 +512,70 @@ async def test_merge_drops_the_loser_and_reindexes_the_survivor(
 
 @pytest.mark.asyncio
 async def test_delete_drops_the_row(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     alone = PersonWrite(facts={"name": names("Angela Merkel")})
-    await write_person(conn, "wikidata", "Q14", alone, account)
+    await write_person(conn, "wikidata", "Q14", alone, op)
     merkel = await person_id(conn, "Q14")
-    await delete_person(conn, merkel)
+    await delete_person(conn, merkel, op)
     assert await index_row(conn, "person", str(merkel)) is None
-    await write_body_type(conn, "party", BodyTypeWrite(label="Party"))
+    await write_body_type(conn, "party", BodyTypeWrite(label="Party"), op)
     assert await index_row(conn, "body_type", "party") is not None
-    await delete_body_type(conn, "party")
+    await delete_body_type(conn, "party", op)
     assert await index_row(conn, "body_type", "party") is None
 
 
 @pytest.mark.asyncio
 async def test_retiring_facts_reindexes_the_resource(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     scholz = await person_id(conn, "Q10")
     (alias,) = (await facts_of(conn, "person", scholz))["alias"]
-    await retire_facts(conn, Authz(account), [alias.id])
+    await retire_facts(conn, op, [alias.id])
     row = await index_row(conn, "person", str(scholz))
     assert row is not None and "scholzomat" not in row.lexemes
     de = await territory_id(conn, "rigour", "de")
     data = TerritoryWrite(facts={"alias": names("Deutschland")})
-    await write_territory(conn, "rigour", "de", data, account)
+    await write_territory(conn, "rigour", "de", data, op)
     row = await index_row(conn, "territory", str(de))
     assert row is not None and "deutschland" in row.lexemes
-    await retire_record_facts(conn, territory_table, "rigour", "de")
+    await retire_record_facts(conn, territory_table, "rigour", "de", op)
     row = await index_row(conn, "territory", str(de))
     assert row is not None and "deutschland" not in row.lexemes
 
 
 @pytest.mark.asyncio
 async def test_tenure_writes_reindex_the_persons_concerned(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     alone = PersonWrite(facts={"name": names("Angela Merkel")})
-    await write_person(conn, "wikidata", "Q14", alone, account)
+    await write_person(conn, "wikidata", "Q14", alone, op)
     merkel, soder = await person_id(conn, "Q14"), await person_id(conn, "Q11")
     mayor, premier = await position_id(conn, "Q3"), await position_id(conn, "Q2")
     munich = await territory_id(conn, "wikidata", "Q1726")
     term = TenureWrite(person=ref("wikidata", "Q14"), position=ref("wikidata", "Q3"))
-    await write_tenure(conn, "test", "T14", term)
+    await write_tenure(conn, "test", "T14", term, op)
     row = await index_row(conn, "person", str(merkel))
     assert row is not None
     assert row.territory_ids == [munich] and row.adjacent == [f"position:{mayor}"]
     assert "mayor" in row.lexemes
     moved = TenureWrite(person=ref("wikidata", "Q11"))
-    await write_tenure(conn, "test", "T14", moved)
+    await write_tenure(conn, "test", "T14", moved, op)
     row = await index_row(conn, "person", str(merkel))
     assert row is not None and row.adjacent == [] and row.territory_ids == []
     row = await index_row(conn, "person", str(soder))
     assert row is not None
     assert row.adjacent == [f"position:{premier}", f"position:{mayor}"]
-    await delete_tenure(conn, (await get_tenure_by_key(conn, "test", "T14")).id)
+    await delete_tenure(conn, (await get_tenure_by_key(conn, "test", "T14")).id, op)
     row = await index_row(conn, "person", str(soder))
     assert row is not None and row.adjacent == [f"position:{premier}"]
 
@@ -581,23 +609,26 @@ async def test_sweep_indexes_missing_and_changed_rows_and_counts_them(
 
 @pytest.mark.asyncio
 async def test_sweep_refreshes_neighbours(
-    conn: AsyncConnection, world: None, account: Account
+    conn: AsyncConnection,
+    world: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     """Each step is its own transaction, as each request is: a row only trails a
     neighbour written after it."""
     await conn.commit()
-    await write_body(conn, "wikidata", "Q100", BodyWrite(label="Stadtrat"))
+    await write_body(conn, "wikidata", "Q100", BodyWrite(label="Stadtrat"), op)
     await conn.commit()
     await write_position(
-        conn, "wikidata", "Q1", PositionWrite(label="Bundeskanzler"), account
+        conn, "wikidata", "Q1", PositionWrite(label="Bundeskanzler"), op
     )
-    await write_body_type(conn, "legislature", BodyTypeWrite(label="Parliament"))
+    await write_body_type(conn, "legislature", BodyTypeWrite(label="Parliament"), op)
     head = PositionTypeWrite(label="Regierungschef")
-    await write_position_type(conn, "government.head", head)
-    await write_territory(conn, "rigour", "de-by", TerritoryWrite(label="Bayern"))
+    await write_position_type(conn, "government.head", head, op)
+    await write_territory(conn, "rigour", "de-by", TerritoryWrite(label="Bayern"), op)
     new = PositionWrite(label="Munich Treasurer", territory=ref("wikidata", "Q1726"))
     new.body = ref("wikidata", "Q100")
-    await write_position(conn, "wikidata", "Q4", new, account)
+    await write_position(conn, "wikidata", "Q4", new, op)
     await conn.commit()
     await reindex_stale(conn)
     scholz = await index_row(conn, "person", str(await person_id(conn, "Q10")))

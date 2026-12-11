@@ -5,9 +5,9 @@ import pytest_asyncio
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Authz
 from cadre.exc import InvalidWrite, Merged, NotFound
 from cadre.logic.fact import facts_of
+from cadre.logic.operation import Operation
 from cadre.logic.person import (
     delete_person,
     get_person_by_key,
@@ -81,27 +81,27 @@ def dates(**values: str | list[str]) -> dict[str, list[FactWrite]]:
 
 
 @pytest_asyncio.fixture
-async def ends(conn: AsyncConnection, account: Account) -> None:
+async def ends(conn: AsyncConnection, op: Operation) -> None:
     data = TerritoryWrite(code="de", label="Germany", level=Level.national)
-    await write_territory(conn, "rigour", "de", data)
+    await write_territory(conn, "rigour", "de", data, op)
     territory = ref("rigour", "de")
     for key, label in [("Q1", "Chancellor"), ("Q2", "Minister of Finance")]:
         position = PositionWrite(label=label, territory=territory)
-        await write_position(conn, "wikidata", key, position, account)
+        await write_position(conn, "wikidata", key, position, op)
     scholz = PersonWrite(label="Olaf Scholz", same_as=[ref("zavod", "scholz")])
-    await write_person(conn, "wikidata", "Q10", scholz)
-    await write_person(conn, "wikidata", "Q11", PersonWrite(label="Friedrich Merz"))
+    await write_person(conn, "wikidata", "Q10", scholz, op)
+    await write_person(conn, "wikidata", "Q11", PersonWrite(label="Friedrich Merz"), op)
 
 
 @pytest_asyncio.fixture
-async def tenures(conn: AsyncConnection, ends: None) -> None:
+async def tenures(conn: AsyncConnection, ends: None, op: Operation) -> None:
     for key, data in [
         ("T1", tenure("Q10", "Q1", status="ended")),
         ("T2", tenure("Q11", "Q1", status="current")),
         ("T3", tenure("Q10", "Q2", status="ended")),
         ("T4", tenure("Q11", "Q2")),
     ]:
-        await write_tenure(conn, "test", key, data)
+        await write_tenure(conn, "test", key, data, op)
 
 
 async def person_id(conn: AsyncConnection, key: str) -> int:
@@ -114,14 +114,17 @@ async def position_id(conn: AsyncConnection, key: str) -> int:
 
 @pytest.mark.asyncio
 async def test_write_creates_then_updates_by_key(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     data = TenureWrite(
         person=ref("zavod", "scholz"),
         position=ref("wikidata", "Q1"),
         facts=dates(startDate="2021-12-08"),
     )
-    created, is_new = await write_tenure(conn, "wikidata", "Q100", data, account)
+    created, is_new = await write_tenure(conn, "wikidata", "Q100", data, op)
     assert is_new
     assert (created.person_namespace, created.person_key) == ("zavod", "scholz")
     assert created.status == TenureStatus.unknown and created.start_date == "2021-12-08"
@@ -135,11 +138,7 @@ async def test_write_creates_then_updates_by_key(
         ("ep", str(created.id)),
     }
     ended, is_new = await write_tenure(
-        conn,
-        "ep",
-        str(created.id),
-        TenureWrite(facts=dates(endDate="2025-05")),
-        account,
+        conn, "ep", str(created.id), TenureWrite(facts=dates(endDate="2025-05")), op
     )
     assert not is_new
     assert ended.person_key == "scholz" and ended.start_date == "2021-12-08"
@@ -165,9 +164,10 @@ async def test_ends_name_an_existing_person_and_position(
     data: TenureWrite,
     error: type[InvalidWrite | NotFound],
     loc: str,
+    op: Operation,
 ) -> None:
     with pytest.raises(error) as exc:
-        await write_tenure(conn, "wikidata", "Q100", data)
+        await write_tenure(conn, "wikidata", "Q100", data, op)
     assert exc.value.loc == ("body", loc)
 
 
@@ -264,45 +264,52 @@ def test_ended_on_is_the_first_set_end_unless_still_to_come(
 )
 @pytest.mark.asyncio
 async def test_the_holders_death_ends_the_tenure_from_either_write(
-    conn: AsyncConnection, ends: None, account: Account, dead_first: bool
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    dead_first: bool,
+    op: Operation,
 ) -> None:
     data = tenure("Q10", "Q1", facts=dates(endDate="2099"))
-    written, _ = await write_tenure(conn, "test", "T1", data, account)
+    written, _ = await write_tenure(conn, "test", "T1", data, op)
     assert written.status == TenureStatus.current and written.ended_on is None
     await conn.commit()
     died = PersonWrite(facts=dates(deathDate="2025-02"))
-    await write_person(conn, "wikidata", "Q10", died, account)
+    await write_person(conn, "wikidata", "Q10", died, op)
     ended = await get_tenure(conn, written.id)
     assert ended.status == TenureStatus.ended and ended.ended_on == "2025-02"
     assert ended.changed_at > written.changed_at
     data = tenure("Q10", "Q2", facts=dates(endDate="2099"))
-    created, _ = await write_tenure(conn, "test", "T2", data, account)
+    created, _ = await write_tenure(conn, "test", "T2", data, op)
     assert created.status == TenureStatus.ended and created.ended_on == "2025-02"
     persons = [
         ("Q12", PersonWrite(label="Dead", facts=dates(deathDate="2024-03"))),
         ("Q13", PersonWrite(label="Living")),
     ]
     for key, person in persons if dead_first else reversed(persons):
-        await write_person(conn, "wikidata", key, person, account)
+        await write_person(conn, "wikidata", key, person, op)
     data = tenure("Q13", "Q1", facts=dates(endDate="2099"))
-    living, _ = await write_tenure(conn, "test", "T3", data, account)
+    living, _ = await write_tenure(conn, "test", "T3", data, op)
     assert living.status == TenureStatus.current and living.ended_on is None
     folded = PersonWrite(same_as=[ref("wikidata", "Q12")])
-    await write_person(conn, "wikidata", "Q13", folded, account)
+    await write_person(conn, "wikidata", "Q13", folded, op)
     merged = await get_tenure(conn, living.id)
     assert merged.status == TenureStatus.ended and merged.ended_on == "2024-03"
 
 
 @pytest.mark.asyncio
 async def test_sweep_moves_ended_on_and_status_as_the_clock_passes(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     for key, person, end in [("T1", "Q10", "2099"), ("T2", "Q11", "2150")]:
         data = tenure(person, "Q1", facts=dates(endDate=end))
-        await write_tenure(conn, "test", key, data, account)
+        await write_tenure(conn, "test", key, data, op)
     data = tenure("Q11", "Q2", facts=dates(endDate="2150"))
-    await write_tenure(conn, "test", "T3", data, account)
-    await write_tenure(conn, "test", "T4", tenure("Q10", "Q2", status="ended"))
+    await write_tenure(conn, "test", "T3", data, op)
+    await write_tenure(conn, "test", "T4", tenure("Q10", "Q2", status="ended"), op)
     await conn.commit()
     before = await get_tenure_by_key(conn, "test", "T1")
     assert before.status == TenureStatus.current and before.ended_on is None
@@ -313,7 +320,7 @@ async def test_sweep_moves_ended_on_and_status_as_the_clock_passes(
     assert after.changed_at > before.changed_at
     assert (await get_tenure_by_key(conn, "test", "T2")).status == TenureStatus.current
     died = PersonWrite(facts=dates(deathDate="2099"))
-    await write_person(conn, "wikidata", "Q11", died, account)
+    await write_person(conn, "wikidata", "Q11", died, op)
     assert (await get_tenure_by_key(conn, "test", "T2")).ended_on is None
     assert await refresh_tenures(conn, now) == 2
     for key, ended_on in [("T2", "2099"), ("T3", "2099"), ("T4", None)]:
@@ -324,7 +331,10 @@ async def test_sweep_moves_ended_on_and_status_as_the_clock_passes(
 
 @pytest.mark.asyncio
 async def test_date_columns_are_picked_from_facts(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     facts = dates(
         startDate=["2021", "2021-12-08", "2019-05"],
@@ -335,7 +345,7 @@ async def test_date_columns_are_picked_from_facts(
     )
     facts["endDate"].append(FactWrite(value="2030", rank=Rank.deprecated))
     created, _ = await write_tenure(
-        conn, "test", "T1", tenure("Q10", "Q1", facts=facts), account
+        conn, "test", "T1", tenure("Q10", "Q1", facts=facts), op
     )
     assert (created.start_date, created.end_date) == ("2019-05", "2025-05-06")
     assert (created.term_start, created.term_end) == ("2021-10", "2025")
@@ -349,14 +359,14 @@ async def test_date_columns_are_picked_from_facts(
         for f in (await facts_of(conn, "tenure", created.id))["endDate"]
         if f.value == "2025-05-06"
     )
-    await retire_facts(conn, Authz(account), [end.id])
+    await retire_facts(conn, op, [end.id])
     repicked = await get_tenure(conn, created.id)
     assert repicked.end_date == "2025" and repicked.changed_at > created.changed_at
     assert repicked.ended_on == "2025"
 
     deprecated = {"endDate": [FactWrite(value="2025", rank=Rank.deprecated)]}
     resent, _ = await write_tenure(
-        conn, "test", "T1", tenure("Q10", "Q1", facts=deprecated), account
+        conn, "test", "T1", tenure("Q10", "Q1", facts=deprecated), op
     )
     assert resent.end_date is None and resent.ended_on == "2025"
 
@@ -447,17 +457,24 @@ def test_same_term_needs_month_agreement_on_a_start_or_an_end(
 
 @pytest.mark.asyncio
 async def test_write_folds_a_new_key_into_its_one_match(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    op: Operation,
 ) -> None:
     data = tenure("Q10", "Q1", facts=dates(startDate="2021-12-08", endDate="2025-05"))
-    first, _ = await write_tenure(conn, "test", "T1", data, account)
+    first, _ = await write_tenure(conn, "test", "T1", data, op)
     data = TenureWrite(
         person=ref("zavod", "scholz"),
         position=ref("wikidata", "Q1"),
         facts=dates(startDate="2021-12"),
     )
-    folded, is_new = await write_tenure(conn, "wikidata", "Q100", data, account)
+    fold = Operation(op.account, op.authz, "test")
+    folded, is_new = await write_tenure(conn, "wikidata", "Q100", data, fold)
     assert not is_new and folded.id == first.id
+    (moved,) = [m for m in fold.moved if m.key == "Q100"]
+    assert moved.to_id == first.id
+    assert fold.touched == {("tenure", str(first.id)), ("tenure", str(moved.from_id))}
     assert folded.start_date == "2021-12-08" and folded.end_date == "2025-05"
     read = await read_tenure(conn, folded)
     assert {(r.namespace, r.key) for r in read.records} >= {
@@ -466,7 +483,7 @@ async def test_write_folds_a_new_key_into_its_one_match(
     }
     assert await get_tenure_by_key(conn, "wikidata", "Q100") == folded
     data = tenure("Q10", "Q1", facts=dates(startDate="2018-03"))
-    other, is_new = await write_tenure(conn, "test", "T2", data, account)
+    other, is_new = await write_tenure(conn, "test", "T2", data, op)
     assert is_new and other.id != first.id
 
     ambiguous = [
@@ -477,7 +494,7 @@ async def test_write_folds_a_new_key_into_its_one_match(
     ids = set()
     for key, facts in ambiguous:
         written, is_new = await write_tenure(
-            conn, "test", key, tenure("Q11", "Q1", facts=facts), account
+            conn, "test", key, tenure("Q11", "Q1", facts=facts), op
         )
         assert is_new
         ids.add(written.id)
@@ -486,23 +503,26 @@ async def test_write_folds_a_new_key_into_its_one_match(
 
 @pytest.mark.asyncio
 async def test_sweep_folds_the_duplicates_of_a_pair(
-    conn: AsyncConnection, ends: None, account: Account
+    conn: AsyncConnection,
+    ends: None,
+    account: Account,
+    op: Operation,
 ) -> None:
-    await write_person(conn, "wikidata", "Q12", PersonWrite(label="O. Scholz"))
+    await write_person(conn, "wikidata", "Q12", PersonWrite(label="O. Scholz"), op)
     data = tenure("Q10", "Q1", facts=dates(startDate="2021-12"))
-    first, _ = await write_tenure(conn, "test", "T1", data, account)
+    first, _ = await write_tenure(conn, "test", "T1", data, op)
     data = tenure("Q12", "Q1", facts=dates(startDate="2021-12-08", endDate="2025-05"))
-    second, is_new = await write_tenure(conn, "test", "T2", data, account)
+    second, is_new = await write_tenure(conn, "test", "T2", data, op)
     assert is_new
     for key, facts in [
         ("A", dates(startDate="2021-12", endDate="2025-05")),
         ("B", dates(startDate="2021-12", endDate="2025-07")),
         ("C", dates(startDate="2021-12")),
     ]:
-        await write_tenure(conn, "test", key, tenure("Q11", "Q1", facts=facts), account)
+        await write_tenure(conn, "test", key, tenure("Q11", "Q1", facts=facts), op)
     assert await fold_duplicate_tenures(conn) == 0
 
-    await merge_persons(conn, [ref("wikidata", "Q10"), ref("wikidata", "Q12")])
+    await merge_persons(conn, [ref("wikidata", "Q10"), ref("wikidata", "Q12")], op)
     assert await fold_duplicate_tenures(conn) == 1
     survivor = await get_tenure_by_key(conn, "test", "T2")
     assert survivor.id == first.id
@@ -549,9 +569,11 @@ async def test_list_filters_by_person_position_and_status(
 
 
 @pytest.mark.asyncio
-async def test_ends_follow_their_records(conn: AsyncConnection, ends: None) -> None:
+async def test_ends_follow_their_records(
+    conn: AsyncConnection, ends: None, op: Operation
+) -> None:
     data = TenureWrite(person=ref("zavod", "scholz"), position=ref("wikidata", "Q1"))
-    created, _ = await write_tenure(conn, "test", "T1", data)
+    created, _ = await write_tenure(conn, "test", "T1", data, op)
     merz = await person_id(conn, "Q11")
     await conn.execute(
         update(record_table)
@@ -565,7 +587,9 @@ async def test_ends_follow_their_records(conn: AsyncConnection, ends: None) -> N
 
 @pytest.mark.asyncio
 async def test_ends_are_not_deleted_while_a_tenure_names_them(
-    conn: AsyncConnection, tenures: None
+    conn: AsyncConnection,
+    tenures: None,
+    op: Operation,
 ) -> None:
     scholz = await person_id(conn, "Q10")
     chancellor = await position_id(conn, "Q1")
@@ -574,11 +598,11 @@ async def test_ends_are_not_deleted_while_a_tenure_names_them(
         (delete_position, chancellor),
     ]:
         with pytest.raises(InvalidWrite):
-            await delete_end(conn, end_id)
+            await delete_end(conn, end_id, op)
     for key in ("T1", "T3"):
-        await delete_tenure(conn, (await get_tenure_by_key(conn, "test", key)).id)
-    await delete_person(conn, scholz)
+        await delete_tenure(conn, (await get_tenure_by_key(conn, "test", key)).id, op)
+    await delete_person(conn, scholz, op)
     with pytest.raises(NotFound):
         await get_tenure_by_key(conn, "test", "T1")
     with pytest.raises(InvalidWrite):
-        await delete_position(conn, chancellor)
+        await delete_position(conn, chancellor, op)

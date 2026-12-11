@@ -24,7 +24,7 @@ class Operation:
 
     account: Account
     authz: Authz
-    # The route: its method and path template.
+    # The route: its method and its path template within the API version.
     action: str
     body: Any = None
     note: str | None = None

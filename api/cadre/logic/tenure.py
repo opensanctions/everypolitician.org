@@ -20,6 +20,7 @@ from cadre.logic import dates
 from cadre.logic.coded import differs
 from cadre.logic.fact import facts_of, repick, save_with_facts
 from cadre.logic.merge import merge_by_refs, merge_resources, resolve_target
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_person
 from cadre.logic.record import (
     delete_resource,
@@ -34,7 +35,6 @@ from cadre.logic.record import (
 )
 from cadre.logs import get_logger
 from cadre.model import (
-    Account,
     Tenure,
     TenureStatus,
     person_table,
@@ -178,7 +178,7 @@ async def write_tenure(
     namespace: str,
     key: str,
     data: TenureWrite,
-    account: Account | None = None,
+    op: Operation,
 ) -> tuple[Tenure, bool]:
     """Create or update the tenure holding a record; returns it and whether created.
 
@@ -187,7 +187,7 @@ async def write_tenure(
     tenure is what links them to their positions.
     """
     existing_id, _ = await resolve_target(
-        conn, tenure_table, namespace, key, data.same_as, check_before=check_merge
+        conn, tenure_table, namespace, key, data.same_as, op, check_before=check_merge
     )
     holders: set[int] = set()
     if existing_id is not None:
@@ -209,12 +209,12 @@ async def write_tenure(
         key,
         data.same_as,
         data.facts,
-        account,
+        op,
         pick=partial(pick_tenure_columns, died=died),
     )
     tenure = Tenure(**row)
     if created:
-        folded = await fold_tenure(conn, tenure)
+        folded = await fold_tenure(conn, tenure, op)
         if folded is not None:
             tenure, created = folded, False
     holders.update(await holders_of(conn, tenure.id))
@@ -230,7 +230,9 @@ async def holders_of(conn: AsyncConnection, tenure_id: int) -> set[int]:
     return set() if person_id is None else {person_id}
 
 
-async def fold_tenure(conn: AsyncConnection, tenure: Tenure) -> Tenure | None:
+async def fold_tenure(
+    conn: AsyncConnection, tenure: Tenure, op: Operation
+) -> Tenure | None:
     """Attach a newly written tenure to the one live tenure of its pair it is a term of.
 
     Returns the survivor, or None when the tenure stays its own: no other tenure of
@@ -246,13 +248,15 @@ async def fold_tenure(conn: AsyncConnection, tenure: Tenure) -> Tenure | None:
     back = sole_term_match(match, group)
     if back is None or back.id != tenure.id:
         return None
-    survivor = await fold_pair(conn, match, tenure)
+    survivor = await fold_pair(conn, match, tenure, op)
     return await get_tenure(conn, survivor)
 
 
-async def fold_pair(conn: AsyncConnection, a: Tenure, b: Tenure) -> int:
+async def fold_pair(
+    conn: AsyncConnection, a: Tenure, b: Tenure, op: Operation | None
+) -> int:
     """Merge two tenures the strict rule says are one term; returns the survivor's id."""
-    survivor = await merge_resources(conn, tenure_table, [a.id, b.id])
+    survivor = await merge_resources(conn, tenure_table, [a.id, b.id], op)
     await repick_tenures(conn, [survivor])
     log.info("Folded tenures", survivor=survivor, loser=max(a.id, b.id))
     return survivor
@@ -269,7 +273,7 @@ async def fold_duplicate_tenures(conn: AsyncConnection) -> int:
     for person_id, position_id in await pairs_with_several_tenures(conn):
         group = await live_tenures_of_pair(conn, person_id, position_id)
         while (pair := foldable_pair(group)) is not None:
-            await fold_pair(conn, *pair)
+            await fold_pair(conn, *pair, None)
             folded += 1
             group = await live_tenures_of_pair(conn, person_id, position_id)
     return folded
@@ -434,17 +438,21 @@ async def store_ends(conn: AsyncConnection, columns: dict[str, Any]) -> int | No
     return resolved.get("person")
 
 
-async def delete_tenure(conn: AsyncConnection, tenure_id: int) -> None:
+async def delete_tenure(conn: AsyncConnection, tenure_id: int, op: Operation) -> None:
     """Delete a tenure and reindex the person it linked to a position."""
     holders = await holders_of(conn, tenure_id)
-    await delete_resource(conn, tenure_table, tenure_id)
+    await delete_resource(conn, tenure_table, tenure_id, op)
     for holder in sorted(holders):
         await index_person(conn, holder)
 
 
-async def merge_tenures(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Tenure:
+async def merge_tenures(
+    conn: AsyncConnection, refs: Sequence[RecordRef], op: Operation
+) -> Tenure:
     """Merge the tenures holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, tenure_table, refs, check_before=check_merge)
+    survivor = await merge_by_refs(
+        conn, tenure_table, refs, op, check_before=check_merge
+    )
     await repick_tenures(conn, [survivor])
     return Tenure(**await get_resource(conn, tenure_table, survivor))
 

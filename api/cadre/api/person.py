@@ -4,12 +4,19 @@ from fastapi import APIRouter, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQuery
-from cadre.auth import AccountDep
+from cadre.api.params import (
+    MERGE_DESCRIPTION,
+    NOTE,
+    AsOfQuery,
+    LimitQuery,
+    OffsetQuery,
+    OperationDep,
+)
 from cadre.authz import Action, Authz, AuthzDep, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import exposure, removal
 from cadre.logic import person as logic
+from cadre.logic.operation import commit
 from cadre.model import Person, person_table
 from cadre.shapes.common import MergeWrite, Page
 from cadre.shapes.exposure import PersonExposure
@@ -49,9 +56,11 @@ async def list_persons(
     description=MERGE_DESCRIPTION,
     dependencies=[PERSON_WRITE],
 )
-async def merge_persons(conn: ConnDep, data: MergeWrite) -> PersonDetail:
-    person = await logic.merge_persons(conn, data.records)
-    await conn.commit()
+async def merge_persons(
+    conn: ConnDep, op: OperationDep, data: MergeWrite
+) -> PersonDetail:
+    person = await logic.merge_persons(conn, data.records, op)
+    await commit(conn, op)
     return await logic.read_person(conn, person)
 
 
@@ -96,11 +105,13 @@ async def person_exposure(
         "The person's data is kept but not used, and the status sweep leaves them "
         "alone until the restriction is lifted. Admin only."
     ),
-    dependencies=[PERSON_REMOVE],
+    dependencies=[PERSON_REMOVE, NOTE],
 )
-async def restrict_person(conn: ConnDep, person_id: int) -> PersonDetail:
-    person = await removal.restrict_person(conn, person_id)
-    await conn.commit()
+async def restrict_person(
+    conn: ConnDep, op: OperationDep, person_id: int
+) -> PersonDetail:
+    person = await removal.restrict_person(conn, person_id, op)
+    await commit(conn, op)
     return await logic.read_person(conn, person)
 
 
@@ -112,11 +123,13 @@ async def restrict_person(conn: ConnDep, person_id: int) -> PersonDetail:
         "life dates, their records and their tenures, and refuses any later write "
         "to the person. Admin only."
     ),
-    dependencies=[PERSON_REMOVE],
+    dependencies=[PERSON_REMOVE, NOTE],
 )
-async def suppress_person(conn: ConnDep, person_id: int) -> PersonDetail:
-    person = await removal.suppress_person(conn, person_id)
-    await conn.commit()
+async def suppress_person(
+    conn: ConnDep, op: OperationDep, person_id: int
+) -> PersonDetail:
+    person = await removal.suppress_person(conn, person_id, op)
+    await commit(conn, op)
     return await logic.read_person(conn, person)
 
 
@@ -127,11 +140,13 @@ async def suppress_person(conn: ConnDep, person_id: int) -> PersonDetail:
         "The person takes the status their exposure gives today, active or lapsed. "
         "Admin only."
     ),
-    dependencies=[PERSON_REMOVE],
+    dependencies=[PERSON_REMOVE, NOTE],
 )
-async def release_person(conn: ConnDep, person_id: int) -> PersonDetail:
-    person = await removal.release_person(conn, person_id, exposure.today())
-    await conn.commit()
+async def release_person(
+    conn: ConnDep, op: OperationDep, person_id: int
+) -> PersonDetail:
+    person = await removal.release_person(conn, person_id, exposure.today(), op)
+    await commit(conn, op)
     return await logic.read_person(conn, person)
 
 
@@ -165,37 +180,38 @@ async def write_person(
     key: str,
     data: PersonWrite,
     response: Response,
-    account: AccountDep,
-    authz: AuthzDep,
+    op: OperationDep,
 ) -> PersonDetail:
-    person, created = await logic.write_person(conn, namespace, key, data, account)
-    await conn.commit()
+    person, created = await logic.write_person(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
-    return await answer(conn, authz, person)
+    return await answer(conn, op.authz, person)
 
 
 @router.delete(
     "/{person_id}",
     summary="Delete a person by id",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[PERSON_WRITE],
+    dependencies=[PERSON_WRITE, NOTE],
 )
-async def delete_person(conn: ConnDep, person_id: int) -> None:
-    await logic.delete_person(conn, person_id)
-    await conn.commit()
+async def delete_person(conn: ConnDep, op: OperationDep, person_id: int) -> None:
+    await logic.delete_person(conn, person_id, op)
+    await commit(conn, op)
 
 
 @router.delete(
     "/r/{namespace}/{key}",
     summary="Delete a person by record key",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[PERSON_WRITE],
+    dependencies=[PERSON_WRITE, NOTE],
 )
-async def delete_person_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+async def delete_person_by_key(
+    conn: ConnDep, op: OperationDep, namespace: str, key: str
+) -> None:
     person = await logic.get_person_by_key(conn, namespace, key)
-    await logic.delete_person(conn, person.id)
-    await conn.commit()
+    await logic.delete_person(conn, person.id, op)
+    await commit(conn, op)
 
 
 add_fact_routes(router, person_table)

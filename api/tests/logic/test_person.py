@@ -1,8 +1,8 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Authz
 from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.operation import Operation
 from cadre.logic.person import (
     delete_person,
     get_person,
@@ -19,14 +19,16 @@ from cadre.shapes.person import PersonWrite
 
 
 @pytest.mark.asyncio
-async def test_write_creates_then_updates_by_key(conn: AsyncConnection) -> None:
+async def test_write_creates_then_updates_by_key(
+    conn: AsyncConnection, op: Operation
+) -> None:
     created, is_new = await write_person(
-        conn, "wikidata", "Q61053", PersonWrite(label="Olaf Scholz")
+        conn, "wikidata", "Q61053", PersonWrite(label="Olaf Scholz"), op
     )
     assert is_new
     same_as = [RecordRef(namespace="zavod", key="de-scholz")]
     updated, is_new = await write_person(
-        conn, "ep", str(created.id), PersonWrite(label="Scholz", same_as=same_as)
+        conn, "ep", str(created.id), PersonWrite(label="Scholz", same_as=same_as), op
     )
     assert not is_new
     assert updated.id == created.id and updated.label == "Scholz"
@@ -68,22 +70,28 @@ def names(**props: list[tuple[str, str | None]]) -> dict[str, list[FactWrite]]:
 )
 @pytest.mark.asyncio
 async def test_label_is_picked_from_names_only_when_missing(
-    conn: AsyncConnection, account: Account, data: PersonWrite, label: str | None
+    conn: AsyncConnection,
+    account: Account,
+    data: PersonWrite,
+    label: str | None,
+    op: Operation,
 ) -> None:
     if label is None:
         with pytest.raises(InvalidWrite) as exc:
-            await write_person(conn, "wikidata", "Q1", data, account)
+            await write_person(conn, "wikidata", "Q1", data, op)
         assert exc.value.loc == ("body", "label")
         return
-    person, _ = await write_person(conn, "wikidata", "Q1", data, account)
+    person, _ = await write_person(conn, "wikidata", "Q1", data, op)
     assert person.label == label
-    kept, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(), account)
+    kept, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(), op)
     assert kept.label == label
 
 
 @pytest.mark.asyncio
 async def test_life_dates_are_picked_from_facts(
-    conn: AsyncConnection, account: Account
+    conn: AsyncConnection,
+    account: Account,
+    op: Operation,
 ) -> None:
     facts = {
         "birthDate": [
@@ -94,24 +102,26 @@ async def test_life_dates_are_picked_from_facts(
         "deathDate": [FactWrite(value="2031-05"), FactWrite(value="2030")],
     }
     dead, _ = await write_person(
-        conn, "wikidata", "Q1", PersonWrite(label="A", facts=facts), account
+        conn, "wikidata", "Q1", PersonWrite(label="A", facts=facts), op
     )
     assert (dead.birth_date, dead.death_date) == ("1958-06-14", "2030")
-    alive, _ = await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"))
+    alive, _ = await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"), op)
     assert (alive.birth_date, alive.death_date) == (None, None)
     await conn.commit()
     death = (await read_person(conn, dead)).facts["deathDate"]
-    await retire_facts(conn, Authz(account), [f.id for f in death])
+    await retire_facts(conn, op, [f.id for f in death])
     assert (await get_person(conn, dead.id)).death_date is None
 
 
 @pytest.mark.asyncio
-async def test_delete_frees_the_keys(conn: AsyncConnection) -> None:
-    person, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(label="A"))
-    await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"))
-    await delete_person(conn, person.id)
+async def test_delete_frees_the_keys(conn: AsyncConnection, op: Operation) -> None:
+    person, _ = await write_person(conn, "wikidata", "Q1", PersonWrite(label="A"), op)
+    await write_person(conn, "wikidata", "Q2", PersonWrite(label="B"), op)
+    await delete_person(conn, person.id, op)
     with pytest.raises(NotFound):
         await get_person(conn, person.id)
     assert (await list_persons(conn, 10, 0))[1] == 1
-    again, is_new = await write_person(conn, "wikidata", "Q1", PersonWrite(label="A"))
+    again, is_new = await write_person(
+        conn, "wikidata", "Q1", PersonWrite(label="A"), op
+    )
     assert is_new and again.id != person.id

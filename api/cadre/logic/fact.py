@@ -30,9 +30,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Action, Authz, Resource
-from cadre.exc import InvalidWrite, NotFound, Unauthorized
+from cadre.authz import Action, Resource
+from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.coded import differs
+from cadre.logic.operation import Operation
 from cadre.logic.record import (
     get_record,
     get_resource,
@@ -41,7 +42,6 @@ from cadre.logic.record import (
     update_resource,
 )
 from cadre.model import (
-    Account,
     Fact,
     Rank,
     body_table,
@@ -202,21 +202,18 @@ async def save_with_facts(
     key: str,
     same_as: Sequence[RecordRef],
     facts: FactsWrite | None,
-    account: Account | None,
+    op: Operation,
     pick: Pick | None = None,
 ) -> tuple[RowMapping, bool]:
     """Save a resource as `save_resource` does, then add the write's facts.
 
     The facts attach to the record the write addresses, and their author is the
-    account; a write that carries facts without one is `Unauthorized`. With `pick`,
-    the picked columns are computed first, from the facts the resource will hold
-    after the write, the claims this write deprecates left out, and saved with the
-    rest.
+    operation's account. With `pick`, the picked columns are computed first, from
+    the facts the resource will hold after the write, the claims this write
+    deprecates left out, and saved with the rest.
     """
     rows: list[dict[str, Any]] = []
     if facts is not None:
-        if account is None:
-            raise Unauthorized("A write that carries facts needs a bearer token")
         rows = clean_facts(table.name, facts)
     if pick is not None:
         stored: Mapping[str, Any] = {}
@@ -239,9 +236,10 @@ async def save_with_facts(
     row, created = await save_resource(
         conn, table, existing_id, columns, namespace, key, same_as
     )
-    if account is not None and rows:
+    op.touch(table.name, row["id"])
+    if rows:
         record = {"resource": table.name, "namespace": namespace, "key": key}
-        if await add_facts(conn, record, rows, account.id):
+        if await add_facts(conn, record, rows, op.account.id):
             await mark_changed(conn, table, [row["id"]])
             row = await get_resource(conn, table, row["id"])
     return row, created
@@ -415,7 +413,7 @@ async def retire_record_fact_rows(
 
 
 async def retire_fact_rows(
-    conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
+    conn: AsyncConnection, op: Operation, ids: Sequence[int], batch: bool = True
 ) -> dict[str, set[int]]:
     """Retire facts by id; returns the ids of the resources that lost a fact.
 
@@ -435,7 +433,7 @@ async def retire_fact_rows(
             loc = ("body", "ids", i) if batch else None
             raise NotFound(f"No fact with id {fact_id}", loc=loc)
     for resource in sorted(set(known.values())):
-        authz.require(Resource(resource), Action.write)
+        op.authz.require(Resource(resource), Action.write)
     stmt = (
         update(fact_table)
         .where(fact_table.c.id.in_(ids), fact_table.c.deleted_at.is_(None))
@@ -456,4 +454,6 @@ async def retire_fact_rows(
         changed[row.resource].add(row.resource_id)
     for resource, resource_ids in changed.items():
         await mark_changed(conn, TABLES[resource], sorted(resource_ids))
+        for resource_id in resource_ids:
+            op.touch(resource, resource_id)
     return dict(changed)

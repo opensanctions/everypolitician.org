@@ -3,11 +3,17 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
-from cadre.auth import AccountDep
+from cadre.api.params import (
+    MERGE_DESCRIPTION,
+    NOTE,
+    LimitQuery,
+    OffsetQuery,
+    OperationDep,
+)
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import body as logic
+from cadre.logic.operation import commit
 from cadre.model import body_table
 from cadre.shapes.body import BodyDetail, BodyHit, BodyRead, BodyWrite
 from cadre.shapes.common import MergeWrite, Page
@@ -52,9 +58,9 @@ async def list_bodies(
     description=MERGE_DESCRIPTION,
     dependencies=[BODY_WRITE],
 )
-async def merge_bodies(conn: ConnDep, data: MergeWrite) -> BodyDetail:
-    body = await logic.merge_bodies(conn, data.records)
-    await conn.commit()
+async def merge_bodies(conn: ConnDep, op: OperationDep, data: MergeWrite) -> BodyDetail:
+    body = await logic.merge_bodies(conn, data.records, op)
+    await commit(conn, op)
     return await logic.read_body(conn, body)
 
 
@@ -93,10 +99,10 @@ async def write_body(
     key: str,
     data: BodyWrite,
     response: Response,
-    account: AccountDep,
+    op: OperationDep,
 ) -> BodyDetail:
-    body, created = await logic.write_body(conn, namespace, key, data, account)
-    await conn.commit()
+    body, created = await logic.write_body(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return await logic.read_body(conn, body)
@@ -106,23 +112,25 @@ async def write_body(
     "/{body_id}",
     summary="Delete a body by id",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[BODY_WRITE],
+    dependencies=[BODY_WRITE, NOTE],
 )
-async def delete_body(conn: ConnDep, body_id: int) -> None:
-    await logic.delete_body(conn, body_id)
-    await conn.commit()
+async def delete_body(conn: ConnDep, op: OperationDep, body_id: int) -> None:
+    await logic.delete_body(conn, body_id, op)
+    await commit(conn, op)
 
 
 @router.delete(
     "/r/{namespace}/{key}",
     summary="Delete a body by record key",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[BODY_WRITE],
+    dependencies=[BODY_WRITE, NOTE],
 )
-async def delete_body_by_key(conn: ConnDep, namespace: str, key: str) -> None:
+async def delete_body_by_key(
+    conn: ConnDep, op: OperationDep, namespace: str, key: str
+) -> None:
     body = await logic.get_body_by_key(conn, namespace, key)
-    await logic.delete_body(conn, body.id)
-    await conn.commit()
+    await logic.delete_body(conn, body.id, op)
+    await commit(conn, op)
 
 
 add_fact_routes(router, body_table)

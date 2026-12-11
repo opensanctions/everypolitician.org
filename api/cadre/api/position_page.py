@@ -2,11 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from cadre.api.params import LimitQuery, OffsetQuery
-from cadre.auth import AccountDep
+from cadre.api.params import LimitQuery, OffsetQuery, OperationDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
 from cadre.logic import position_page as logic
+from cadre.logic.operation import commit
 from cadre.logic.position import get_position_by_key
 from cadre.model import PageStatus, PositionPage
 from cadre.shapes.common import Page
@@ -68,12 +68,12 @@ async def write_page(
     key: str,
     data: PositionPageWrite,
     response: Response,
-    account: AccountDep,
+    op: OperationDep,
 ) -> PositionPage:
     """Upsert the page on (position, URL): 201 when it is new, 200 otherwise, changing
     only the fields given. There is no delete; pages go with their position."""
-    page, created = await logic.write_page(conn, namespace, key, data, account)
-    await conn.commit()
+    page, created = await logic.write_page(conn, namespace, key, data, op)
+    await commit(conn, op)
     if created:
         response.status_code = status.HTTP_201_CREATED
     return page

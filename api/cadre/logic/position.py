@@ -13,6 +13,7 @@ from cadre.keys import NAMESPACE_EP
 from cadre.logic import coded
 from cadre.logic.fact import add_facts, facts_of, retire_derived_facts, save_with_facts
 from cadre.logic.merge import merge_by_refs, resolve_target
+from cadre.logic.operation import Operation
 from cadre.logic.reconcile import index_position, reconcile_rows
 from cadre.logic.record import (
     delete_resource,
@@ -32,7 +33,6 @@ from cadre.logic.territory import (
 )
 from cadre.logic.text import pick_label
 from cadre.model import (
-    Account,
     Position,
     PositionSuccessor,
     Status,
@@ -102,17 +102,24 @@ async def write_position(
     namespace: str,
     key: str,
     data: PositionWrite,
-    account: Account,
+    op: Operation,
 ) -> tuple[Position, bool]:
     """Create or update the position holding a record; returns it and whether created.
 
     Only the fields the write gives are changed, so a crawler re-sending a position
     leaves the type an alignment set alone. A write that leaves the territory empty
     takes the body's. A position in a historical territory is historical whatever
-    the write says. The account authors the facts derived from the territory.
+    the write says. The operation's account authors the facts derived from the
+    territory.
     """
     existing_id, _ = await resolve_target(
-        conn, position_table, namespace, key, data.same_as, check_before=check_merge
+        conn,
+        position_table,
+        namespace,
+        key,
+        data.same_as,
+        op,
+        check_before=check_merge,
     )
     stored = None if existing_id is None else await get_position(conn, existing_id)
     columns = data.given(creating=existing_id is None)
@@ -145,12 +152,12 @@ async def write_position(
         key,
         data.same_as,
         data.facts,
-        account,
+        op,
         pick=partial(pick_position_columns, historical=chain_is_historical(chain)),
     )
     position = Position(**row)
     if stored is None or stored.territory_id != position.territory_id:
-        await derive_territory_facts(conn, position, account.id, chain)
+        await derive_territory_facts(conn, position, op.account.id, chain)
     else:
         await drop_merged_derived_facts(conn, position.id)
     await index_position(conn, position.id)
@@ -255,14 +262,20 @@ async def refresh_position_statuses(conn: AsyncConnection) -> int:
         after = positions[-1].id
 
 
-async def delete_position(conn: AsyncConnection, position_id: int) -> None:
+async def delete_position(
+    conn: AsyncConnection, position_id: int, op: Operation
+) -> None:
     """Delete a position and its records, unless something still refers to it."""
-    await delete_resource(conn, position_table, position_id)
+    await delete_resource(conn, position_table, position_id, op)
 
 
-async def merge_positions(conn: AsyncConnection, refs: Sequence[RecordRef]) -> Position:
+async def merge_positions(
+    conn: AsyncConnection, refs: Sequence[RecordRef], op: Operation
+) -> Position:
     """Merge the positions holding the records into one; returns the survivor."""
-    survivor = await merge_by_refs(conn, position_table, refs, check_before=check_merge)
+    survivor = await merge_by_refs(
+        conn, position_table, refs, op, check_before=check_merge
+    )
     await drop_merged_derived_facts(conn, survivor)
     await index_position(conn, survivor)
     return await get_position(conn, survivor)
@@ -298,7 +311,11 @@ async def read_position(conn: AsyncConnection, position: Position) -> PositionDe
 
 
 async def write_successor(
-    conn: AsyncConnection, namespace: str, key: str, data: SuccessorWrite
+    conn: AsyncConnection,
+    namespace: str,
+    key: str,
+    data: SuccessorWrite,
+    op: Operation,
 ) -> tuple[PositionSuccessor, bool]:
     """Link a position to the one that replaced it; returns the link and if it is new.
 
@@ -314,6 +331,7 @@ async def write_successor(
     row, created, changed = await coded.upsert_by(conn, table, pair, data)
     if changed:
         await mark_changed(conn, position_table, [predecessor.id, successor_id])
+    op.touch(RESOURCE, predecessor.id)
     return PositionSuccessor(**row), created
 
 
@@ -346,7 +364,7 @@ async def list_predecessors(
 
 
 async def delete_successor(
-    conn: AsyncConnection, position_id: int, successor_id: int
+    conn: AsyncConnection, position_id: int, successor_id: int, op: Operation
 ) -> None:
     table = position_successor_table
     stmt = (
@@ -361,6 +379,7 @@ async def delete_successor(
         msg = f"Position {successor_id} is not a successor of position {position_id}"
         raise NotFound(msg)
     await mark_changed(conn, position_table, [position_id, successor_id])
+    op.touch(RESOURCE, position_id)
 
 
 async def check_merge(conn: AsyncConnection, ids: Sequence[int]) -> None:

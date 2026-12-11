@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic import coded
+from cadre.logic.operation import Operation
 from cadre.logic.record import resolve_refs
 from cadre.logic.world import bump_world
 from cadre.model import (
@@ -35,21 +36,21 @@ async def list_regimes(
 
 
 async def write_regime(
-    conn: AsyncConnection, code: str, data: RegimeWrite
+    conn: AsyncConnection, code: str, data: RegimeWrite, op: Operation
 ) -> tuple[Regime, bool]:
     """Create a regime or change the fields the write gives."""
     creating = not await coded.exists(conn, regime_table, code)
     columns = data.given(creating)
     refs = {"issuer": (territory_table.name, "issuer_id")}
     await resolve_refs(conn, columns, refs)
-    row, created = await coded.upsert(conn, regime_table, code, columns)
+    row, created = await coded.upsert(conn, regime_table, code, columns, op)
     await bump_world(conn)
     return Regime(**row), created
 
 
-async def delete_regime(conn: AsyncConnection, code: str) -> None:
+async def delete_regime(conn: AsyncConnection, code: str, op: Operation) -> None:
     """Delete a regime, unless it still has rules."""
-    await coded.remove(conn, regime_table, code)
+    await coded.remove(conn, regime_table, code, op)
     await bump_world(conn)
 
 
@@ -69,7 +70,7 @@ async def list_rules(
 
 
 async def write_rule(
-    conn: AsyncConnection, code: str, data: RuleWrite
+    conn: AsyncConnection, code: str, data: RuleWrite, op: Operation
 ) -> tuple[Rule, bool]:
     """Create a rule or change the fields the write gives.
 
@@ -84,7 +85,7 @@ async def write_rule(
     if replace_links:
         await check_links(conn, data.position_types or [])
         changed = await stored_links(conn, code) != wanted
-    row, created = await coded.upsert(conn, rule_table, code, columns, changed)
+    row, created = await coded.upsert(conn, rule_table, code, columns, op, changed)
     if replace_links:
         await replace_rule_links(conn, code, wanted)
     await bump_world(conn)
@@ -132,9 +133,9 @@ async def replace_rule_links(
         await conn.execute(upsert_links)
 
 
-async def delete_rule(conn: AsyncConnection, code: str) -> None:
+async def delete_rule(conn: AsyncConnection, code: str, op: Operation) -> None:
     """Delete a rule; its links go with it."""
-    await coded.remove(conn, rule_table, code)
+    await coded.remove(conn, rule_table, code, op)
     await bump_world(conn)
 
 

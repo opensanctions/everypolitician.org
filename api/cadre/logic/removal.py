@@ -23,6 +23,7 @@ from cadre.logic.exposure import (
     system_cutoff,
 )
 from cadre.logic.fact import purge_facts, record_join
+from cadre.logic.operation import Operation
 from cadre.logic.person import get_person
 from cadre.logic.reconcile import index_person
 from cadre.logic.record import update_resource
@@ -180,35 +181,44 @@ def redact(person: Person) -> Person:
     )
 
 
-async def restrict_person(conn: AsyncConnection, person_id: int) -> Person:
+async def restrict_person(
+    conn: AsyncConnection, person_id: int, op: Operation
+) -> Person:
     """Keep a person's data but stop using it while a dispute is open.
 
     The person leaves the reconcile index until the restriction is lifted.
     """
     person = await get_person(conn, person_id)
+    op.touch(person_table.name, person_id)
     restricted = await set_status(conn, person, PersonStatus.restricted)
     await drop_index_row(conn, person_table.name, str(person_id))
     return restricted
 
 
-async def suppress_person(conn: AsyncConnection, person_id: int) -> Person:
+async def suppress_person(
+    conn: AsyncConnection, person_id: int, op: Operation
+) -> Person:
     """Stop processing a person's data after a successful objection or erasure.
 
     The person is slimmed at once and takes no writes until the decision is lifted.
     """
     person = await get_person(conn, person_id)
+    op.touch(person_table.name, person_id)
     await slim_person(conn, person)
     return await set_status(
         conn, await get_person(conn, person_id), PersonStatus.suppressed
     )
 
 
-async def release_person(conn: AsyncConnection, person_id: int, as_of: date) -> Person:
+async def release_person(
+    conn: AsyncConnection, person_id: int, as_of: date, op: Operation
+) -> Person:
     """Lift a restriction or suppression; the person takes the status exposure gives."""
     person = await get_person(conn, person_id)
     if person.status not in DECIDED:
         msg = f"Person {person.id} is {person.status}, not restricted or suppressed"
         raise InvalidWrite(msg, loc=("path",))
+    op.touch(person_table.name, person_id)
     status, _ = await computed_status(conn, person, as_of)
     released = await set_status(conn, person, status)
     await index_person(conn, person_id)

@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import InvalidWrite, NotFound
+from cadre.logic.operation import Operation
 from cadre.logic.territory import (
     delete_territory,
     expand_territories,
@@ -33,8 +34,10 @@ def ref(namespace: str, key: str) -> RecordRef:
 
 
 @pytest.mark.asyncio
-async def test_write_creates_territory_with_its_records(conn: AsyncConnection) -> None:
-    territory, created = await write_territory(conn, "rigour", "de", germany())
+async def test_write_creates_territory_with_its_records(
+    conn: AsyncConnection, op: Operation
+) -> None:
+    territory, created = await write_territory(conn, "rigour", "de", germany(), op)
     assert created
     assert territory.code == "de"
     assert territory.status == Status.active
@@ -51,13 +54,15 @@ async def test_write_creates_territory_with_its_records(conn: AsyncConnection) -
 @pytest.mark.asyncio
 async def test_write_updates_the_territory_holding_the_key(
     conn: AsyncConnection,
+    op: Operation,
 ) -> None:
-    first, _ = await write_territory(conn, "rigour", "de", germany())
+    first, _ = await write_territory(conn, "rigour", "de", germany(), op)
     second, created = await write_territory(
         conn,
         "rigour",
         "de",
         germany(label="Deutschland", is_country=True, population=83_000_000),
+        op,
     )
     assert not created
     assert second.id == first.id
@@ -68,56 +73,61 @@ async def test_write_updates_the_territory_holding_the_key(
 
 
 @pytest.mark.asyncio
-async def test_ep_keys_address_existing_ids_only(conn: AsyncConnection) -> None:
-    territory, _ = await write_territory(conn, "rigour", "de", germany())
+async def test_ep_keys_address_existing_ids_only(
+    conn: AsyncConnection, op: Operation
+) -> None:
+    territory, _ = await write_territory(conn, "rigour", "de", germany(), op)
     updated, created = await write_territory(
-        conn, "ep", str(territory.id), germany(label="Deutschland")
+        conn, "ep", str(territory.id), germany(label="Deutschland"), op
     )
     assert not created and updated.id == territory.id
     with pytest.raises(NotFound):
-        await write_territory(conn, "ep", "999", germany())
+        await write_territory(conn, "ep", "999", germany(), op)
 
 
 @pytest.mark.asyncio
-async def test_parent_is_resolved_by_record(conn: AsyncConnection) -> None:
-    de, _ = await write_territory(conn, "rigour", "de", germany())
+async def test_parent_is_resolved_by_record(
+    conn: AsyncConnection, op: Operation
+) -> None:
+    de, _ = await write_territory(conn, "rigour", "de", germany(), op)
     bw = TerritoryWrite(
         code="de-bw",
         label="Baden-Württemberg",
         level=Level.regional,
         parent=ref("rigour", "de"),
     )
-    territory, _ = await write_territory(conn, "rigour", "de-bw", bw)
+    territory, _ = await write_territory(conn, "rigour", "de-bw", bw, op)
     assert territory.parent_id == de.id
     with pytest.raises(NotFound) as missing:
         await write_territory(
-            conn, "rigour", "fr", germany(code="fr", parent=ref("rigour", "xx"))
+            conn, "rigour", "fr", germany(code="fr", parent=ref("rigour", "xx")), op
         )
     assert missing.value.loc == ("body", "parent")
     for parent in ("de", "de-bw"):
         with pytest.raises(InvalidWrite) as own:
             data = germany(parent=ref("rigour", parent))
-            await write_territory(conn, "rigour", "de", data)
+            await write_territory(conn, "rigour", "de", data, op)
         assert own.value.loc == ("body", "parent")
 
 
 @pytest.mark.asyncio
 async def test_same_as_attaches_records_and_merges_their_holders(
     conn: AsyncConnection,
+    op: Operation,
 ) -> None:
     data = germany(same_as=[ref("wikidata", "Q183"), ref("geonames", "2921044")])
-    territory, _ = await write_territory(conn, "rigour", "de", data)
+    territory, _ = await write_territory(conn, "rigour", "de", data, op)
     assert await get_territory_by_key(conn, "wikidata", "Q183") == territory
     assert await get_territory_by_key(conn, "geonames", "2921044") == territory
     attached, created = await write_territory(
-        conn, "wikidata", "Q2", germany(code=None, same_as=[ref("rigour", "de")])
+        conn, "wikidata", "Q2", germany(code=None, same_as=[ref("rigour", "de")]), op
     )
     assert not created and attached.id == territory.id
-    await write_territory(conn, "rigour", "eu", germany(code="eu", label="EU"))
+    await write_territory(conn, "rigour", "eu", germany(code="eu", label="EU"), op)
     data = germany(code=None, label="DE", parent=ref("rigour", "eu"))
-    await write_territory(conn, "wikidata", "Q3", data)
+    await write_territory(conn, "wikidata", "Q3", data, op)
     merged, created = await write_territory(
-        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q3")])
+        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q3")]), op
     )
     assert not created and merged.id == territory.id
     assert await get_territory_by_key(conn, "wikidata", "Q3") == merged
@@ -127,23 +137,26 @@ async def test_same_as_attaches_records_and_merges_their_holders(
             "rigour",
             "fr",
             germany(code="fr", same_as=[ref("wikidata", "183")]),
+            op,
         )
 
 
 @pytest.mark.asyncio
-async def test_code_is_unique(conn: AsyncConnection) -> None:
-    await write_territory(conn, "rigour", "de", germany())
+async def test_code_is_unique(conn: AsyncConnection, op: Operation) -> None:
+    await write_territory(conn, "rigour", "de", germany(), op)
     with pytest.raises(InvalidWrite) as info:
-        await write_territory(conn, "rigour", "fr", germany())
+        await write_territory(conn, "rigour", "fr", germany(), op)
     assert info.value.loc == ("body", "code")
-    territory, _ = await write_territory(conn, "rigour", "fr", germany(code=None))
+    territory, _ = await write_territory(conn, "rigour", "fr", germany(code=None), op)
     assert territory.code is None
 
 
 @pytest.mark.asyncio
-async def test_key_format_is_checked_on_write(conn: AsyncConnection) -> None:
+async def test_key_format_is_checked_on_write(
+    conn: AsyncConnection, op: Operation
+) -> None:
     with pytest.raises(InvalidWrite) as info:
-        await write_territory(conn, "Rigour", "de", germany())
+        await write_territory(conn, "Rigour", "de", germany(), op)
     assert info.value.loc == ("path",)
 
 
@@ -156,9 +169,9 @@ async def test_unknown_territory_is_not_found(conn: AsyncConnection) -> None:
 
 
 @pytest.mark.asyncio
-async def test_list_pages_in_id_order(conn: AsyncConnection) -> None:
+async def test_list_pages_in_id_order(conn: AsyncConnection, op: Operation) -> None:
     for code in ["de", "fr", "it"]:
-        await write_territory(conn, "rigour", code, germany(code=code))
+        await write_territory(conn, "rigour", code, germany(code=code), op)
     rows, total = await list_territories(conn, limit=2, offset=1)
     assert total == 3
     assert [r.code for r in rows] == ["fr", "it"]
@@ -167,68 +180,74 @@ async def test_list_pages_in_id_order(conn: AsyncConnection) -> None:
 @pytest.mark.asyncio
 async def test_changed_at_moves_on_new_values_and_records(
     conn: AsyncConnection,
+    op: Operation,
 ) -> None:
-    first, _ = await write_territory(conn, "rigour", "de", germany())
+    first, _ = await write_territory(conn, "rigour", "de", germany(), op)
     await conn.commit()
-    same, _ = await write_territory(conn, "rigour", "de", germany())
+    same, _ = await write_territory(conn, "rigour", "de", germany(), op)
     await conn.commit()
     assert same.updated_at > first.updated_at
     assert same.changed_at == first.changed_at
-    relabeled, _ = await write_territory(conn, "rigour", "de", germany(label="DE"))
+    relabeled, _ = await write_territory(conn, "rigour", "de", germany(label="DE"), op)
     await conn.commit()
     assert relabeled.changed_at > same.changed_at
     data = germany(label="DE", same_as=[ref("wikidata", "Q183")])
-    linked, _ = await write_territory(conn, "rigour", "de", data)
+    linked, _ = await write_territory(conn, "rigour", "de", data, op)
     await conn.commit()
     assert linked.changed_at > relabeled.changed_at
-    again, _ = await write_territory(conn, "rigour", "de", data)
+    again, _ = await write_territory(conn, "rigour", "de", data, op)
     assert again.changed_at == linked.changed_at
 
 
 @pytest.mark.asyncio
-async def test_delete_frees_the_keys_unless_referred_to(conn: AsyncConnection) -> None:
+async def test_delete_frees_the_keys_unless_referred_to(
+    conn: AsyncConnection, op: Operation
+) -> None:
     de, _ = await write_territory(
-        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q183")])
+        conn, "rigour", "de", germany(same_as=[ref("wikidata", "Q183")]), op
     )
     bw_data = germany(code="de-bw", parent=ref("rigour", "de"))
-    bw, _ = await write_territory(conn, "rigour", "de-bw", bw_data)
+    bw, _ = await write_territory(conn, "rigour", "de-bw", bw_data, op)
     with pytest.raises(InvalidWrite):
-        await delete_territory(conn, de.id)
-    await delete_territory(conn, bw.id)
-    await delete_territory(conn, de.id)
+        await delete_territory(conn, de.id, op)
+    await delete_territory(conn, bw.id, op)
+    await delete_territory(conn, de.id, op)
     with pytest.raises(NotFound):
         await get_territory(conn, de.id)
     with pytest.raises(NotFound):
         await get_territory_by_key(conn, "wikidata", "Q183")
     with pytest.raises(NotFound):
-        await delete_territory(conn, de.id)
-    again, created = await write_territory(conn, "rigour", "de", germany())
+        await delete_territory(conn, de.id, op)
+    again, created = await write_territory(conn, "rigour", "de", germany(), op)
     assert created and again.id != de.id
 
 
 @pytest.mark.asyncio
-async def test_write_changes_only_the_given_fields(conn: AsyncConnection) -> None:
+async def test_write_changes_only_the_given_fields(
+    conn: AsyncConnection, op: Operation
+) -> None:
     await write_territory(
         conn,
         "rigour",
         "de",
         germany(population=83_000_000, status=Status.dissolved),
+        op,
     )
     kept, _ = await write_territory(
-        conn, "rigour", "de", TerritoryWrite(label="Deutschland")
+        conn, "rigour", "de", TerritoryWrite(label="Deutschland"), op
     )
     assert kept.label == "Deutschland"
     assert kept.population == 83_000_000 and kept.status == Status.dissolved
     reset, _ = await write_territory(
-        conn, "rigour", "de", TerritoryWrite(population=None, status=None)
+        conn, "rigour", "de", TerritoryWrite(population=None, status=None), op
     )
     assert reset.population is None and reset.status == Status.active
     assert reset.label == "Deutschland"
     with pytest.raises(InvalidWrite) as nulled:
-        await write_territory(conn, "rigour", "de", TerritoryWrite(label=None))
+        await write_territory(conn, "rigour", "de", TerritoryWrite(label=None), op)
     assert nulled.value.loc == ("body", "label")
     with pytest.raises(InvalidWrite) as missing:
-        await write_territory(conn, "rigour", "fr", TerritoryWrite(label="France"))
+        await write_territory(conn, "rigour", "fr", TerritoryWrite(label="France"), op)
     assert missing.value.loc == ("body", "level")
 
 
@@ -263,36 +282,40 @@ async def test_every_territory_fits_its_place_in_the_hierarchy(
     parent: RecordRef | None,
     level: Level,
     fits: bool,
+    op: Operation,
 ) -> None:
-    await write_territory(conn, "rigour", "de", germany())
+    await write_territory(conn, "rigour", "de", germany(), op)
     bw = germany(
         code=None,
         label="Baden-Württemberg",
         level=Level.regional,
         parent=ref("rigour", "de"),
     )
-    await write_territory(conn, "wikidata", "Q2", bw)
+    await write_territory(conn, "wikidata", "Q2", bw, op)
     data = germany(code=None, label="X", level=level, parent=parent)
     if fits:
-        await write_territory(conn, namespace, key, data)
+        await write_territory(conn, namespace, key, data, op)
         await conn.commit()
         with pytest.raises(InvalidWrite) as lowered:
             data = TerritoryWrite(level=Level.municipal)
-            await write_territory(conn, "rigour", "de", data)
+            await write_territory(conn, "rigour", "de", data, op)
         assert lowered.value.loc == ("body", "level")
         await conn.rollback()
         with pytest.raises(InvalidWrite) as reset:
-            await write_territory(conn, "wikidata", "Q2", TerritoryWrite(parent=None))
+            await write_territory(
+                conn, "wikidata", "Q2", TerritoryWrite(parent=None), op
+            )
         assert reset.value.loc == ("body", "parent")
     else:
         with pytest.raises(InvalidWrite) as unfit:
-            await write_territory(conn, namespace, key, data)
+            await write_territory(conn, namespace, key, data, op)
         assert unfit.value.loc == ("body", "parent")
 
 
 @pytest.mark.asyncio
 async def test_territories_below_and_expansion_walk_the_hierarchy(
     conn: AsyncConnection,
+    op: Operation,
 ) -> None:
     chain = [("de", None), ("de-by", "de"), ("de-by-m", "de-by"), ("de-bw", "de")]
     ids: dict[str, int] = {}
@@ -305,7 +328,7 @@ async def test_territories_below_and_expansion_walk_the_hierarchy(
             if parent is None
             else RecordRef(namespace="rigour", key=parent),
         )
-        written, _ = await write_territory(conn, "rigour", code, data)
+        written, _ = await write_territory(conn, "rigour", code, data, op)
         ids[code] = written.id
     assert await territories_below(conn, ids["de"]) == {
         ids["de-by"],

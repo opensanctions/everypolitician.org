@@ -1,6 +1,7 @@
-"""Reading the audit log: the history of one resource."""
+"""Reading the audit log: the history of one resource, and events by id."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -23,24 +24,34 @@ async def read_history(
     )
     total = await conn.scalar(select(func.count()).select_from(touched.subquery()))
     stmt = (
-        select(audit_event_table)
-        .where(audit_event_table.c.id.in_(touched))
-        .order_by(audit_event_table.c.id.desc())
+        touched.order_by(audit_resource_table.c.event_id.desc())
         .limit(limit)
         .offset(offset)
     )
+    ids = list((await conn.scalars(stmt)).all())
+    return await read_events(conn, ids), total or 0
+
+
+async def read_events(conn: AsyncConnection, ids: Sequence[int]) -> list[EventRead]:
+    """Return the events with these ids, newest first, with the resources they touched."""
+    if not ids:
+        return []
+    stmt = (
+        select(audit_event_table)
+        .where(audit_event_table.c.id.in_(ids))
+        .order_by(audit_event_table.c.id.desc())
+    )
     events = [AuditEvent(**row._mapping) for row in await conn.execute(stmt)]
     resources: dict[int, list[TouchedResource]] = defaultdict(list)
-    if events:
-        stmt = (
-            select(audit_resource_table)
-            .where(audit_resource_table.c.event_id.in_([e.id for e in events]))
-            .order_by(audit_resource_table.c.resource, audit_resource_table.c.ref)
-        )
-        for row in await conn.execute(stmt):
-            touch = TouchedResource(resource=row.resource, ref=row.ref)
-            resources[row.event_id].append(touch)
-    results = [
+    stmt = (
+        select(audit_resource_table)
+        .where(audit_resource_table.c.event_id.in_(ids))
+        .order_by(audit_resource_table.c.resource, audit_resource_table.c.ref)
+    )
+    for row in await conn.execute(stmt):
+        touch = TouchedResource(resource=row.resource, ref=row.ref)
+        resources[row.event_id].append(touch)
+    return [
         EventRead(
             **event.model_dump(exclude={"moved"}),
             moved=[MovedRecord(**m) for m in event.moved or []],
@@ -48,4 +59,3 @@ async def read_history(
         )
         for event in events
     ]
-    return results, total or 0
