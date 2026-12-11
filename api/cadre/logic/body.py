@@ -23,7 +23,7 @@ from cadre.logic.record import (
     resolve_refs,
 )
 from cadre.logic.territory import expand_territories
-from cadre.logic.text import pick_label
+from cadre.logic.text import require_label
 from cadre.model import Body, body_table, body_type_table, territory_table
 from cadre.shapes.body import BodyDetail, BodyHit, BodyRead, BodyWrite
 from cadre.shapes.common import RecordRef
@@ -109,11 +109,7 @@ def pick_body_columns(
     """Pick a body's label from its names when it has none."""
     if columns.get("label") is not None:
         return {}
-    label = pick_label(facts.get("name", []), facts.get("alias", []))
-    if label is None:
-        msg = "A body needs a label, or a name or alias fact to pick one from"
-        raise InvalidWrite(msg, loc=("body", "label"))
-    return {"label": label}
+    return {"label": require_label(facts, "body")}
 
 
 async def read_bodies(conn: AsyncConnection, bodies: list[Body]) -> list[BodyRead]:

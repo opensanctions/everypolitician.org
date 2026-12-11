@@ -23,7 +23,7 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
-from cadre.logic.text import pick_label
+from cadre.logic.text import require_label
 from cadre.logic.world import bump_world
 from cadre.model import (
     Level,
@@ -128,11 +128,7 @@ def pick_territory_columns(
     """Pick a territory's label from its names when it has none."""
     if columns.get("label") is not None:
         return {}
-    label = pick_label(facts.get("name", []), facts.get("alias", []))
-    if label is None:
-        msg = "A territory needs a label, or a name or alias fact to pick one from"
-        raise InvalidWrite(msg, loc=("body", "label"))
-    return {"label": label}
+    return {"label": require_label(facts, "territory")}
 
 
 async def find_hierarchy_fault(

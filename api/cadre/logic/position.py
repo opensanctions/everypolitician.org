@@ -31,7 +31,7 @@ from cadre.logic.territory import (
     territory_chain,
     territory_facts,
 )
-from cadre.logic.text import pick_label
+from cadre.logic.text import require_label
 from cadre.model import (
     Position,
     PositionSuccessor,
@@ -218,11 +218,7 @@ def pick_position_columns(
     if historical:
         picked["status"] = Status.historical.value
     if columns.get("label") is None:
-        label = pick_label(facts.get("name", []), facts.get("alias", []))
-        if label is None:
-            msg = "A position needs a label, or a name or alias fact to pick one from"
-            raise InvalidWrite(msg, loc=("body", "label"))
-        picked["label"] = label
+        picked["label"] = require_label(facts, "position")
     return picked
 
 
