@@ -1,11 +1,14 @@
 """Command line entry point."""
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import TextIO
 
 import click
 import uvicorn
+from followthemoney.statement.serialize import CSVStatementWriter
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
@@ -14,6 +17,7 @@ from cadre.authz import ANONYMOUS, ROLES, VISITOR
 from cadre.db import get_engine
 from cadre.exc import CadreError
 from cadre.logic import account as account_logic
+from cadre.logic.export import export_statements
 from cadre.logic.reprocess import reprocess as reprocess_logic
 from cadre.logs import configure_logging
 from cadre.model import AccountKind
@@ -44,6 +48,28 @@ def serve(host: str, port: int) -> None:
 def reprocess() -> None:
     """Fold duplicate tenures, bring statuses up to date and refresh the index."""
     in_transaction(lambda conn: reprocess_logic(conn, datetime.now(UTC)))
+
+
+@cli.command()
+@click.argument("output", default="-")
+def export(output: str) -> None:
+    """Write the export for today as statement CSV, to a path or to stdout (-)."""
+    if output == "-":
+        write_export(sys.stdout)
+        return
+    with open(output, "w", newline="", encoding="utf-8") as fh:
+        write_export(fh)
+
+
+def write_export(fh: TextIO) -> None:
+    writer = CSVStatementWriter(fh)
+
+    async def write(conn: AsyncConnection) -> None:
+        async for stmt in export_statements(conn, datetime.now(UTC)):
+            writer.write(stmt)
+
+    in_transaction(write)
+    writer.close()
 
 
 @cli.group()

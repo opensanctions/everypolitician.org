@@ -335,6 +335,29 @@ async def facts_of(conn: AsyncConnection, resource: str, resource_id: int) -> Fa
     return dict(facts)
 
 
+async def live_facts_of(
+    conn: AsyncConnection, resource: str, ids: Sequence[int]
+) -> dict[int, list[Fact]]:
+    """Map each resource to its live facts across all its records, in one query."""
+    if not ids:
+        return {}
+    stmt = (
+        select(fact_table, record_table.c.resource_id)
+        .join(record_table, record_join())
+        .where(
+            record_table.c.resource == resource,
+            record_table.c.resource_id.in_(ids),
+            fact_table.c.deleted_at.is_(None),
+        )
+        .order_by(fact_table.c.id)
+    )
+    facts: dict[int, list[Fact]] = defaultdict(list)
+    for row in await conn.execute(stmt):
+        values = dict(row._mapping)
+        facts[values.pop("resource_id")].append(Fact(**values))
+    return dict(facts)
+
+
 async def purge_facts(conn: AsyncConnection, resource: str, resource_id: int) -> None:
     """Delete every fact row on a resource's records, retired ones included.
 

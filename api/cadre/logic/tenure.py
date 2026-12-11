@@ -337,6 +337,34 @@ async def live_tenures_of_person(conn: AsyncConnection, person_id: int) -> list[
     return [Tenure(**row._mapping) for row in await conn.execute(stmt)]
 
 
+async def live_tenures_of_persons(
+    conn: AsyncConnection, person_ids: Sequence[int]
+) -> dict[int, list[Tenure]]:
+    """Map each person to their live tenures, in one query for a batch of persons."""
+    if not person_ids:
+        return {}
+    table = tenure_table
+    stmt = (
+        select(table, record_table.c.resource_id.label("holder_id"))
+        .join(
+            record_table,
+            (record_table.c.resource == person_table.name)
+            & (record_table.c.namespace == table.c.person_namespace)
+            & (record_table.c.key == table.c.person_key),
+        )
+        .where(
+            table.c.merged_into_id.is_(None),
+            record_table.c.resource_id.in_(person_ids),
+        )
+        .order_by(table.c.id)
+    )
+    held: dict[int, list[Tenure]] = {}
+    for row in await conn.execute(stmt):
+        values = dict(row._mapping)
+        held.setdefault(values.pop("holder_id"), []).append(Tenure(**values))
+    return held
+
+
 async def live_tenures_of_pair(
     conn: AsyncConnection, person_id: int, position_id: int
 ) -> list[Tenure]:

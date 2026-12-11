@@ -28,12 +28,17 @@ Shape
   position in memory.
 - zavod reads the whole dataset on every run, so the stream is neither ordered nor
   built to be diffed.
+- Persons are read in batches; each batch's tenures, exposures and facts take a few
+  queries, not a few per person.
 
 Selection
 
-- A person is exported while they are exposed or retained under some regime, which
-  rules out the discarded and the lapsed, and while they are neither restricted nor
-  suppressed (`removal.md`).
+- A person is exported while they are exposed or retained under some regime, while
+  their data is retained, and while they are neither restricted nor suppressed
+  (`removal.md`). Both exposure tests are needed: a rule with no `max_retention`
+  retains its window forever, while retention counts named periods only, so a
+  lapsed person can still hold a retained window. Retention is computed for the day
+  of the export, not read from the status the sweep last set.
 - Every live tenure of an exported person is exported, whatever its own exposure.
 - A position is exported when an exported occupancy names it, and only then.
 
@@ -76,7 +81,3 @@ Generated statements
 - `sourceUrl` from each fact's `source_url`, on that fact's entity.
 - `name` from the picked label, when no name fact carries that value.
 
-## Open
-
-- The bulk path: one pass over tenures joined to persons and positions, with the
-  batched tenure reader over batches.

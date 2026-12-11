@@ -480,6 +480,19 @@ async def person_exposure(
     """
     tenures = await live_tenures_of_person(conn, person.id)
     exposures = await tenure_exposures(conn, tenures, as_of)
+    return fold_person(person, exposures, as_of, regimes)
+
+
+def fold_person(
+    person: Person,
+    exposures: Sequence[TenureExposure],
+    as_of: date,
+    regimes: Sequence[str] | None = None,
+) -> PersonExposure:
+    """Answer a person's exposure from their tenures' exposures, already read.
+
+    For readers that answer the tenures of many persons at once, as the export does.
+    """
     discarded = discard_reason(person.birth_date, person.death_date, as_of)
     if discarded is not None:
         folded: list[RegimeExposure] = []
@@ -502,5 +515,5 @@ async def person_exposure(
         regimes=folded,
         retained=retained,
         retained_until=retained_until,
-        tenures=exposures,
+        tenures=list(exposures),
     )
