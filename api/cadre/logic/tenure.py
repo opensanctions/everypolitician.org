@@ -116,20 +116,25 @@ def sole_term_match(tenure: Tenure, group: Sequence[Tenure]) -> Tenure | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def foldable_pair(group: Sequence[Tenure]) -> tuple[Tenure, Tenure] | None:
-    """Find the first tenure, by id, that is the sole match of its own sole match.
+def mutual_term_match(tenure: Tenure, group: Sequence[Tenure]) -> Tenure | None:
+    """Return the tenure's sole term match in the group, if the tenure is its sole match too.
 
     The rule is not transitive, so a tenure that matches two others which contradict
     each other is ambiguous, and stays for a human or a job; only a match that is
     unambiguous from both sides folds.
     """
+    match = sole_term_match(tenure, group)
+    if match is None:
+        return None
+    back = sole_term_match(match, group)
+    return match if back is not None and back.id == tenure.id else None
+
+
+def foldable_pair(group: Sequence[Tenure]) -> tuple[Tenure, Tenure] | None:
+    """Find the first tenure, by id, that has a mutual term match, and that match."""
     for a in group:
-        b = sole_term_match(a, group)
-        if (
-            b is not None
-            and (c := sole_term_match(b, group)) is not None
-            and c.id == a.id
-        ):
+        b = mutual_term_match(a, group)
+        if b is not None:
             return a, b
     return None
 
@@ -242,11 +247,8 @@ async def fold_tenure(
     if person_id is None or position_id is None:
         return None
     group = await live_tenures_of_pair(conn, person_id, position_id)
-    match = sole_term_match(tenure, group)
+    match = mutual_term_match(tenure, group)
     if match is None:
-        return None
-    back = sole_term_match(match, group)
-    if back is None or back.id != tenure.id:
         return None
     survivor = await fold_pair(conn, match, tenure, op)
     return await get_tenure(conn, survivor)
