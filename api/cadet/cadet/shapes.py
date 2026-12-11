@@ -4,7 +4,7 @@ Every shape refuses fields it does not know, so a change on the server side surf
 as a validation error here rather than as data silently dropped.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -391,3 +391,90 @@ class BodyHit(Body):
 
 class PositionHit(Position):
     score: float
+
+
+class WindowState(StrEnum):
+    """What one rule says about a tenure on a given day."""
+
+    exposed = "exposed"
+    retained = "retained"
+    lapsed = "lapsed"
+
+
+class Discard(StrEnum):
+    """The system rule that removes a person from exposure altogether."""
+
+    dead = "dead"
+    aged = "aged"
+    minor = "minor"
+
+
+class PositionExposure(Shape):
+    """The rules, regimes and topics of a position; a historical one has no rules."""
+
+    position: int
+    status: Status
+    rules: list[str]
+    regimes: list[str]
+    topics: list[str]
+
+
+class RuleWindow(Shape):
+    """What one rule says about a tenure on the day asked about.
+
+    The regime requires treatment through `exposed_until` and permits it through
+    `retained_until`; null is no end.
+    """
+
+    rule: str
+    regime: str
+    state: WindowState
+    exposed_until: date | None
+    retained_until: date | None
+
+
+class Retention(Shape):
+    """How long the data on a tenure is kept; `until` is null while it may be held."""
+
+    rule: str
+    until: date | None
+
+
+class TenureExposure(Shape):
+    """A tenure's windows under every rule of its position, and its retention.
+
+    No windows when the position is historical or the tenure starts after `as_of`;
+    no retention when no rule names a period, so the tenure keeps nobody.
+    """
+
+    tenure: int
+    as_of: date
+    position: PositionExposure
+    status: TenureStatus
+    ended_on: str | None
+    windows: list[RuleWindow]
+    retention: Retention | None
+
+
+class RegimeExposure(Shape):
+    """What one regime says about a person: exposed or retained, through `until`."""
+
+    regime: str
+    state: WindowState
+    until: date | None
+
+
+class PersonExposure(Shape):
+    """The regimes that apply to a person on `as_of` and how long they are kept.
+
+    `retained` is the exporter's keep test; `regimes` is narrowed by the regime
+    filter and empty when a system rule discards the person.
+    """
+
+    person: int
+    as_of: date
+    discarded: Discard | None
+    regimes: list[RegimeExposure]
+    retained: bool
+    retained_until: date | None
+    tenures: list[TenureExposure]

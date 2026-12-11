@@ -1,11 +1,15 @@
 """Query parameters and route descriptions shared across the routers."""
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import Query
 
 LimitQuery = Annotated[int, Query(ge=1, le=1000)]
 OffsetQuery = Annotated[int, Query(ge=0)]
+AsOfQuery = Annotated[
+    date | None, Query(description="The day the answer is for; today when absent.")
+]
 
 MERGE_DESCRIPTION = (
     "Folds the resources holding the given records into the one with the lowest id "

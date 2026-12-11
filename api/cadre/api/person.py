@@ -1,13 +1,17 @@
-from fastapi import APIRouter, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
+from cadre.logic import exposure
 from cadre.logic import person as logic
 from cadre.model import person_table
 from cadre.shapes.common import MergeWrite, Page
+from cadre.shapes.exposure import PersonExposure
 from cadre.shapes.person import PersonDetail, PersonHit, PersonRead, PersonWrite
 from cadre.shapes.reconcile import ReconcileQuery
 
@@ -46,6 +50,26 @@ async def merge_persons(conn: ConnDep, data: MergeWrite) -> PersonDetail:
 async def reconcile_persons(conn: ConnDep, query: ReconcileQuery) -> Page[PersonHit]:
     results, total = await logic.reconcile_persons(conn, query)
     return Page(results=results, total=total, limit=query.limit, offset=query.offset)
+
+
+@router.get(
+    "/{person_id}/exposure",
+    summary="The regimes that apply to a person on a day, and their retention",
+    dependencies=[PERSON_READ],
+)
+async def person_exposure(
+    conn: ConnDep,
+    person_id: int,
+    as_of: AsOfQuery = None,
+    regime: Annotated[
+        list[str] | None,
+        Query(description="Narrow the regimes to any of these codes."),
+    ] = None,
+) -> PersonExposure:
+    person = await logic.get_person(conn, person_id)
+    return await exposure.person_exposure(
+        conn, person, as_of or exposure.today(), regime
+    )
 
 
 @router.get("/{person_id}", summary="Get a person by id", dependencies=[PERSON_READ])

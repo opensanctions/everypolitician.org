@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import date
 from types import TracebackType
 from typing import Any, Self
 
@@ -19,9 +20,11 @@ from cadet.shapes import (
     Page,
     Person,
     PersonDetail,
+    PersonExposure,
     PersonHit,
     Position,
     PositionDetail,
+    PositionExposure,
     PositionHit,
     PositionType,
     PositionTypeHit,
@@ -31,6 +34,7 @@ from cadet.shapes import (
     Shape,
     Tenure,
     TenureDetail,
+    TenureExposure,
     TenureStatus,
     Territory,
     TerritoryDetail,
@@ -434,6 +438,35 @@ class CadreClient:
         params = filters(person=person, position=position, status=values)
         for item in self.pages("tenures", params=params):
             yield Tenure.model_validate(item)
+
+    def position_exposure(self, position_id: int) -> PositionExposure:
+        """Read the rules, regimes and topics of a position."""
+        response = self.get(f"positions/{position_id}/exposure")
+        return PositionExposure.model_validate_json(response.content)
+
+    def tenure_exposure(
+        self, tenure_id: int, as_of: date | None = None
+    ) -> TenureExposure:
+        """Read what each rule says about a tenure on a day, today by default."""
+        params = filters(as_of=None if as_of is None else as_of.isoformat())
+        response = self.get(f"tenures/{tenure_id}/exposure", params=params)
+        return TenureExposure.model_validate_json(response.content)
+
+    def person_exposure(
+        self,
+        person_id: int,
+        as_of: date | None = None,
+        regime: str | list[str] | None = None,
+    ) -> PersonExposure:
+        """Read the regimes that apply to a person on a day and their retention.
+
+        `regime` narrows the regimes answered and nothing else.
+        """
+        params = filters(
+            as_of=None if as_of is None else as_of.isoformat(), regime=regime
+        )
+        response = self.get(f"persons/{person_id}/exposure", params=params)
+        return PersonExposure.model_validate_json(response.content)
 
     def get_territory(self, ref: int | str | RecordRef) -> TerritoryDetail:
         """Read a territory by id, by rigour code or by any of its records.

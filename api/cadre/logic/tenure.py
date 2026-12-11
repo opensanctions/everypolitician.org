@@ -303,20 +303,34 @@ async def pairs_with_several_tenures(conn: AsyncConnection) -> list[tuple[int, i
     return [(row[0], row[1]) for row in await conn.execute(stmt)]
 
 
-async def live_tenure_ids_of_person(conn: AsyncConnection, person_id: int) -> list[int]:
-    """List the ids of the live tenures whose person end names any record of the person."""
+def held_by_person(person_id: int) -> ColumnElement[bool]:
+    """Match the live tenures whose person end names any record of the person."""
     table = tenure_table
     resource, namespace, key = ENDS["person"]
     records = record_columns(resource).where(record_table.c.resource_id == person_id)
+    return table.c.merged_into_id.is_(None) & tuple_(
+        table.c[namespace], table.c[key]
+    ).in_(records)
+
+
+async def live_tenure_ids_of_person(conn: AsyncConnection, person_id: int) -> list[int]:
+    """List the ids of the live tenures whose person end names any record of the person."""
     stmt = (
-        select(table.c.id)
-        .where(
-            table.c.merged_into_id.is_(None),
-            tuple_(table.c[namespace], table.c[key]).in_(records),
-        )
-        .order_by(table.c.id)
+        select(tenure_table.c.id)
+        .where(held_by_person(person_id))
+        .order_by(tenure_table.c.id)
     )
     return list((await conn.scalars(stmt)).all())
+
+
+async def live_tenures_of_person(conn: AsyncConnection, person_id: int) -> list[Tenure]:
+    """List the live tenures whose person end names any record of the person."""
+    stmt = (
+        select(tenure_table)
+        .where(held_by_person(person_id))
+        .order_by(tenure_table.c.id)
+    )
+    return [Tenure(**row._mapping) for row in await conn.execute(stmt)]
 
 
 async def live_tenures_of_pair(

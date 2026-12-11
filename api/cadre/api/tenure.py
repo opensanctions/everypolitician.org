@@ -3,13 +3,16 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from cadre.api.fact import add_fact_routes
-from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
+from cadre.api.params import MERGE_DESCRIPTION, AsOfQuery, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
+from cadre.exc import NotFound
+from cadre.logic import exposure
 from cadre.logic import tenure as logic
 from cadre.model import TenureStatus, tenure_table
 from cadre.shapes.common import MergeWrite, Page
+from cadre.shapes.exposure import TenureExposure
 from cadre.shapes.tenure import TenureDetail, TenureRead, TenureWrite
 
 TENURE_READ = requires(Resource.tenure, Action.read)
@@ -56,6 +59,21 @@ async def merge_tenures(conn: ConnDep, data: MergeWrite) -> TenureDetail:
     tenure = await logic.merge_tenures(conn, data.records)
     await conn.commit()
     return await logic.read_tenure(conn, tenure)
+
+
+@router.get(
+    "/{tenure_id}/exposure",
+    summary="What each rule says about a tenure on a day, and its retention",
+    dependencies=[TENURE_READ],
+)
+async def tenure_exposure(
+    conn: ConnDep, tenure_id: int, as_of: AsOfQuery = None
+) -> TenureExposure:
+    tenure = await logic.get_tenure(conn, tenure_id)
+    answer = await exposure.tenure_exposure(conn, tenure, as_of or exposure.today())
+    if answer is None:
+        raise NotFound(f"Tenure {tenure_id} names a position nothing holds")
+    return answer
 
 
 @router.get("/{tenure_id}", summary="Get a tenure by id", dependencies=[TENURE_READ])

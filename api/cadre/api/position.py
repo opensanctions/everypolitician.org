@@ -7,9 +7,11 @@ from cadre.api.params import MERGE_DESCRIPTION, LimitQuery, OffsetQuery
 from cadre.auth import AccountDep
 from cadre.authz import Action, Resource, requires
 from cadre.db import ConnDep
+from cadre.logic import exposure
 from cadre.logic import position as logic
 from cadre.model import PositionSuccessor, position_table
 from cadre.shapes.common import MergeWrite, Page
+from cadre.shapes.exposure import PositionExposure
 from cadre.shapes.position import (
     PositionDetail,
     PositionHit,
@@ -54,6 +56,16 @@ async def list_positions(
     )
     results = await logic.read_positions(conn, rows)
     return Page(results=results, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/{position_id}/exposure",
+    summary="The rules, regimes and topics of a position",
+    dependencies=[POSITION_READ],
+)
+async def position_exposure(conn: ConnDep, position_id: int) -> PositionExposure:
+    position = await logic.get_position(conn, position_id)
+    return await exposure.position_exposure(conn, position)
 
 
 @router.post(

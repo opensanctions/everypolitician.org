@@ -238,6 +238,104 @@ rules:
       - type: party.deputy
       - type: party.senior_official
 
+  # The OTHER rules read the seniority test, not the examples: types the Glossary does
+  # not name but national regimes treat as prominent. Kept apart from the example-backed
+  # tiers so a retention answer shows which reading it rests on.
+  - code: FATF-NATIONAL-OTHER
+    label: Other senior national public officials
+    citation: FATF Recommendations, General Glossary, "Politically Exposed Persons (PEPs)", non-exhaustive examples and the exclusion of middle ranking and junior individuals
+    quote: >-
+      The definition of PEPs is not intended to cover middle ranking or more junior
+      individuals in the foregoing categories.
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 1826
+    scope: any
+    position_types:
+      - type: agency.board_member
+        note: Senior government official.
+      - type: audit_office.member
+        note: Senior government official.
+      - type: central_bank.board_member
+        note: Senior government official.
+      - type: regulator.board_member
+        note: Senior government official.
+      - type: regulator.deputy
+        note: Senior government official.
+      - type: security_service.deputy
+        note: Senior government official.
+      - type: diplomatic_mission.senior_staff
+        note: Senior government official.
+      - type: prosecution.deputy
+        note: Senior judicial official where prosecution sits in the judiciary, otherwise senior government official.
+      - type: court.judge_appeal
+        note: Senior judicial official; many national lists include appeal courts.
+      - type: armed_forces.deputy
+        note: Senior military official.
+      - type: legislature.office_holder
+        note: Senior politician.
+      - type: state_representative
+        note: Senior politician.
+      - type: soe.board_member
+        note: Senior executive of a state owned corporation, read to the board.
+      - type: party.board_member
+        note: Important political party official.
+
+  - code: FATF-REGIONAL-OTHER
+    label: Other senior regional public officials
+    citation: FATF Recommendations, General Glossary, "Politically Exposed Persons (PEPs)", non-exhaustive examples and the exclusion of middle ranking and junior individuals
+    quote: >-
+      The definition of PEPs is not intended to cover middle ranking or more junior
+      individuals in the foregoing categories.
+    levels: [regional, subregional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 730
+    scope: any
+    position_types:
+      - type: agency.board_member
+      - type: audit_office.member
+      - type: central_bank.board_member
+      - type: regulator.board_member
+      - type: regulator.deputy
+      - type: security_service.deputy
+      - type: diplomatic_mission.senior_staff
+      - type: prosecution.deputy
+      - type: court.judge_appeal
+      - type: armed_forces.deputy
+      - type: legislature.office_holder
+      - type: state_representative
+      - type: soe.board_member
+      - type: party.board_member
+
+  - code: FATF-LOCAL-OTHER
+    label: Other senior local public officials
+    citation: FATF Recommendations, General Glossary, "Politically Exposed Persons (PEPs)", non-exhaustive examples and the exclusion of middle ranking and junior individuals
+    quote: >-
+      The definition of PEPs is not intended to cover middle ranking or more junior
+      individuals in the foregoing categories.
+    levels: [municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 365
+    scope: any
+    position_types:
+      - type: agency.board_member
+      - type: audit_office.member
+      - type: central_bank.board_member
+      - type: regulator.board_member
+      - type: regulator.deputy
+      - type: security_service.deputy
+      - type: diplomatic_mission.senior_staff
+      - type: prosecution.deputy
+      - type: court.judge_appeal
+      - type: armed_forces.deputy
+      - type: legislature.office_holder
+      - type: state_representative
+      - type: soe.board_member
+      - type: party.board_member
+
   - code: FATF-IO
     label: Senior management of international organisations
     citation: FATF Recommendations, General Glossary, "Politically Exposed Persons (PEPs)", international organisation PEPs
@@ -263,13 +361,14 @@ issues:
   - "Exclusion with no field: 'The definition of PEPs is not intended to cover middle ranking or more junior individuals in the foregoing categories.' Enforced only by not linking middle or junior types."
   - "Treatment differs by scope (R.12: foreign PEPs always get enhanced measures, domestic and IO PEPs only in higher-risk relationships); the rules carry no treatment field."
   - "Scope relative to the zz issuer means relative to the implementing country: Guidance para. 12, the entrusting country decides foreign vs domestic."
-  - "House windows: FATF sets no period (Guidance para. 44 rejects 'prescribed time limits' and allows 'once a PEP – could always remain a PEP'). As the house baseline, these rules carry our publication windows as max_retention: national heads 50 years, other national and IO 20 years, regional 5 years, local 2 years. The split into tiers and the windows are house readings, not FATF text."
+  - "House windows: FATF sets no period (Guidance para. 44 rejects 'prescribed time limits' and allows 'once a PEP – could always remain a PEP'). As the house baseline, these rules carry our publication windows as max_retention: national heads 50 years, other national and IO 20 years, regional 5 years, local 2 years; the OTHER rules keep 5, 2 and 1 year, below the example-backed tiers, since they rest on our reading of the seniority test and no regime asks for more than a year. The longest named period of any rule wins, so a five-year BR or CA period stands where it applies. The split into tiers and the windows are house readings, not FATF text."
   - "Levels: the Glossary sets none; Guidance para. 38 says functions 'may exist at the federal, state or provincial, and/or municipal levels'. FATF-LOCAL includes submunicipal units as a house reading. No population threshold, though para. 38 names inhabitants and budget size as factors."
   - "Scope any: the foreign and domestic Glossary definitions name the same functions and differ only in treatment, so each tier is one rule; FATF-IO keeps scope io."
   - "'Senior government officials' read as heads and deputies of state bodies plus the top civil-service grade; whether heads of regulators, auditors, security services and ambassadors count is our reading, not in the text."
-  - "'Senior judicial officials': appeal-court judges (court.judge_appeal) not linked; many national lists include them. Prosecutors general linked with a note."
-  - "'Senior executives of state owned corporations': non-executive board members (soe.board_member) not linked; the text names executives only. No ownership threshold defines 'state owned'."
-  - "'Important political party officials': members of party governing bodies (party.board_member) not linked; whether the party must hold seats is not stated."
+  - "OTHER rules: the Glossary examples are 'for example' and the only line it draws is the exclusion of middle ranking and junior individuals, so the OTHER rules link the senior types the examples do not name but national regimes (EU-AMLR, GB-MLR, AU-AMLCTF, BR-COAF, CA-PCMLTFA) treat as prominent: board members, deputies, appeal judges, legislature office holders, state representatives, senior diplomatic staff. Our reading of the seniority test, kept apart from the example-backed tiers."
+  - "'Senior judicial officials': appeal-court judges (court.judge_appeal) sit in the OTHER rules; the examples name no court tier. Prosecutors general linked with a note."
+  - "'Senior executives of state owned corporations': the text names executives only; non-executive board members (soe.board_member) sit in the OTHER rules. No ownership threshold defines 'state owned'."
+  - "'Important political party officials': members of party governing bodies (party.board_member) sit in the OTHER rules; whether the party must hold seats is not stated."
   - "IO 'directors' is ambiguous between the single head and director-grade staff; both linked. EU institutions are listed as IOs in the Glossary, hence supranational in FATF-IO; this overlaps with reading EU functions as domestic for EU member states."
   - "Guidance para. 52 names 'heir to the throne or Presidency' as a prominent public function; not modelled as a rule since it sits in the family-member discussion. royal_household.member would be the type."
   - "The Guidance is non-binding (para. 9); only the Glossary text is modelled as rules."
