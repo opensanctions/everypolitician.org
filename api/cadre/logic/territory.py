@@ -1,8 +1,9 @@
 """Territories: reading, writing and merging them by record key."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
+from rigour.langs import LangStr
 from rigour.territories import get_territory as get_rigour_territory
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -22,6 +23,7 @@ from cadre.logic.record import (
     resolve_ref,
     resolve_refs,
 )
+from cadre.logic.text import pick_label
 from cadre.logic.world import bump_world
 from cadre.model import (
     Level,
@@ -110,6 +112,7 @@ async def write_territory(
         data.same_as,
         data.facts,
         op,
+        pick=pick_territory_columns,
     )
     fault = await find_hierarchy_fault(conn, row["id"])
     if fault is not None:
@@ -117,6 +120,19 @@ async def write_territory(
     await index_territory(conn, row["id"])
     await bump_world(conn)
     return Territory(**row), created
+
+
+def pick_territory_columns(
+    facts: Mapping[str, Sequence[LangStr]], columns: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Pick a territory's label from its names when it has none."""
+    if columns.get("label") is not None:
+        return {}
+    label = pick_label(facts.get("name", []), facts.get("alias", []))
+    if label is None:
+        msg = "A territory needs a label, or a name or alias fact to pick one from"
+        raise InvalidWrite(msg, loc=("body", "label"))
+    return {"label": label}
 
 
 async def find_hierarchy_fault(

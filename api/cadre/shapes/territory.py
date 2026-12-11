@@ -15,7 +15,7 @@ class TerritoryWrite(ResourceWrite):
     `territory_base` writes rigour's set under the `rigour` namespace.
     """
 
-    REQUIRED = frozenset({"label", "level"})
+    REQUIRED = frozenset({"level"})
 
     code: str | None = Field(
         default=None,
@@ -23,7 +23,14 @@ class TerritoryWrite(ResourceWrite):
         description="rigour's code where the territory is one of rigour's; finer "
         "units have none.",
     )
-    label: str | None = Field(default=None, examples=["Baden-Württemberg"])
+    label: str | None = Field(
+        default=None,
+        examples=["Baden-Württemberg"],
+        description=(
+            "Picked from the name, then the alias facts when a write leaves it "
+            "empty; a create with neither is refused."
+        ),
+    )
     level: Level | None = Field(
         default=None,
         description="rigour's levels of government plus `submunicipal`.",

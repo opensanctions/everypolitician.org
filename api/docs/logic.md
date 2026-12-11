@@ -49,10 +49,6 @@ built is recorded in the code.
 
 ## To build
 
-Picking
-
-- A picking function for territories, whose label is still required on every create.
-
 Tenures
 
 - Folding in the merge: a person or position merge leaves the duplicate tenures it

@@ -26,7 +26,7 @@ def assert_error_shape(response: Response, status: int, loc: list[Any] | None) -
             "/api/1/territories/r/rigour/de",
             {"code": "de"},
             400,
-            ["body", "label"],
+            ["body", "level"],
         ),
         ("PATCH", "/api/1/territories/r/Rigour/de", GERMANY, 400, ["path"]),
         ("GET", "/api/1/territories/999", None, 404, None),

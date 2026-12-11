@@ -15,6 +15,7 @@ from cadre.logic.territory import (
 )
 from cadre.model import Level, Status
 from cadre.shapes.common import RecordRef
+from cadre.shapes.fact import FactWrite
 from cadre.shapes.reconcile import TerritoryScope
 from cadre.shapes.territory import TerritoryWrite
 
@@ -249,6 +250,36 @@ async def test_write_changes_only_the_given_fields(
     with pytest.raises(InvalidWrite) as missing:
         await write_territory(conn, "rigour", "fr", TerritoryWrite(label="France"), op)
     assert missing.value.loc == ("body", "level")
+
+
+@pytest.mark.parametrize(
+    ("label", "names", "picked"),
+    [
+        ("France", [("République française", "fra")], "France"),
+        (None, [("République française", "fra"), ("France", "eng")], "France"),
+        (None, [], None),
+    ],
+    ids=["explicit label", "picked from names", "none"],
+)
+@pytest.mark.asyncio
+async def test_label_is_picked_from_names_only_when_missing(
+    conn: AsyncConnection,
+    label: str | None,
+    names: list[tuple[str, str]],
+    picked: str | None,
+    op: Operation,
+) -> None:
+    facts = {"name": [FactWrite(value=v, lang=lang) for v, lang in names]}
+    data = TerritoryWrite(label=label, level=Level.national, facts=facts)
+    if picked is None:
+        with pytest.raises(InvalidWrite) as exc:
+            await write_territory(conn, "rigour", "fr", data, op)
+        assert exc.value.loc == ("body", "label")
+        return
+    written, _ = await write_territory(conn, "rigour", "fr", data, op)
+    assert written.label == picked
+    kept, _ = await write_territory(conn, "rigour", "fr", TerritoryWrite(), op)
+    assert kept.label == picked
 
 
 @pytest.mark.parametrize(

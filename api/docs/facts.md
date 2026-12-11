@@ -20,7 +20,8 @@ routes are in the OpenAPI document; `cadre/logic/fact.py` holds the rules.
   body type or position type. Properties are those of the resource's FollowTheMoney
   schema: Person, Position, Occupancy, Territory, and for bodies Organization with
   Company allowed as well, since bodies are not exported. External identifiers are not
-  facts but records.
+  facts but records, except `wikidataId` on persons and positions, a fact the export
+  reads for the canonical ID (`export.md`).
 - Facts are written inline with the resource and attach to the record the path
   addresses, never to `same_as`. The block only adds; removing a fact is a separate call
   on the fact routes, never a side effect of a resource write. Retiring sets
@@ -53,19 +54,20 @@ routes are in the OpenAPI document; `cadre/logic/fact.py` holds the rules.
 - The author of a fact is the account behind the bearer token, a user or a job.
 - `origin` stays on the fact as the mechanism that produced the value, as in zavod. Its
   vocabulary is specified with the zavod integration, not here.
-- The export turns facts into statements of one dataset, `everypolitician`.
+- The export turns facts into statements of one dataset, `everypolitician`, with no
+  rank cut (`export.md`).
 
 ## Picking columns from facts
 
 Lineage lives on the facts. Each resource's picking function derives its operational
 columns from its live, non-deprecated facts, in every write and every retire
 (`logic.md`), so the columns stay simple for logic to query on. A missing `label` of a
-person, body or position is picked from name and alias facts with rigour's name
+territory, person, body or position is picked from name and alias facts with rigour's name
 picking, so the label is optional on create when such a fact is given. A person's
 birth and death dates are the earliest of the most precise `birthDate` and
 `deathDate` facts. Tenure dates, `ended_on` and status are picked from the Occupancy
 date facts (`tenures.md`): a start takes the earliest of the most precise values, an
-end the latest. Territories have no picking function yet.
+end the latest.
 
 ## Open
 
@@ -96,8 +98,6 @@ Fact state (deferred)
 
 Picking (deferred)
 
-- Whether a territory's `label` becomes optional on create, as it is for persons,
-  bodies and positions, which needs a territory picking function.
 - Which further columns are picked and which are job-set only. Candidates: position
   inception and dissolution from `inceptionDate` and `dissolutionDate` facts.
 
@@ -107,8 +107,3 @@ Derivation
   changes, or for positions written before derivation existed.
 - Whether a body's `country`, `jurisdiction` and `mainCountry` facts are derived from
   its territory and refused on writes, as a position's are.
-
-Export
-
-- Are low-rank facts dropped from the export, or exported with their rank? Which rank is
-  the cut.
