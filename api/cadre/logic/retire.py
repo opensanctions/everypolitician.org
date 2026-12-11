@@ -40,9 +40,9 @@ async def retire_facts(
     Refused when any fact is a restricted or suppressed person's; the caller's
     transaction then rolls the retirement back.
     """
-    changed = await fact.retire_fact_rows(conn, op, ids, batch)
+    changed = await fact.retire_fact_rows(conn, op.authz, ids, batch)
     await refuse_decided(conn, changed.get(person_table.name, set()))
-    await repick_changed(conn, changed)
+    await repick_changed(conn, changed, op)
 
 
 async def retire_record_facts(
@@ -55,10 +55,9 @@ async def retire_record_facts(
     resource_id = await fact.retire_record_fact_rows(conn, table, namespace, key)
     if resource_id is None:
         return
-    op.touch(table.name, resource_id)
     if table is person_table:
         await refuse_decided(conn, {resource_id})
-    await repick_changed(conn, {table.name: {resource_id}})
+    await repick_changed(conn, {table.name: {resource_id}}, op)
 
 
 async def refuse_decided(conn: AsyncConnection, person_ids: set[int]) -> None:
@@ -71,13 +70,18 @@ async def refuse_decided(conn: AsyncConnection, person_ids: set[int]) -> None:
         raise InvalidWrite(msg, loc=("path",))
 
 
-async def repick_changed(conn: AsyncConnection, changed: dict[str, set[int]]) -> None:
-    """Repick and reindex the resources whose facts were retired.
+async def repick_changed(
+    conn: AsyncConnection, changed: dict[str, set[int]], op: Operation
+) -> None:
+    """Touch, repick and reindex the resources whose facts were retired.
 
     Every resource is reindexed, not only those whose picked column moved: a retired
     alias changes what the index holds without changing the label. A person's
     tenures are repicked too, since a retired death date changes their `ended_on`.
     """
+    for resource, resource_ids in sorted(changed.items()):
+        for resource_id in sorted(resource_ids):
+            op.touch(resource, resource_id)
     bodies = sorted(changed.get(body_table.name, set()))
     await fact.repick(conn, body_table, bodies, pick_body_columns)
     for body_id in bodies:

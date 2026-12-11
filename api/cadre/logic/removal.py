@@ -189,7 +189,8 @@ async def restrict_person(
     The person leaves the reconcile index until the restriction is lifted.
     """
     person = await get_person(conn, person_id)
-    op.touch(person_table.name, person_id)
+    if person.status != PersonStatus.restricted:
+        op.touch(person_table.name, person_id)
     restricted = await set_status(conn, person, PersonStatus.restricted)
     await drop_index_row(conn, person_table.name, str(person_id))
     return restricted
@@ -203,7 +204,8 @@ async def suppress_person(
     The person is slimmed at once and takes no writes until the decision is lifted.
     """
     person = await get_person(conn, person_id)
-    op.touch(person_table.name, person_id)
+    if person.status != PersonStatus.suppressed:
+        op.touch(person_table.name, person_id)
     await slim_person(conn, person)
     return await set_status(
         conn, await get_person(conn, person_id), PersonStatus.suppressed

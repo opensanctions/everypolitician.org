@@ -331,7 +331,7 @@ async def write_successor(
     row, created, changed = await coded.upsert_by(conn, table, pair, data)
     if changed:
         await mark_changed(conn, position_table, [predecessor.id, successor_id])
-    op.touch(RESOURCE, predecessor.id)
+        op.touch(RESOURCE, predecessor.id)
     return PositionSuccessor(**row), created
 
 

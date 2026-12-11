@@ -1,10 +1,11 @@
 """Operations: one write call, its caller, and the audit event it leaves.
 
 Every write route builds an `Operation` and hands it to logic, which reads the caller
-from it and records on it what the call did: the resources it touched and the records
+from it and records on it what the call did: the resources it changed and the records
 a merge moved. `commit` writes that down as one event in the call's transaction, then
 commits, so a change never exists without its event and a failed call leaves neither.
-Reads take no operation, and neither does reprocessing, which has no caller.
+A call that changed nothing touched nothing, and leaves no event. Reads take no
+operation, and neither does reprocessing, which has no caller.
 """
 
 from dataclasses import dataclass, field
@@ -32,7 +33,11 @@ class Operation:
     moved: list[MovedRecord] = field(default_factory=list)
 
     def touch(self, resource: str, ref: int | str) -> None:
-        """Note a resource the call changed, by id or, for coded resources, code."""
+        """Note a resource the call changed, by id or, for coded resources, code.
+
+        Only a change is noted: a write that leaves a resource as it was does not
+        touch it, so that a call which changed nothing leaves no event.
+        """
         self.touched.add((resource, str(ref)))
 
     def move(self, namespace: str, key: str, from_id: int, to_id: int) -> None:
@@ -42,7 +47,10 @@ class Operation:
 
 
 async def commit(conn: AsyncConnection, op: Operation) -> None:
-    """Write the operation's audit event and commit the transaction."""
+    """Write the operation's audit event, if it touched anything, and commit."""
+    if not op.touched:
+        await conn.commit()
+        return
     moved = [m.model_dump() for m in op.moved] or None
     event = insert(audit_event_table).values(
         account_id=op.account.id,

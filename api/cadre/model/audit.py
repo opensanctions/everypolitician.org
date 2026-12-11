@@ -27,8 +27,7 @@ audit_event_table = Table(
     # The route: its method and its path template within the API version.
     Column("action", Text, nullable=False),
     Column("note", Text),
-    # The request body as sent. Null for a call without one, and nullable so that a
-    # person's removal can drop the personal data it carries.
+    # The request body as sent; null for a call without one.
     Column("body", JSONB(none_as_null=True)),
     # The records a merge moved, each with its namespace, key, from_id and to_id.
     Column("moved", JSONB(none_as_null=True)),

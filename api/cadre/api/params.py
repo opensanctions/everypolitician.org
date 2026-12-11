@@ -51,7 +51,7 @@ async def get_operation(
     validated it.
     """
     body: Any = await request.json() if await request.body() else None
-    note = request.query_params.get("note")
+    note = request.query_params.get("note") if body is None else None
     if isinstance(body, dict) and isinstance(body.get("audit"), dict):
         note = body["audit"].get("note")
     action = f"{request.method} {request.scope['route'].path}"

@@ -14,9 +14,13 @@ behind it and, where the job gave one, its reason.
 
 Events
 
-- One event per write API call: every `PATCH`, `POST /_merge`, `DELETE`, fact retire,
-  successor, page write and removal decision. The bundle is the call: a `PATCH` of a
-  person with `same_as` and 20 facts is one event, not 21.
+- One event per write API call that changes something: every `PATCH`, `POST /_merge`,
+  `DELETE`, fact retire, successor, page write and removal decision. The bundle is the
+  call: a `PATCH` of a person with `same_as` and 20 facts is one event, not 21.
+- A call that changes nothing leaves no event, and its note goes with it: a repeated
+  write, a merge of records on one resource, a retire of no live fact, a decision the
+  person already has. Jobs re-send what they hold on every run, and an event exists only
+  where the data moved, so every event can be found from a resource it changed.
 - The event is written in the same transaction as the change it describes, before the
   route's single commit. A change never exists without its event, and a failed call
   leaves neither.
@@ -33,9 +37,10 @@ Events
   compliance.
 - A merge, whether explicit, by `same_as` or by a tenure fold, lists the records moved,
   from and to. There is no separate merge log.
-- The resources touched are the one the call addresses and the losers of its merges.
-  Resources a call changes only by derivation, tenures repicked after a person merge or
-  a reindex, are not listed.
+- The resources touched are those the call changed: the one it addresses and the
+  losers of its merges. Resources a call changes only by derivation, tenures repicked
+  after a person merge or a reindex, are not listed. A fact bumped by a repeated claim
+  is not a change.
 - `cadre reprocess` writes no events: a sweep has no account behind it, so nothing in it
   can be attributed.
 

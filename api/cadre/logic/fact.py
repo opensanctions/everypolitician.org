@@ -30,7 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from cadre.authz import Action, Resource
+from cadre.authz import Action, Authz, Resource
 from cadre.exc import InvalidWrite, NotFound
 from cadre.logic.coded import differs
 from cadre.logic.operation import Operation
@@ -233,15 +233,17 @@ async def save_with_facts(
                 value = LangStr(written["value"], lang=written["lang"])
                 values[written["property"]].append(value)
         columns = {**columns, **pick(values, {**stored, **columns})}
-    row, created = await save_resource(
+    row, created, changed = await save_resource(
         conn, table, existing_id, columns, namespace, key, same_as
     )
-    op.touch(table.name, row["id"])
     if rows:
         record = {"resource": table.name, "namespace": namespace, "key": key}
         if await add_facts(conn, record, rows, op.account.id):
             await mark_changed(conn, table, [row["id"]])
             row = await get_resource(conn, table, row["id"])
+            changed = True
+    if changed:
+        op.touch(table.name, row["id"])
     return row, created
 
 
@@ -413,7 +415,7 @@ async def retire_record_fact_rows(
 
 
 async def retire_fact_rows(
-    conn: AsyncConnection, op: Operation, ids: Sequence[int], batch: bool = True
+    conn: AsyncConnection, authz: Authz, ids: Sequence[int], batch: bool = True
 ) -> dict[str, set[int]]:
     """Retire facts by id; returns the ids of the resources that lost a fact.
 
@@ -433,7 +435,7 @@ async def retire_fact_rows(
             loc = ("body", "ids", i) if batch else None
             raise NotFound(f"No fact with id {fact_id}", loc=loc)
     for resource in sorted(set(known.values())):
-        op.authz.require(Resource(resource), Action.write)
+        authz.require(Resource(resource), Action.write)
     stmt = (
         update(fact_table)
         .where(fact_table.c.id.in_(ids), fact_table.c.deleted_at.is_(None))
@@ -454,6 +456,4 @@ async def retire_fact_rows(
         changed[row.resource].add(row.resource_id)
     for resource, resource_ids in changed.items():
         await mark_changed(conn, TABLES[resource], sorted(resource_ids))
-        for resource_id in resource_ids:
-            op.touch(resource, resource_id)
     return dict(changed)

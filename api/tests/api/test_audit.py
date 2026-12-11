@@ -56,6 +56,7 @@ WORLD: list[tuple[str, str, dict[str, Any]]] = [
         },
     ),
     ("tenure", "x2", {"person": ref("h2"), "position": ref("p2")}),
+    ("tenure", "x3", {"person": ref("h2"), "position": ref("p2")}),
 ]
 
 # A path parameter as a record key whose resource's id the call names, or as the
@@ -114,8 +115,8 @@ ROWS: list[Any] = [
         "POST",
         "/tenures/_merge",
         {},
-        {"records": [ref("x1"), ref("x1b")]},
-        [("tenure", "x1")],
+        {"records": [ref("x2"), ref("x3")]},
+        [("tenure", "x2"), ("tenure", "x3")],
         [],
     ),
     (
@@ -346,15 +347,51 @@ async def test_every_write_route_has_an_audit_row(client: AsyncClient) -> None:
     assert writes == {(row[0], row[1]) for row in ROWS}
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "body", "status", "before"),
+    [
+        pytest.param("DELETE", "/territories/r/test/t1", None, 400, [], id="refused"),
+        pytest.param(
+            "PATCH", "/persons/r/test/h2", {"label": "H2"}, 200, [], id="repeated"
+        ),
+        pytest.param(
+            "POST",
+            "/tenures/_merge",
+            {"records": [ref("x1"), ref("x1b")]},
+            200,
+            [],
+            id="merge of one resource",
+        ),
+        pytest.param(
+            "DELETE", "/persons/r/test/h2/facts", None, 204, [], id="no live facts"
+        ),
+        pytest.param(
+            "POST", "/persons/{h1}/_restrict", None, 200, [RESTRICT], id="restricted"
+        ),
+    ],
+)
 @pytest.mark.asyncio
-async def test_a_refused_write_leaves_no_event(
-    client: AsyncClient, conn: AsyncConnection, world: None
+async def test_a_write_that_changes_nothing_leaves_no_event(
+    client: AsyncClient,
+    conn: AsyncConnection,
+    world: None,
+    method: str,
+    path: str,
+    body: Any,
+    status: int,
+    before: list[tuple[str, str, Any]],
 ) -> None:
+    h1 = await resource_id(client, "person", "h1")
+    for before_method, before_path, before_body in before:
+        path_before = "/api/1" + before_path.format(h1=h1)
+        response = await client.request(before_method, path_before, json=before_body)
+        assert response.is_success, response.text
     count = select(func.count()).select_from(audit_event_table)
-    before = await conn.scalar(count)
-    response = await client.delete("/api/1/territories/r/test/t1")
-    assert response.status_code == 400
-    assert await conn.scalar(count) == before
+    events = await conn.scalar(count)
+    url = "/api/1" + path.format(h1=h1)
+    response = await client.request(method, url, json=body)
+    assert response.status_code == status, response.text
+    assert await conn.scalar(count) == events
 
 
 @pytest.mark.asyncio

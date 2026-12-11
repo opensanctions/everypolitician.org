@@ -113,7 +113,6 @@ async def merge_by_refs(
         check_after=check_after,
         never_filled=never_filled,
     )
-    op.touch(table.name, survivor)
     return survivor
 
 

@@ -35,7 +35,7 @@ async def write_page(
     row, created, changed = await coded.upsert_by(conn, table, address, data, author)
     if changed:
         await mark_changed(conn, position_table, [position.id])
-    op.touch(position_table.name, position.id)
+        op.touch(position_table.name, position.id)
     return PositionPage(**row), created
 
 

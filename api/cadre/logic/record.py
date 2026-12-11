@@ -211,21 +211,23 @@ async def save_resource(
     namespace: str,
     key: str,
     same_as: Sequence[RecordRef],
-) -> tuple[RowMapping, bool]:
+) -> tuple[RowMapping, bool, bool]:
     """Insert or update a resource and attach the records of the write.
 
-    Returns the row and whether it was created. `changed_at` moves when a column
-    differs from what is stored or a record is newly attached; a repeated record is
-    not a change.
+    Returns the row, whether it was created, and whether it was created or changed.
+    `changed_at` moves when a column differs from what is stored or a record is newly
+    attached; a repeated record is not a change.
     """
     resource = table.name
+    differed = False
     if existing_id is None:
         stmt = insert(table).values(**columns).returning(table)
         row = (await conn.execute(stmt)).one()._mapping
         await attach_own_record(conn, resource, row["id"])
     else:
         existing = await get_resource(conn, table, existing_id)
-        if differs(existing, columns):
+        differed = differs(existing, columns)
+        if differed:
             columns = {**columns, "changed_at": func.now()}
         row = await update_resource(conn, table, existing_id, columns)
 
@@ -242,7 +244,8 @@ async def save_resource(
     if added and existing_id is not None and "changed_at" not in columns:
         changed_at = {"changed_at": func.now()}
         row = await update_resource(conn, table, existing_id, changed_at)
-    return row, existing_id is None
+    created = existing_id is None
+    return row, created, created or differed or added
 
 
 async def update_resource(

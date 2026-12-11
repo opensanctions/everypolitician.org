@@ -89,13 +89,14 @@ async def upsert(
     `changed_at` moves when a column differs from what is stored, or when the caller
     says that something beyond the columns changed.
     """
-    op.touch(table.name, code)
     stmt = select(table).where(table.c.code == code)
     existing = (await conn.execute(stmt)).one_or_none()
     if existing is None:
+        op.touch(table.name, code)
         insert_stmt = insert(table).values(code=code, **columns).returning(table)
         return (await conn.execute(insert_stmt)).one()._mapping, True
     if changed or differs(existing._mapping, columns):
+        op.touch(table.name, code)
         columns = {**columns, "changed_at": func.now()}
     update_stmt = (
         update(table).where(table.c.code == code).values(**columns).returning(table)
