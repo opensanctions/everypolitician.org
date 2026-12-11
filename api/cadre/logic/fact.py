@@ -110,7 +110,7 @@ def clean_facts(resource: str, facts: FactsWrite) -> list[dict[str, Any]]:
             if fact.rank == Rank.derived:
                 msg = "Rank 'derived' is cadre's own; a write may not send it"
                 raise InvalidWrite(msg, loc=("body", "facts", name, i))
-            cleaned = prop.type.clean(fact.value)
+            cleaned = prop.type.clean(fact.value, format=prop.format)
             if cleaned is None:
                 msg = f"Not a valid {prop.type.name} for {name!r}: {fact.value!r}"
                 raise InvalidWrite(msg, loc=("body", "facts", name, i))

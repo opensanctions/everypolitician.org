@@ -83,6 +83,7 @@ def values(read: FactsRead) -> dict[str, list[str]]:
         ("territory", "country", {"value": "de", "original_value": "de"}, "de", None),
         ("tenure", "startDate", {"value": "2019-5"}, "2019-05", "2019-5"),
         ("tenure", "endDate", {"value": "2019-05-03"}, "2019-05-03", None),
+        ("person", "wikidataId", {"value": "q42"}, "Q42", "q42"),
     ],
 )
 def test_values_are_cleaned_and_keep_what_was_sent(
@@ -98,12 +99,13 @@ def test_values_are_cleaned_and_keep_what_was_sent(
     ("sent", "loc"),
     [
         ({"country": ["de", "Atlantis"]}, ("body", "facts", "country", 1)),
+        ({"wikidataId": ["Q183", "foo"]}, ("body", "facts", "wikidataId", 1)),
         (
             {"name": [{"value": "Germany", "rank": "derived"}]},
             ("body", "facts", "name", 0),
         ),
     ],
-    ids=["fails cleaning", "rank derived"],
+    ids=["fails cleaning", "fails its format", "rank derived"],
 )
 @pytest.mark.asyncio
 async def test_an_invalid_fact_rejects_the_write(
