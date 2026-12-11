@@ -68,9 +68,8 @@ async def test_an_anonymous_write_is_unauthorized(
             201,
         ),
         ("policy-editor", "/api/1/regimes/XX", REGIME, 201),
-        ("data-editor", MUNICH_PATH, MUNICH, 201),
+        ("data-editor", MUNICH_PATH, MUNICH, 403),
         ("data-editor", DE, {"label": "Deutschland"}, 403),
-        ("data-editor", MUNICH_PATH, {**MUNICH, "same_as": [RIGOUR_DE]}, 403),
         ("policy-editor", MUNICH_PATH, MUNICH, 201),
     ],
 )

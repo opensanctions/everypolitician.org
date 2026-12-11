@@ -43,12 +43,11 @@ Authorization
     them;
   - `admin`: every permission;
   - `policy-editor`: territories, regimes, rules, body types and position types;
-  - `data-editor`: persons, positions, bodies and tenures, and territories without a
-    code, the finer units its positions sit in; a write that gives a code or lands
-    on a coded territory, by key or by `same_as`, needs `policy-editor`.
+  - `data-editor`: persons, positions, bodies and tenures. No territories, coded or
+    not: a carve-out for the finer units was assumed, not needed.
 - Jobs run with the editor roles: `territory_base` and `regime_data` as
-  `policy-editor`, a crawler of people and positions, or of GeoNames or Wikidata
-  territories, as `data-editor`.
+  `policy-editor`, as would a crawler of GeoNames or Wikidata territories; a crawler
+  of people and positions as `data-editor`.
 - Roles exist only in code: the mapping from role to permissions is hard-coded in its
   own module (`cadre/authz.py`), not in settings, and there is no roles table.
 - An account carries its roles as slugs in a text array (`account.roles`, e.g.

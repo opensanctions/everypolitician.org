@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Any, NamedTuple
 
 from rigour.territories import get_territory as get_rigour_territory
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre.exc import Conflict, InvalidWrite
@@ -18,7 +18,6 @@ from cadre.logic.record import (
     get_resource_by_key,
     page_resources,
     records_for,
-    resolve_records,
     resolve_ref,
     resolve_refs,
 )
@@ -320,27 +319,6 @@ async def check_parent_not_below(
     ):
         msg = f"Territory {parent_id} is the territory itself or below it"
         raise InvalidWrite(msg, loc=("body", "parent"))
-
-
-async def touches_coded_territory(
-    conn: AsyncConnection, namespace: str, key: str, data: TerritoryWrite
-) -> bool:
-    """Tell whether a territory write gives a code or lands on a territory that has one.
-
-    For the write route's permission check, before the write: `Authz` lets a data
-    editor write uncoded territories only. The records the write names, the key and
-    every `same_as`, are resolved to their holders, since a `same_as` merges.
-    """
-    if data.code is not None:
-        return True
-    refs = [RecordRef(namespace=namespace, key=key), *data.same_as]
-    ids = set((await resolve_records(conn, RESOURCE, refs)).values())
-    if not ids:
-        return False
-    stmt = select(func.count()).where(
-        territory_table.c.id.in_(ids), territory_table.c.code.is_not(None)
-    )
-    return bool(await conn.scalar(stmt))
 
 
 async def territory_chain(conn: AsyncConnection, territory_id: int) -> list[Territory]:

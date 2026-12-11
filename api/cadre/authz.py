@@ -105,17 +105,6 @@ class Authz:
     def can(self, resource: Resource, action: Action) -> bool:
         return (resource, action) in self.permissions
 
-    def require_territory_write(self, coded: bool) -> None:
-        """Require the territory permission, unless the territory is uncoded and the
-        caller may write positions.
-
-        Data editors create the finer units, GeoNames or Wikidata ones, that their
-        positions sit in; rigour's coded set stays with the policy editors.
-        """
-        if not coded and self.can(Resource.position, Action.write):
-            return
-        self.require(Resource.territory, Action.write)
-
     def require(self, resource: Resource, action: Action) -> None:
         """Raise unless the caller may act: 401 when anonymous, 403 for an account."""
         if self.can(resource, action):
