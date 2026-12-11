@@ -37,14 +37,10 @@ built is recorded in the code.
   column added later needs filled, is brought up to date by `cadre reprocess`, which
   calls each such task by name.
 - The policy side changes rarely and is not performance-critical: territories, regimes,
-  rules, body and position types and the links between them. A `world` row holds a
-  version that every policy write bumps in its own transaction, and `cached_by_world`
-  in `logic/world.py` memoises a predicate's answers per (version, arguments). The
-  cache holds answers, never table contents: memory follows what was asked, and a
-  territory import, the most frequent policy write, throws answers away rather than
-  reloading tens of thousands of rows. A check inside a policy write stays uncached,
-  since it runs before the write's bump. The instance side is high-volume: persons,
-  bodies, positions and tenures. It is never cached.
+  rules, body and position types and the links between them. Answers about it are
+  cached per world version, which every policy write bumps; the cache holds answers,
+  never table contents. The instance side is high-volume: persons, bodies, positions
+  and tenures. It is never cached.
 - Logic builds on rigour. `rigour.dates` compares partial dates as the intervals they
   describe. Territories use cadre's own table first and fall back to rigour's data.
 - The reconcile index is derived state like the picked columns: a write refreshes the

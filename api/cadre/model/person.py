@@ -13,7 +13,11 @@ from cadre.model.base import (
 
 
 class PersonStatus(StrEnum):
-    """Whether cadre processes a person's data (`docs/removal.md`)."""
+    """Whether cadre processes a person's data.
+
+    Processing stops when the legal basis runs out (lapsed), is overridden by an
+    objection or erasure (suppressed), or is in dispute (restricted).
+    """
 
     active = "active"
     # Nothing retains the person any more; computed by the sweep.

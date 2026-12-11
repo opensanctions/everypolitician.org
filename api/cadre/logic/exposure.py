@@ -1,9 +1,13 @@
 """Exposure: what the regimes say about a position, a tenure and a person.
 
-The five questions of `docs/exposure.md`. The policy side, which rules cover a type in
-a territory and which topics a type carries, is cached by world version; the instance
-side reads a few picked columns per tenure and person. The pure parts take rows and a
-day and no connection.
+Five questions: which rules apply to a position; which apply to a tenure, and in what
+state; which regimes apply to a person; and how long the data on a tenure and on a
+person is kept. Under each regime a tenure's window follows that regime's text alone,
+so a regime only tags a position and never decides what the data holds; retention
+comes from the periods rules name, never from a null. The policy side, which rules
+cover a type in a territory and which topics a type carries, is cached by world
+version; the instance side reads a few picked columns per tenure and person. The pure
+parts take rows and a day and no connection.
 """
 
 from collections.abc import Sequence

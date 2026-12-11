@@ -77,14 +77,10 @@ Continuity
 
 Lapse
 
-- The sweep in `cadre reprocess` slims a person who has been lapsed for six months,
-  the grace period, a constant in settings.
+- A person who has been lapsed for six months, the grace period, is slimmed.
 - Slimming deletes the person's facts and label. Deletion is hard: retiring keeps the
   row and would keep the data. Records and tenures stay, and so do the years of the
   person's life dates, since the system rules and the tenures' ends read them.
-- A year reads as its last day, so slimming can move a death date, and the cutoff and
-  tenure ends that follow it, up to a year later. A person slimmed within a year of
-  lapsing may read as active until that year runs out; no data returns.
 - A lapsed person accepts writes. A new tenure that retains them makes them active
   again, and jobs repopulate their facts.
 - Jobs that keep sending a removed person's facts store them until the next sweep

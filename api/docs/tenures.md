@@ -36,8 +36,7 @@ Identity
   date or the term end, and either agrees across sources; a year-only value agrees with
   nothing; the declaration date takes no part. A tenure without dates is never anyone's
   term. Exposure does not depend on term fidelity, so a missed fold costs two
-  Occupancies in the export and nothing else. The rule is `same_term` in
-  `cadre/logic/tenure.py`.
+  Occupancies in the export and nothing else.
 - The rule is not transitive, so a tenure matching two others that contradict each
   other is ambiguous. Only a match that is unambiguous from both sides folds; the rest
   waits for a human or a job.
@@ -56,25 +55,13 @@ Identity
 Dates
 
 - `startDate`, `endDate` and the term and declaration dates are Occupancy facts. The
-  date columns are picked from them (`facts.md`): a start column takes the earliest of
-  the most precise values and an end column the latest (`cadre/logic/dates.py`).
-- `status` is picked too: the dates move `unknown` to `current` or `ended` where they
-  tell, and `current` and `ended` into each other, but never back to `unknown`; only
-  an explicit write sets `unknown`. Exposure uses tenures with or without dates
-  (`exposure.md`).
-- A past death of the person holding the tenure makes its status `ended`, whatever its
-  dates say. The death date is the person's picked `death_date`, the earliest of the
-  most precise `deathDate` facts; one still to come is ignored. A person write or
-  merge that moves the death date repicks the person's live tenures.
-- `ended_on` is the date a tenure counts as over from, for retention: the end date,
-  else the term end, else the declaration date, the first of these that is set; a
-  past death of the holder replaces it when earlier. It is null when nothing is set
-  or the chosen date is still to come, so a future date never reaches exposure. A
-  declaration date only says the office was held then, so an `ended_on` taken from
-  it does not end the status.
-- A status or `ended_on` the clock moves on, an end date or a death that passes after
-  the last write, is caught by `cadre reprocess`, which repicks both on every live
-  tenure. An ended tenure is not revived by time alone.
+  date columns are picked from them (`facts.md`).
+- `status` is picked too, and dates never move it back to `unknown`: only an explicit
+  write sets that. A past death of the holder ends the tenure whatever its dates say.
+  Exposure uses tenures with or without dates (`exposure.md`).
+- `ended_on` is the date a tenure counts as over from, for retention. A future date
+  never reaches it, and a declaration date may set it without ending the status.
+- Time alone never revives an ended tenure.
 
 Succession
 

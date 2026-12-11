@@ -103,12 +103,6 @@ Computation
 - Exposure is computed on read and not stored. The policy part is cached by world
   version (`logic.md`); the instance part reads a few picked columns per tenure.
 - Every answer below the position is for a day, `as_of`, today when none is given.
-- The answers are `PositionExposure`, `TenureExposure` and `PersonExposure` in
-  `cadre/shapes/exposure.py`, each nesting the one below it, read at
-  `/positions/{id}/exposure`, `/tenures/{id}/exposure` and
-  `/persons/{id}/exposure`. The logic is `cadre/logic/exposure.py`: pure predicates
-  over rules, dates and windows, cached lookups over the policy side, and the three
-  readers over a connection.
 
 ## Open
 

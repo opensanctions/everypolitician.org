@@ -87,7 +87,9 @@ async def slim_person(conn: AsyncConnection, person: Person) -> None:
     """Delete a person's facts and label, and keep only the years of their life dates.
 
     The years keep the system rules and the tenures' ends working; the tenures follow
-    a death date that moved.
+    a death date that moved. A year reads as its last day, so the cutoff and tenure
+    ends can move up to a year later: a person slimmed within a year of lapsing may
+    read as active until that year runs out, with none of their data back.
     """
     await purge_facts(conn, person_table.name, person.id)
     death = year_of(person.death_date)

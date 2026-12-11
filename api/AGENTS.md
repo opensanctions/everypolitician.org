@@ -42,6 +42,9 @@ The documents in `docs/` are written in conversation. The conventions that have 
 - **Comments say why.** A comment states a constraint, a non-obvious reason or a trap
   that the code cannot. It describes the current state, never its history: no
   "previously", "ported from", "changed to".
+- **Code never cites the docs.** No docstring, comment or data file names `docs/` or
+  a document in it: the documents are plans that move and get deleted on their own
+  schedule. What a reader of the code needs, the why included, goes in the docstring.
 - **Types everywhere, strictly.** Every function is annotated; mypy runs strict.
 - **Jobs are not tested.** `jobs/` sits outside the main codebase: `make check` lints
   and type-checks it, but the suite tests the API, never a job.

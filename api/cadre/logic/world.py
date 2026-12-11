@@ -7,7 +7,8 @@ memoises a predicate's answers per (version, arguments), so a policy write anywh
 invalidates every answer and an instance write invalidates none. Answers are cached,
 never table contents: memory follows what was asked, and a territory import, the most
 frequent policy write, throws answers away rather than reloading tens of thousands of
-rows.
+rows. A check inside a policy write stays uncached: it runs before the write's bump,
+so a cached answer would be the old world's.
 """
 
 from collections.abc import Awaitable, Callable

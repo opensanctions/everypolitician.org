@@ -1,5 +1,6 @@
-# Candidate position and body types for the PEP data CMS (schema: docs/model.md),
-# plus examples. Rule links live elsewhere; a type carries no PEP verdict of its own.
+# Candidate position and body types for the PEP data CMS, rows of the position_type
+# and body_type tables, plus examples. Rule links live elsewhere; a type carries no PEP
+# verdict of its own.
 #
 # - A type is a function. Title, appointment method, level and being historical never
 #   make a type: they live in the position's name, territory and status.
