@@ -522,9 +522,10 @@ async def refresh_tenures(conn: AsyncConnection, now: datetime) -> int:
         for tenure in tenures:
             picked = tenure.model_dump()
             died = deaths[tenure.id]
+            status = tenure_status_from_dates(picked, tenure.status, now, died)
             values: dict[str, Any] = {
                 "ended_on": tenure_ended_on(picked, now, died),
-                "status": tenure_status_from_dates(picked, tenure.status, now, died),
+                "status": status.value,
             }
             if differs(picked, values):
                 values["changed_at"] = func.now()

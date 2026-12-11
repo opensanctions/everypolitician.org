@@ -105,9 +105,9 @@ def until(ended_on: str | None, days: int | None) -> date | None:
 
 
 @cached_by_world
-async def chain_of(conn: AsyncConnection, territory_id: int) -> list[Territory]:
+async def chain_of(conn: AsyncConnection, territory_id: int) -> tuple[Territory, ...]:
     """Return a territory and its ancestors, nearest first, cached by world version."""
-    return await territory_chain(conn, territory_id)
+    return tuple(await territory_chain(conn, territory_id))
 
 
 def within(issuer: Territory, chain: Sequence[Territory]) -> bool:
@@ -156,14 +156,14 @@ def rule_covers(rule: Rule, issuer: Territory, chain: Sequence[Territory]) -> bo
 @cached_by_world
 async def rules_for_position(
     conn: AsyncConnection, position_type_code: str | None, territory_id: int
-) -> list[Rule]:
+) -> tuple[Rule, ...]:
     """Return the rules that apply to a position of this type in this territory.
 
     An unaligned position has none. Many positions share few (type, territory)
     pairs, so the answer is cached by world version.
     """
     if position_type_code is None:
-        return []
+        return ()
     chain = await chain_of(conn, territory_id)
     links = position_type_rule_table
     stmt = (
@@ -180,7 +180,7 @@ async def rules_for_position(
         rule = Rule(**values)
         if rule_covers(rule, issuer, chain):
             rules.append(rule)
-    return rules
+    return tuple(rules)
 
 
 @cached_by_world
@@ -357,10 +357,10 @@ def person_retention(
     return held, latest
 
 
-async def position_rules(conn: AsyncConnection, position: Position) -> list[Rule]:
+async def position_rules(conn: AsyncConnection, position: Position) -> tuple[Rule, ...]:
     """Return the rules covering a position; none when it is historical."""
     if position.status == Status.historical:
-        return []
+        return ()
     return await rules_for_position(
         conn, position.position_type_code, position.territory_id
     )
