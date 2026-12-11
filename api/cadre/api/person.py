@@ -120,9 +120,9 @@ async def restrict_person(
     "/{person_id}/_suppress",
     summary="Suppress a person after a successful objection or erasure",
     description=(
-        "Deletes the person's facts and label at once, keeps the years of their "
-        "life dates, their records and their tenures, and refuses any later write "
-        "to the person. Admin only."
+        "Deletes the person's facts and label at once, keeps their life dates, "
+        "their records and their tenures, and refuses any later write to the "
+        "person. Admin only."
     ),
     dependencies=[PERSON_REMOVE, NOTE],
 )

@@ -150,7 +150,7 @@ async def test_a_person_lapsed_for_the_grace_period_is_slimmed_to_records_and_te
 
     assert await refresh_person_statuses(conn, GRACE_ENDS) == (0, 1)
     slim = await read_person(conn, await get_person(conn, olaf.id))
-    assert (slim.label, slim.birth_date, slim.facts) == (None, "1958", {})
+    assert (slim.label, slim.birth_date, slim.facts) == (None, "1958-06-14", {})
     assert {(r.namespace, r.key) for r in slim.records} >= {
         ("wikidata", "Q10"),
         ("zavod", "x"),
@@ -160,7 +160,7 @@ async def test_a_person_lapsed_for_the_grace_period_is_slimmed_to_records_and_te
 
     await write_person(conn, "wikidata", "Q10", PersonWrite(facts=facts(name="O")), op)
     await repick_persons(conn)
-    assert (await get_person(conn, olaf.id)).birth_date == "1958"
+    assert (await get_person(conn, olaf.id)).birth_date == "1958-06-14"
     assert await refresh_person_statuses(conn, GRACE_ENDS) == (0, 1)
     assert await person_fact_rows(conn) == 0
 
@@ -177,7 +177,7 @@ async def test_a_new_office_makes_a_slimmed_person_active_again(
     await refresh_person_statuses(conn, date(2021, 1, 1))
     await repick_persons(conn)
     back = await get_person(conn, olaf.id)
-    assert (back.status, back.label, back.birth_date) == (ACTIVE, None, "1958")
+    assert (back.status, back.label, back.birth_date) == (ACTIVE, None, "1958-06-14")
 
     data = PersonWrite(facts=facts(name="Olaf Scholz"))
     named, _ = await write_person(conn, "wikidata", "Q10", data, op)
@@ -212,7 +212,7 @@ async def test_a_suppressed_person_is_slimmed_at_once_and_takes_no_person_writes
     assert (suppressed.status, suppressed.label, suppressed.birth_date) == (
         SUPPRESSED,
         None,
-        "1958",
+        "1958-06-14",
     )
     assert await person_fact_rows(conn) == 0
     with pytest.raises(InvalidWrite) as exc:

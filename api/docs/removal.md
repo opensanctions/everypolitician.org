@@ -81,8 +81,10 @@ Lapse
 
 - A person who has been lapsed for six months, the grace period, is slimmed.
 - Slimming deletes the person's facts and label. Deletion is hard: retiring keeps the
-  row and would keep the data. Records and tenures stay, and so do the years of the
-  person's life dates, since the system rules and the tenures' ends read them.
+  row and would keep the data. Records and tenures stay, and so do the
+  person's life dates at full precision, since the system rules and the tenures' ends
+  read them: a year reads as its last day, so a coarsened date would move the cutoff
+  later and bring a lapsed person back as active.
 - A lapsed person accepts writes. A new tenure that retains them makes them active
   again, and jobs repopulate their facts.
 - Jobs that keep sending a removed person's facts store them until the next sweep

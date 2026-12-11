@@ -115,7 +115,7 @@ def pick_person_columns(
     Each date is the earliest of the most precise values, so of two death dates the
     one that ends a tenure sooner wins. A label a write or a job set stays; a create
     with neither a label nor a name or alias to pick one from is refused. A slimmed
-    person keeps the years of their life dates where no fact gives one, while they
+    person keeps their life dates where no fact gives one, while they
     are removed or still without a label, since exposure reads them.
     """
     existing = "id" in columns
@@ -126,7 +126,7 @@ def pick_person_columns(
     for column, prop in (("birth_date", "birthDate"), ("death_date", "deathDate")):
         value = dates.earliest(facts.get(prop, []))
         stored = columns.get(column)
-        if value is None and slimmed and stored is not None and len(stored) == 4:
+        if value is None and slimmed and stored is not None:
             value = stored
         picked[column] = value
     if columns.get("label") is None:

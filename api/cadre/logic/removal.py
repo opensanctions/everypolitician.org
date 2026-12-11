@@ -2,8 +2,8 @@
 
 `active` and `lapsed` follow the person's exposure and are kept current by the sweep
 in `cadre reprocess`; `restricted` and `suppressed` are decided by a human and outrank
-them. Slimming deletes a removed person's facts and label and coarsens their life dates
-to years, keeping their records and tenures: a job writing by a known key reaches the
+them. Slimming deletes a removed person's facts and label, keeping their life dates,
+records and tenures: a job writing by a known key reaches the
 same person, and a new office still makes them exposed.
 """
 
@@ -27,7 +27,6 @@ from cadre.logic.operation import Operation
 from cadre.logic.person import get_person
 from cadre.logic.reconcile import index_person
 from cadre.logic.record import update_resource
-from cadre.logic.tenure import live_tenure_ids_of_person, repick_tenures
 from cadre.model import (
     DECIDED,
     Person,
@@ -68,10 +67,6 @@ async def computed_status(
     return status, start
 
 
-def year_of(value: str | None) -> str | None:
-    return None if value is None else value[:4]
-
-
 async def has_facts(conn: AsyncConnection, person_id: int) -> bool:
     """Tell whether any fact row, retired ones included, sits on the person's records."""
     stmt = (
@@ -87,25 +82,16 @@ async def has_facts(conn: AsyncConnection, person_id: int) -> bool:
 
 
 async def slim_person(conn: AsyncConnection, person: Person) -> None:
-    """Delete a person's facts and label, and keep only the years of their life dates.
+    """Delete a person's facts and label, and keep their life dates as they are.
 
-    The years keep the system rules and the tenures' ends working; the tenures follow
-    a death date that moved. A year reads as its last day, so the cutoff and tenure
-    ends can move up to a year later: a person slimmed within a year of lapsing may
-    read as active until that year runs out, with none of their data back.
+    The dates keep the system rules and the tenures' ends working. They stay at full
+    precision: a year reads as its last day, so coarsening would move the cutoff up
+    to a year later and bring a lapsed person back as active with none of their data.
     """
     await purge_facts(conn, person_table.name, person.id)
-    death = year_of(person.death_date)
-    values = {
-        "label": None,
-        "birth_date": year_of(person.birth_date),
-        "death_date": death,
-        "changed_at": func.now(),
-    }
+    values = {"label": None, "changed_at": func.now()}
     await update_resource(conn, person_table, person.id, values)
     await drop_index_row(conn, person_table.name, str(person.id))
-    if death != person.death_date:
-        await repick_tenures(conn, await live_tenure_ids_of_person(conn, person.id))
 
 
 async def set_status(
