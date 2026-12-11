@@ -80,8 +80,8 @@ records that sit on several resources merge them first. Attach is a merge judgem
   over-eager job's merges is a job that reads the merge log and splits, not an API
   feature.
 - The audit log as the merge log: a merge, an attach or a split is logged as the records
-  moved, from and to, with no judgement, score or reason fields. Until it exists,
-  merges are written to the structured log only.
+  moved, from and to (`audit_log.md`). Until it exists, merges are written to the
+  structured log only.
 
 ## IDs
 

@@ -59,7 +59,6 @@ Auth
 
 - How long a UI JWT lives and where the browser holds it: memory or sessionStorage.
 - Which roles a user signed in through IAP holds.
-- How the audit log, once built, names the user behind a UI call.
 
 Development
 

@@ -81,9 +81,8 @@ The candidate types are in `data/types.yml`, the regimes and rules in `data/regi
 
 ## To build
 
-- **audit_log**: an append-only log of every change, naming the account behind it.
-  Merges and splits become audit entries listing the records moved, from and to; there
-  is no separate merge log.
+- **audit_log**: an append-only log of one event per write call, naming the account
+  behind it (`audit_log.md`).
 - **Removal**: the states in which a person's data stops being processed
   (`removal.md`).
 

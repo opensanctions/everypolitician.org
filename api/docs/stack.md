@@ -57,7 +57,7 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
   `python:3.13-slim` and a non-root `app` user, pushed to ghcr from CI.
 - **Streaming export.** Exports stream rather than materialise.
 - **Audit log on everything.** Every change names the job and the user behind it
-  (`model.md`).
+  (`audit_log.md`).
 - **Admin UI.** A static Next.js export from `ui/`, served under `/admin` (`ui.md`).
 - **Job-facing documentation.** Many jobs will be written by AI, so guides beyond the
   OpenAPI document live in this repo and are published as a site the API links to.
@@ -67,7 +67,6 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - Where it runs. The candidate host is `api.everypolitician.org`.
 - How background work runs, if any. Work queues inside the application are a warning
   sign that it is drifting from an API into a data processing tool.
-- Whether the audit log must support restoring earlier states.
 - yamllint for `data/`.
 - Compose targets for a local Postgres, if a plain local instance stops being enough.
 - mkdocs-material for the job-facing guides, with the OpenAPI document linked.
