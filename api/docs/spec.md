@@ -62,12 +62,12 @@ the application's own IDs are specified in `identity.md`.
 
 - Territories start with the rigour territory set. Lower tiers are backfilled from
   Wikidata and GeoNames. Not every territory has a code.
-- Regimes and rules are part of the exported data.
 
 ## Export
 
-Tenures and their adjacent entities. Low-trust fact values may be skipped. zavod reads
-from this export, possibly as a dataset dump to a bucket at a fixed cadence.
+One person-centric stream of FollowTheMoney statements: persons, their occupancies and
+the positions those name, with regimes and rules carried as codes. Specified in
+`export.md`.
 
 ## Open
 

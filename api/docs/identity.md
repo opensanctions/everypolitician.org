@@ -87,7 +87,8 @@ records that sit on several resources merge them first. Attach is a merge judgem
 The application mints serial IDs per resource type, and the API addresses resources by
 the integer. The export prefixes them, `ep-person-123`, `ep-position-123`, `ep-body-123`,
 `ep-territory-123`, `ep-tenure-123`, as the entity IDs of the FtM export; the tenure is
-the exported Occupancy. The export writes no referents.
+the exported Occupancy. Persons and positions with one `wikidataId` take that QID as
+canonical ID, and their cadre IDs become its referents (`export.md`).
 
 ## Open
 
@@ -107,9 +108,3 @@ Records over time
   canonical IDs, or one per dataset with source entity IDs.
 - Expected merge rate once imports run, which decides whether record moves need to be
   cheap.
-
-Export
-
-- Whether records become FtM identifier properties on export (`wikidataId` from the
-  `wikidata` namespace), and whether that mapping is a logic-layer concern rather than a
-  fact.

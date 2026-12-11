@@ -49,7 +49,8 @@ Retention
 - A tenure whose position no rule names a period for is never retained, held or
   not. Its tags are shown, but it keeps nobody in the export.
 - A person is retained while any tenure of theirs is, cut by the system rules. The
-  exporter keeps a person while they are retained and not discarded. What happens to
+  exporter keeps a person while they are exposed or retained under some regime and
+  neither restricted nor suppressed (`export.md`). What happens to
   a person no longer retained or discarded is in `removal.md`.
 - Retention is computed over every rule and is not filterable.
 
@@ -95,8 +96,7 @@ Topics
   `gov.muni` at the municipal and submunicipal levels. The body type is the position
   type's, else that of the body the position sits in, so an unaligned position in a
   typed body carries the body's topics and no rules.
-- `role.pep` and `role.pep.frmr` on the person are the exporter's, from the regime
-  states.
+- `role.pep` on every exported person is the exporter's; `role.pep.frmr` is not used.
 
 Computation
 
@@ -129,8 +129,6 @@ Dates
   date more than 40 years old with no declaration not being exposed. A dissolved body
   or position carries no date, so it cannot end a tenure.
 
-API and export
+API
 
 - Record-key variants of the exposure endpoints, when a job needs them.
-- The bulk export path: one pass over tenures joined to persons and positions, with
-  the batched tenure reader over batches.
