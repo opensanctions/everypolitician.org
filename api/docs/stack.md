@@ -59,14 +59,22 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture, deployment]
   Artifact Registry as `test` from `develop` and `prod` from `main`, as it does the
   site's image.
 - **Rolling releases.** Production software, unversioned: no version bumps or tags.
+- **Deployments.** Defined in `operations/tf/everypolitician` beside the sites, on
+  Cloud Run behind the EP load balancer. cadre-test serves
+  `api.test.everypolitician.org` and accepts IAP assertions from the test site. Both
+  deployments share one Cloud SQL Postgres instance, `everypolitician`, with a
+  database and user each (`cadre_test`, `cadre_prod`); it takes connections only
+  through Cloud SQL connectors, so reaching it needs IAM access to the instance as
+  well as the password. Access to the API is cadre's own auth, not network
+  placement, so jobs can run anywhere and choose their target.
+- **Migrations and reprocessing.** CI runs `alembic upgrade head` as a Cloud Run job
+  before deploying a new image, so migrations land on test first. `cadre reprocess`
+  is a Cloud Run job a scheduler starts hourly.
 
 ## Decided, not built
 
-- **Deployments.** Two, cadre-test and cadre-prod, mirroring the test and prod sites,
-  each with its own Cloud SQL Postgres, defined in `operations/tf/everypolitician`
-  beside the sites. Both are on public hostnames so jobs can run anywhere; access is
-  cadre's own auth, not network placement. Jobs choose their target, and migrations
-  land on test first.
+- **cadre-prod.** At `api.everypolitician.org`, deployed from `main` like cadre-test
+  is from `develop`, accepting IAP assertions from the prod site's `/admin` backend.
 - **Streaming export.** Exports stream rather than materialise.
 - **Admin UI.** Pages under `/admin` of the everypolitician.org Next.js site in
   `site/`, with stylesheets of their own, behind Google IAP, calling this API as the
@@ -76,9 +84,9 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture, deployment]
 
 ## Open
 
-- The hostnames of the two deployments.
-- How background work runs, if any. Work queues inside the application are a warning
-  sign that it is drifting from an API into a data processing tool.
+- How background work beyond reprocessing runs, if any. Work queues inside the
+  application are a warning sign that it is drifting from an API into a data
+  processing tool.
 - yamllint for `jobs/data/`.
 - Compose targets for a local Postgres, if a plain local instance stops being enough.
 - mkdocs-material for the job-facing guides, with the OpenAPI document linked.

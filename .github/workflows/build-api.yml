@@ -97,6 +97,7 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
       - name: Build and push a docker image
+        id: build
         uses: docker/build-push-action@v7
         env:
           BUILDKIT_PROGRESS: plain
@@ -109,3 +110,25 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Only cadre-test is deployed so far; prod images are pushed but not run.
+      - name: Migrate the test database
+        if: env.DEPLOY == 'true' && env.ENVIRONMENT == 'test'
+        run: >-
+          gcloud run jobs update everypolitician-api-test-migrate
+          --region=europe-west3
+          --image=${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          --execute-now --wait
+      - name: Deploy to everypolitician-api-test
+        if: env.DEPLOY == 'true' && env.ENVIRONMENT == 'test'
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          region: europe-west3
+          service: everypolitician-api-test
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+      # A job pins its image digest when updated, so the tag alone would not move it.
+      - name: Update the reprocess job
+        if: env.DEPLOY == 'true' && env.ENVIRONMENT == 'test'
+        run: >-
+          gcloud run jobs update everypolitician-api-test-reprocess
+          --region=europe-west3
+          --image=${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
