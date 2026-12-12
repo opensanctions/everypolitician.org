@@ -15,7 +15,6 @@
     "prepare": "cd .. && husky site/.husky"
   },
   "dependencies": {
-    "@fortedigital/nextjs-cache-handler": "^3.4.0",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/mdx": "^3.1.1",
     "@next/mdx": "^16.5.1",
@@ -28,7 +27,6 @@
     "react-bootstrap": "2.10.10",
     "react-bootstrap-icons": "^1.11.6",
     "react-dom": "~19.3.1",
-    "redis": "^6.4.0",
     "server-only": "^0.0.1",
     "slugify": "^1.6.9",
     "topojson-client": "^3.1.0"
