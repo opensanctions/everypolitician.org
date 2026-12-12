@@ -1,0 +1,93 @@
+name: build-site
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # Build a fresh image in case territories or base images have changed
+    - cron: "15 8 * * *"
+  push:
+    paths:
+      - site/**
+      - .github/workflows/build-site.yml
+  pull_request:
+    paths:
+      - site/**
+      - .github/workflows/build-site.yml
+
+permissions:
+  contents: read
+
+env:
+  # Scheduled runs build the default branch, so they deploy prod as well.
+  ENVIRONMENT: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'schedule') && 'prod' || 'test' }}
+  DEPLOY: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') }}
+  IMAGE: europe-west3-docker.pkg.dev/opensanctions-ops/everypolitician/site
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Set build metadata
+        run: |
+          echo "BUILD_TIME=$(date +%s)" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date +%Y%m%d)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ env.ENVIRONMENT }}
+            type=sha
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - id: auth
+        name: Authenticate with Google Cloud
+        if: env.DEPLOY == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          token_format: access_token
+          workload_identity_provider: ${{ vars.EP_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.EP_GCP_DEPLOY_SA }}
+          access_token_lifetime: 600s
+      - name: Login to Artifact Registry
+        if: env.DEPLOY == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: europe-west3-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+      - name: Build and push a docker image
+        id: build
+        uses: docker/build-push-action@v7
+        env:
+          BUILDKIT_PROGRESS: plain
+        with:
+          context: site
+          platforms: linux/amd64
+          secrets: |
+            "api_token=${{ env.ENVIRONMENT == 'prod' && secrets.EP_SITE_PROD_OS_API_KEY || secrets.EP_SITE_TEST_OS_API_KEY }}"
+          build-args: |
+            BUILD_DATE=${{ env.BUILD_DATE }}
+            NEXT_PUBLIC_API_URL=https://api.${{ env.ENVIRONMENT == 'prod' && 'opensanctions.org' || 'test.opensanctions.org' }}
+            NEXT_PUBLIC_BUILD_TIME=${{ env.BUILD_TIME }}
+          pull: true
+          push: ${{ env.DEPLOY == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Deploy to everypolitician-site-${{ env.ENVIRONMENT }}
+        if: env.DEPLOY == 'true'
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          region: europe-west3
+          service: everypolitician-site-${{ env.ENVIRONMENT }}
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+      - name: Report the prod build to Betterstack
+        if: env.DEPLOY == 'true' && env.ENVIRONMENT == 'prod'
+        run: curl --fail --silent --show-error "${{ secrets.EP_BETTERSTACK_HEARTBEAT_URL }}"
