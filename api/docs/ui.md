@@ -1,80 +1,79 @@
 ---
-description: Architecture of the admin UI — a static Next.js export served by the API application under /admin, using the API as a client with a minted key — and the questions still open.
-date: 2026-12-08
-tags: [ui, admin, nextjs, static-export, auth, deployment]
+description: Architecture of the admin UI — a section of the everypolitician.org Next.js site under /admin, behind Google IAP, calling the API as the signed-in user — and the questions still open.
+date: 2026-12-12
+tags: [ui, admin, nextjs, everypolitician, auth, iap, deployment]
 ---
 
 # UI
 
-The admin UI is a client-side application over the API. It has no server of its own:
-everything it shows and changes goes through `/api/1`, as a job's work does.
+The admin UI is part of the everypolitician.org site, not a separate application. Its
+public pages and its admin pages show the same persons and positions; admin adds the
+queues and the controls that change them. Everything admin shows and changes goes
+through `/api/1`, as a job's work does.
 
 ## Rules
 
-Build
+Where it lives
 
-- Next.js with `output: 'export'`. `next build` writes static files; nothing of Next
-  runs on the server.
-- The source lives in `ui/` in this repository, with its own `package.json`.
+- The admin pages live in the everypolitician.org repository, a Next.js server that
+  already runs on Cloud Run behind the external load balancer. They are ordinary Next
+  routes under `/admin`, with dynamic segments: `/admin/positions/12`.
+- Admin reuses the public site's components; this repository holds no UI code.
 
-Serving
+Access
 
-- The API application serves the build under `/admin`; Next's `basePath` is `/admin`.
-  `/api/1`, `/docs` and `/openapi.json` are untouched, and an unknown API path is still
-  404.
-- The mount is a `StaticFiles` subclass that answers a missing file with the UI's
-  `index.html`, so a reload or a deep link lands in the application.
+- `/admin` is covered by Google IAP; the rest of the site is not. The load balancer's
+  URL map sends `/admin/*` to a backend service with IAP enabled.
+- IAP is not authorization. The API's roles decide what a signed-in user may do; IAP
+  only decides who reaches the admin pages at all.
+- The site sends the IAP assertion of each admin request to the API as the user's
+  credential. The API has no UI-specific permission path: the user is an account with
+  roles, like a job.
 
-Routing
+Releases
 
-- One catch-all page, `app/[[...slug]]/page.tsx`, exported for the empty slug only. It
-  renders a client-side router, which owns every path under `/admin`:
-  `/admin/positions/12`. A static export cannot serve dynamic segments it did not build,
-  so Next's file routing is not used for resources.
-
-Auth
-
-- The UI is an API client like any job. It signs the user in through the IAP endpoint
-  of `security.md`, not built yet, and sends the JWT on every call; the account's roles
-  decide what it may do. The API has no UI-specific authentication path.
-- UI and API share an origin, so there is no CORS in production.
-
-Deployment
-
-- The Dockerfile gains a Node build stage that runs `next build`; its output is copied
-  into the Python image. UI and API ship together, as one rolling release.
+- Admin ships with the site, not with the API. Like a job, it tracks the API as built,
+  with no backward compatibility.
 
 ## Open
 
-Routing
+Auth
 
-- Which client router: React Router or TanStack Router.
+- Whether the API accepts IAP assertions as a standard credential, verified against
+  Google's keys, or through an endpoint that exchanges them for its own token
+  (`security.md`).
+
+Caching
+
+- How admin pages, and anything rendered for a signed-in user, are kept out of the
+  site's shared Redis cache, so no page rendered with restricted persons or admin state
+  is served to the public. Enforced by route structure rather than per page.
+
+Calls
+
+- Whether the browser calls the API or the Next server does. The site's CSP allows
+  `connect-src 'self'` only, so browser calls need a CSP change and CORS on the API;
+  server calls or a proxy route keep one origin.
 
 API contract
 
-- TypeScript types generated from `/openapi.json`, and whether they are generated in
-  the build or checked in.
+- TypeScript types generated from `/openapi.json`, whether they are generated in the
+  site's build or checked in, and what catches drift, as cadet's drift test does for
+  jobs.
 
-Auth
+Deployment
 
-- How long a UI JWT lives and where the browser holds it: memory or sessionStorage.
-- Which roles a user signed in through IAP holds.
+- Whether two backend services can share the site's serverless NEG, one with IAP and
+  one without, or admin needs a second Cloud Run service from the same image.
 
 Development
 
-- `next dev` against a local API: CORS enabled in development only, or a proxy.
-- Whether the application mounts `/admin` only when a build exists, so API work and
-  tests run without Node.
-
-Gate
-
-- Whether `make check` and CI cover the UI (lint, typecheck, build), or the UI has its
-  own target.
+- How admin runs locally without IAP: a dev account with a job secret, or something
+  else.
 
 Scope
 
 - Which screens come first. Candidates are the alignment queue
   (`/positions?aligned=false`) and the position-page queue (`/position-pages?status=`).
-- Components and styling.
-- Whether a public site, such as everypolitician.org, is a separate application from
-  this one.
+- When the public pages read from this API instead of api.opensanctions.org. Admin does
+  not depend on it.

@@ -84,5 +84,14 @@ Accounts and tokens
 
 - JWT expiry and revocation: JWTs carry no expiry yet.
 - Google IAP: users arrive through IAP and accounts are made on first sight, as
-  visitors. How an IAP identity maps to an account.
+  visitors. Whether the API accepts the IAP assertion, forwarded by the site in
+  `x-goog-iap-jwt-assertion`, as a standard credential next to job secrets, rather
+  than exchanging it for a JWT at an endpoint. If so:
+  - whether user JWTs and `CADRE_SECRET_KEY` go, since nothing would issue them;
+  - the assertion's audience is the site's `/admin` backend, not the API, so the API
+    trusts assertions for that one audience, and whoever holds one acts as its user
+    until it expires;
+  - whether an identity maps to an account by email (`account.email` is unique) or by
+    IAP's stable subject;
+  - verifying ES256 needs `cryptography` and a cached fetch of Google's public keys.
 - A CRUD API for job accounts: admin only, and whether it issues tokens.

@@ -59,7 +59,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **Docker and CI image.** A two-stage Dockerfile on the yente pattern,
   `python:3.13-slim` and a non-root `app` user, pushed to ghcr from CI.
 - **Streaming export.** Exports stream rather than materialise.
-- **Admin UI.** A static Next.js export from `ui/`, served under `/admin` (`ui.md`).
+- **Admin UI.** Pages under `/admin` of the everypolitician.org Next.js site, behind
+  Google IAP, calling this API as the signed-in user (`ui.md`).
 - **Job-facing documentation.** Many jobs will be written by AI, so guides beyond the
   OpenAPI document live in this repo and are published as a site the API links to.
 
