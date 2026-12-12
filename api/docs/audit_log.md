@@ -74,8 +74,9 @@ Undo
 
 Scope
 
-- CLI account management (create, rotate, roles) has no bearer account behind it.
-  Should it write an event, and under which name?
+- CLI account management (create, rotate, roles) has no bearer account behind it,
+  unlike the account routes, which write events like any other write. Should the CLI
+  write one, and under which name?
 
 Payload
 

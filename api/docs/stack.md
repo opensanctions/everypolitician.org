@@ -33,7 +33,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture, deployment]
   separate step under an advisory lock, never run at startup.
 - **Configuration.** Twelve-factor, on the yente pattern: one flat `settings.py` whose
   constants are each read once from `CADRE_*` variables through rigour's helpers.
-- **Authentication.** Accounts with roles, job secrets and JWTs, in `security.md`.
+- **Authentication.** Accounts with roles, job secrets and IAP assertions, in
+  `security.md`.
 - **Audit log.** Every write route hands logic an operation, the caller and what the
   call did, and commits through it, which writes the call's audit event
   (`audit_log.md`).

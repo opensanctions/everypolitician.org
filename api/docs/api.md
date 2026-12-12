@@ -56,9 +56,9 @@ Merges
 
 Authentication and authorization
 
-- Every call needs an account, named by a bearer token, whose roles permit it. Reads
-  are still open to anonymous callers until that is built. Accounts, tokens and roles
-  are in `security.md`.
+- Every call needs an account, named by a job's bearer token or a user's IAP
+  assertion, whose roles permit it. Accounts, credentials and roles are in
+  `security.md`.
 
 Reads
 
@@ -79,9 +79,10 @@ Errors
   `{loc, msg, type}` items naming the fields concerned, empty when none can be named.
 - 400 is a request the API will not apply, whether malformed (validation, not 422) or
   breaking an integrity rule. 404 is an address nothing matches. 409 is a record held
-  by another resource, or a refused merge. 401 is a call that needs an account and has
-  no valid bearer token, or is denied while anonymous. 403 is a call the account's
-  roles do not permit. 500 says nothing beyond "internal server error".
+  by another resource, a refused merge, or an account change that would leave no
+  enabled admin. 401 is a call without a valid credential, or by a disabled account.
+  403 is a call the account's roles do not permit. 500 says nothing beyond "internal
+  server error".
 
 Resources
 
@@ -100,10 +101,6 @@ Resources
   deleting what the files no longer list.
 
 ## Open
-
-Authentication
-
-- JWT expiry and revocation: JWTs carry no expiry for now.
 
 Writes
 

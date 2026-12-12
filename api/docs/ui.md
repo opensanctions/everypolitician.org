@@ -28,11 +28,11 @@ Access
   the load balancer's URL map sends `/admin/*` to a backend service with IAP enabled.
   The test site is behind IAP as a whole.
 - IAP is not authorization. The API's roles decide what a signed-in user may do; IAP
-  only decides who reaches the admin pages at all.
-- The site sends the IAP assertion of each admin request to the API as the user's
-  credential (`security.md`). The API has no UI-specific permission path: the user is
-  an account with roles, like a job.
-- Public pages call the API as the site's own read-only account.
+  only decides who reaches the admin pages at all. The user is an account with roles,
+  like a job (`security.md`).
+- The Next server makes every API call, never the browser: the IAP assertion reaches
+  only the site backend, and the browser never holds it. The site keeps one origin,
+  its CSP stays `connect-src 'self'`, and the API needs no CORS.
 
 Public pages
 
@@ -47,12 +47,6 @@ Releases
 
 ## Open
 
-Calls
-
-- Whether the browser calls the API or the Next server does. The site's CSP allows
-  `connect-src 'self'` only, so browser calls need a CSP change and CORS on the API;
-  server calls or a proxy route keep one origin.
-
 API contract
 
 - TypeScript types generated from `/openapi.json`, whether they are generated in the
@@ -66,8 +60,8 @@ Deployment
 
 Development
 
-- How admin runs locally without IAP: a dev account with a job secret, or something
-  else.
+- How admin runs locally without IAP: a dev user holding a secret, which the API does
+  not rule out today, or something else.
 
 Scope
 
