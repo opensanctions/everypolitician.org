@@ -1,0 +1,439 @@
+# Quotes copied from the Official Journal text of Regulation (EU) 2024/1624 (CELEX 32024R1624,
+# Cellar English XHTML, as published 19 June 2024). Point (34)(d) is split into one rule per
+# point (a) category so the levels and thresholds of (a) carry over to third countries.
+
+regime:
+  code: EU-AMLR
+  label: EU Anti-Money Laundering Regulation
+  summary: >-
+    A PEP is anyone who is or has been entrusted with a prominent public function in a
+    Member State, at Union level, in an international organisation or in a third country;
+    the Regulation lists the categories and sets 50,000-inhabitant thresholds for regional
+    and local roles. It applies directly across the EU from 10 July 2027, replacing the
+    national transpositions of the AML Directives. Enhanced measures run for at least
+    12 months after the function ends (Art. 45).
+  issuer: eu
+  source_url: https://eur-lex.europa.eu/eli/reg/2024/1624/oj
+
+rules:
+  # (a) in a Member State
+  - code: EU-AMLR-EXECUTIVE
+    label: Heads of state, heads of government and ministers
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(i)
+    quote: >-
+      heads of State, heads of government, ministers and deputy or assistant ministers;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: head_of_state
+      - type: government.head
+      - type: government.minister
+      - type: government.deputy_minister
+
+  - code: EU-AMLR-MPS
+    label: Members of parliament
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(ii)
+    quote: >-
+      members of parliament or of similar legislative bodies;
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: legislature.member
+      - type: legislature.head
+        note: Presiding officers are members of the chamber.
+
+  - code: EU-AMLR-PARTIES-NATIONAL
+    label: Governing bodies of parties with seats in national bodies
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(iii)
+    quote: >-
+      members of the governing bodies of political parties that hold seats in national
+      executive or legislative bodies, or in regional or local executive or legislative
+      bodies representing constituencies of at least 50 000 inhabitants;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.board_member
+      - type: party.senior_official
+        note: Only where the office carries a seat on the party's governing body.
+
+  - code: EU-AMLR-PARTIES-LOCAL
+    label: Governing bodies of parties with seats in regional or local bodies over 50,000 inhabitants
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(iii)
+    quote: >-
+      members of the governing bodies of political parties that hold seats in national
+      executive or legislative bodies, or in regional or local executive or legislative
+      bodies representing constituencies of at least 50 000 inhabitants;
+    levels: [regional, subregional, municipal, submunicipal]
+    min_population: 50000
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.board_member
+      - type: party.senior_official
+        note: Only where the office carries a seat on the party's governing body.
+
+  - code: EU-AMLR-APEX-COURTS
+    label: Judges of supreme and constitutional courts
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(iv)
+    quote: >-
+      members of supreme courts, of constitutional courts or of other high-level judicial
+      bodies, the decisions of which are not subject to further appeal, except in
+      exceptional circumstances;
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: court.judge_apex
+      - type: court.president
+        note: Only presidents of courts of last instance; presidents are members of the court.
+
+  - code: EU-AMLR-AUDITORS
+    label: Members of courts of auditors
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(v)
+    quote: >-
+      members of courts of auditors or of the boards of central banks;
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: audit_office.member
+      - type: audit_office.head
+        note: >-
+          Presidents of collegiate courts of auditors are members; single-person auditors
+          general are read as equivalent.
+
+  - code: EU-AMLR-CENTRAL-BANKS
+    label: Members of central bank boards
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(v)
+    quote: >-
+      members of courts of auditors or of the boards of central banks;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: central_bank.board_member
+      - type: central_bank.head
+        note: Governors sit on the board.
+      - type: central_bank.deputy
+        note: Deputy governors sit on the board.
+
+  - code: EU-AMLR-DIPLOMATS-MILITARY
+    label: Ambassadors, chargés d'affaires and high-ranking military officers
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(vi)
+    quote: >-
+      ambassadors, chargés d’affaires and high-ranking officers in the armed forces;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: diplomatic_mission.head
+        note: Ambassadors and chargés d'affaires, including permanent representatives to international organisations.
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+
+  - code: EU-AMLR-SOE-STATE
+    label: Board and management of state-controlled enterprises
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(vii)
+    quote: >-
+      members of the administrative, management or supervisory bodies of enterprises
+      controlled under any of the relationships listed in Article 22 of Directive
+      2013/34/EU either by the state, or, where those enterprises qualify as medium sized
+      or large undertakings or medium sized or large groups, as defined in Article 3(3),
+      (4), (6) and (7) of that Directive, by regional or local authorities;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: soe.head
+      - type: soe.board_member
+      - type: soe.senior_executive
+        note: Only members of the management body itself.
+
+  - code: EU-AMLR-SOE-LOCAL
+    label: Board and management of medium and large enterprises controlled by regional or local authorities
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(vii)
+    quote: >-
+      members of the administrative, management or supervisory bodies of enterprises
+      controlled under any of the relationships listed in Article 22 of Directive
+      2013/34/EU either by the state, or, where those enterprises qualify as medium sized
+      or large undertakings or medium sized or large groups, as defined in Article 3(3),
+      (4), (6) and (7) of that Directive, by regional or local authorities;
+    levels: [regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: soe.head
+      - type: soe.board_member
+      - type: soe.senior_executive
+        note: Only members of the management body itself.
+
+  - code: EU-AMLR-LOCAL-HEADS
+    label: Heads of regional and local authorities over 50,000 inhabitants
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(viii)
+    quote: >-
+      heads of regional and local authorities, including groupings of municipalities and
+      metropolitan regions, with at least 50 000 inhabitants;
+    levels: [regional, subregional, municipal, submunicipal]
+    min_population: 50000
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: government.head
+        note: Governors, regional presidents, mayors and heads of municipal groupings.
+
+  - code: EU-AMLR-NATIONAL-LIST
+    label: Other prominent functions designated by a Member State
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(a)(ix)
+    quote: >-
+      other prominent public functions provided for by Member States;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types: []
+
+  # (b) in an international organisation
+  - code: EU-AMLR-IO
+    label: Heads, deputies and board members of international organisations
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(b)(i)
+    quote: >-
+      the highest ranking officials, their deputies and members of the board or equivalent
+      functions of an international organisation;
+    levels: [international]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: io
+    position_types:
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+
+  - code: EU-AMLR-IO-REPRESENTATIVES
+    label: Representatives of international organisations to a Member State or the EU
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(b)(ii)
+    quote: >-
+      representatives to a Member State or to the Union;
+    levels: [international]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: io
+    position_types:
+      - type: io.representative
+        note: Only representatives accredited to a Member State or to the Union.
+
+  # (c) at Union level
+  - code: EU-AMLR-UNION
+    label: Senior office holders of EU institutions and bodies
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(c)
+    quote: >-
+      functions at the level of Union institutions and bodies that are equivalent to those
+      listed in points (a) (i), (ii), (iv), (v) and (vi);
+    levels: [supranational]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: domestic
+    position_types:
+      - type: head_of_state
+        note: Read as the President of the European Council; the Commission list (Art. 43(4)) decides.
+      - type: government.head
+        note: President of the Commission.
+      - type: government.deputy_head
+        note: Executive Vice-Presidents of the Commission, who are also Commissioners.
+      - type: government.minister
+        note: Members of the Commission.
+      - type: legislature.member
+        note: Members of the European Parliament.
+      - type: legislature.head
+      - type: court.judge_apex
+        note: Judges and Advocates General of the Court of Justice.
+      - type: court.president
+        note: President of the Court of Justice.
+      - type: audit_office.member
+        note: Members of the European Court of Auditors.
+      - type: audit_office.head
+      - type: central_bank.board_member
+        note: ECB Executive Board and Governing Council.
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: diplomatic_mission.head
+        note: Heads of EU delegations.
+      - type: armed_forces.head
+        note: Chair of the EU Military Committee and Director General of the EU Military Staff.
+      - type: armed_forces.senior_officer
+
+  # (d) in a third country, one rule per point (a) category
+  - code: EU-AMLR-FOREIGN-EXECUTIVE
+    label: Foreign heads of state, heads of government and ministers
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(i)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: head_of_state
+      - type: government.head
+      - type: government.minister
+      - type: government.deputy_minister
+
+  - code: EU-AMLR-FOREIGN-MPS
+    label: Foreign members of parliament
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(ii)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: legislature.member
+      - type: legislature.head
+        note: Presiding officers are members of the chamber.
+
+  - code: EU-AMLR-FOREIGN-PARTIES-NATIONAL
+    label: Governing bodies of foreign parties with seats in national bodies
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(iii)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.board_member
+      - type: party.senior_official
+        note: Only where the office carries a seat on the party's governing body.
+
+  - code: EU-AMLR-FOREIGN-APEX-COURTS
+    label: Judges of foreign supreme and constitutional courts
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(iv)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: court.judge_apex
+      - type: court.president
+        note: Only presidents of courts of last instance.
+
+  - code: EU-AMLR-FOREIGN-AUDITORS
+    label: Members of foreign courts of auditors
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(v)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: audit_office.member
+      - type: audit_office.head
+        note: Single-person auditors general are read as equivalent.
+
+  - code: EU-AMLR-FOREIGN-CENTRAL-BANKS
+    label: Members of foreign central bank boards
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(v)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national, supranational]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: central_bank.board_member
+      - type: central_bank.head
+      - type: central_bank.deputy
+
+  - code: EU-AMLR-FOREIGN-DIPLOMATS-MILITARY
+    label: Foreign ambassadors, chargés d'affaires and high-ranking military officers
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(vi)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: diplomatic_mission.head
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+
+  - code: EU-AMLR-FOREIGN-SOE-STATE
+    label: Board and management of foreign state-controlled enterprises
+    citation: Regulation (EU) 2024/1624, Art. 2(1)(34)(d), read with (a)(vii)
+    quote: >-
+      in a third country: functions that are equivalent to those listed in point (a);
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: foreign
+    position_types:
+      - type: soe.head
+      - type: soe.board_member
+      - type: soe.senior_executive
+        note: Only members of the management body itself.
+
+issues:
+  - "Art. 2(2) excludes 'middle-ranking or more junior officials' from all of point (34); the rules carry no exclusion field, so it is enforced only by not linking middle or junior types."
+  - "Art. 45(2) sets a floor ('not less than 12 months'), not an end: after_office_minimum is 365 and max_retention null, since beyond the floor the duration is risk-based. PEP status itself ('is or has been entrusted') never lapses."
+  - "Art. 2(3)-(4) let Member States lower the 50,000 threshold of (a)(iii)/(viii) and the enterprise size test of (a)(vii), and notify the Commission; min_population 50000 is the EU ceiling, national values vary."
+  - "Art. 43 makes the Member State, IO and Commission lists of exact functions operative; these rules model the categories, not the binding inventory. (a)(ix) has no position types until those lists are loaded."
+  - "(a)(i) set to national only: regional ministers (German Länder, Spanish autonomous communities, Belgian regions) are not excluded by the text. Open whether they fall under (a)(i)."
+  - "(a)(i) names neither deputy heads of state nor deputy heads of government; deputy prime ministers are usually also ministers, vice-presidents of a republic are not. Not linked."
+  - "(a)(ii), (a)(iv) and (a)(v) auditors set to national and regional: the text has no level limit, and regional parliaments with legislative power, regional constitutional courts and regional courts of auditors exist. Municipal councils excluded as not 'legislative'. Open whether the drafters meant national only."
+  - "(a)(iii): rule level = level of the party; the 50,000 test applies to the constituency of the body where the party holds seats, not to the party. 'Governing bodies' is undefined (executive committee, presidium, congress)."
+  - "(a)(vii) SOE-LOCAL needs a medium/large undertaking test (Directive 2013/34/EU Art. 3) and SOE rules an Art. 22 control test; neither has a field."
+  - "(a)(vii) and (a)(viii): including submunicipal units (Berlin Bezirke, Paris arrondissements) as 'local authorities' is our reading."
+  - "(a)(viii): state representatives in a territory (préfets) are not heads of local authorities; state_representative left unlinked."
+  - "(b)(ii) read as the IO's representatives accredited to a Member State or the Union (cf. Art. 43(1), (4)), not Member State representatives to the IO."
+  - "(c) mapping of EU institutions onto national types (European Council President as head of state, Commissioners as ministers, EU delegation heads as ambassadors) is our reading; the Commission's Art. 43(4) list is authoritative. (c) excludes parties, EU agencies' boards and the EIB unless listed there."
+  - "(c) scope set to domestic as the issuer's own level; the Regulation attaches the same measures to all PEPs, so domestic/foreign has no legal effect here."
+  - "(d) split by (a) category, carrying the levels of (a) across by equivalence. Foreign central banks include supranational ones (BCEAO, BEAC, ECCB)."
+  - "House reading: the local tier ((a)(iii) local branch, (a)(vii) regional/local enterprises, (a)(viii)) is modelled for Member States only. The text of (d) arguably carries it to third countries, since (c) selects sub-points of (a) and (d) does not; AMLA's Art. 42 guidelines (due by 10 July 2027) may settle it. Chosen to keep the coverage scope bounded."

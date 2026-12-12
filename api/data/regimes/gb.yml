@@ -1,0 +1,235 @@
+# Quotes from legislation.gov.uk, SI 2017/692 reg. 35 as revised (fetched 2026-11-28),
+# including the SI 2023/1371 amendments in force 10 Jan 2024. FCA FG25/3 is context only.
+
+regime:
+  code: GB-MLR
+  label: UK Money Laundering Regulations
+  summary: >-
+    A PEP is anyone entrusted with prominent public functions, in the UK or abroad,
+    other than as a middle-ranking or more junior official. Regulation 35(14) lists
+    examples (heads of state and government, ministers, MPs, party governing bodies,
+    top judges, auditors, central bank boards, ambassadors, senior military, SOE
+    management, international organisation leadership); the list is not exhaustive.
+    Enhanced due diligence continues for at least 12 months after the person leaves
+    office, and domestic PEPs start from a presumption of lower risk.
+  issuer: gb
+  source_url: https://www.legislation.gov.uk/uksi/2017/692/regulation/35
+
+rules:
+  - code: GB-MLR-GENERAL
+    label: Prominent public functions (general definition)
+    citation: MLR 2017 reg. 35(12)(a)
+    quote: >-
+      “politically exposed person” or “PEP” means an individual who is entrusted with
+      prominent public functions, other than as a middle-ranking or more junior official;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: head_of_state
+      - type: deputy_head_of_state
+      - type: state_representative
+        note: judgment; a governor-general or préfet holds a prominent public function, a minor local representative may not
+      - type: government.head
+      - type: government.deputy_head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.senior_staff
+        note: judgment; chiefs of staff and senior advisers to heads of state or government only
+      - type: legislature.head
+      - type: legislature.member
+      - type: legislature.office_holder
+      - type: court.president
+      - type: court.judge_apex
+      - type: court.judge_appeal
+        note: judgment; not named in reg. 35(14)(d), but appellate judges are not middle-ranking officials in most systems
+      - type: prosecution.head
+      - type: prosecution.deputy
+      - type: audit_office.head
+      - type: audit_office.member
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+      - type: regulator.head
+      - type: regulator.deputy
+      - type: regulator.board_member
+      - type: agency.head
+      - type: agency.deputy
+      - type: agency.board_member
+        note: judgment; FG25/3 excludes non-executive board members of UK central government departments
+      - type: agency.senior_official
+        note: judgment; the carve-out for middle-ranking officials puts the floor here (FG25/3 uses Permanent and Deputy Permanent Secretary for the UK)
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+      - type: security_service.head
+      - type: security_service.deputy
+      - type: soe.head
+      - type: soe.board_member
+      - type: soe.senior_executive
+      - type: party.head
+      - type: party.chair
+      - type: party.deputy
+      - type: party.board_member
+      - type: diplomatic_mission.head
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+      - type: io.senior_official
+        note: judgment; director-grade staff, see also GB-MLR-IO
+      - type: io.representative
+        note: judgment; heads of IO country offices and delegations
+
+  - code: GB-MLR-EXECUTIVE
+    label: Heads of state and government, ministers and deputy ministers
+    citation: MLR 2017 reg. 35(14)(a)
+    quote: >-
+      heads of state, heads of government, ministers and deputy or assistant ministers;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: head_of_state
+      - type: government.head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.deputy_head
+        note: a deputy prime minister is a minister, so covered as one
+
+  - code: GB-MLR-MPS
+    label: Members of parliament and similar legislative bodies
+    citation: MLR 2017 reg. 35(14)(b)
+    quote: >-
+      members of parliament or of similar legislative bodies;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: legislature.member
+      - type: legislature.head
+        note: the presiding officer is a member of the chamber
+
+  - code: GB-MLR-PARTIES
+    label: Members of party governing bodies
+    citation: MLR 2017 reg. 35(14)(c)
+    quote: >-
+      members of the governing bodies of political parties;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: party.board_member
+      - type: party.head
+        note: where the leader sits on the party's governing body, as is usual
+      - type: party.chair
+        note: presides over the governing body, so a member of it
+      - type: party.deputy
+        note: where the deputy leader sits on the party's governing body
+
+  - code: GB-MLR-APEX-COURTS
+    label: Judges of supreme and constitutional courts
+    citation: MLR 2017 reg. 35(14)(d)
+    quote: >-
+      members of supreme courts, of constitutional courts or of any judicial body the
+      decisions of which are not subject to further appeal except in exceptional
+      circumstances;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: court.judge_apex
+      - type: court.president
+        note: presidents of courts of last instance only, who are members of those courts
+
+  - code: GB-MLR-AUDITORS-CENTRAL-BANKS
+    label: Members of courts of auditors and central bank boards
+    citation: MLR 2017 reg. 35(14)(e)
+    quote: >-
+      members of courts of auditors or of the boards of central banks;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: audit_office.member
+      - type: audit_office.head
+        note: the president of a collegiate court of auditors; we also read a single-person auditor general as the equivalent institution
+      - type: central_bank.board_member
+      - type: central_bank.head
+        note: the governor sits on the board
+      - type: central_bank.deputy
+        note: where the deputy governor sits on the board, as is usual
+
+  - code: GB-MLR-DIPLOMATS-MILITARY
+    label: Ambassadors, chargés d'affaires and high-ranking military officers
+    citation: MLR 2017 reg. 35(14)(f)
+    quote: >-
+      ambassadors, charges d'affaires and high-ranking officers in the armed forces;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: diplomatic_mission.head
+        note: ambassadors, high commissioners and chargés d'affaires, permanent or ad interim
+      - type: armed_forces.senior_officer
+        note: judgment on "high-ranking"; FG25/3 sets Vice Admiral, Lieutenant General or Air Marshal and above for the UK
+      - type: armed_forces.head
+
+  - code: GB-MLR-SOE
+    label: Board and management of state-owned enterprises
+    citation: MLR 2017 reg. 35(14)(g)
+    quote: >-
+      members of the administrative, management or supervisory bodies of State-owned
+      enterprises;
+    levels: [international, supranational, national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: any
+    position_types:
+      - type: soe.board_member
+      - type: soe.head
+      - type: soe.senior_executive
+        note: members of the management body only, not senior staff outside it
+
+  - code: GB-MLR-IO
+    label: Leadership and board members of international organisations
+    citation: MLR 2017 reg. 35(14)(h)
+    quote: >-
+      directors, deputy directors and members of the board or equivalent function of an
+      international organisation.
+    levels: [international, supranational]
+    min_population: null
+    after_office_minimum: 365
+    max_retention: null
+    scope: io
+    position_types:
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+
+issues:
+  - "Reg. 35(14) is expressly non-exhaustive ('include'); GB-MLR-GENERAL is the operative test and the (14) rules are illustrations of it. The 'other than as a middle-ranking or more junior official' carve-out qualifies every (14) rule, which the model cannot attach to a rule."
+  - "The text sets no level of government, so every state rule lists all seven levels. FCA FG25/3 includes the devolved legislatures and executives, excludes UK local government (mayors, councillors), and allows sub-national bodies abroad where risk warrants. That narrowing is guidance, not law, and is not encoded."
+  - "GB-MLR-DIPLOMATS-MILITARY is restricted to the national level: embassies and armed forces only exist there. Read literally, the text sets no level."
+  - "FG25/3 also narrows several clauses for the UK: (14)(d) means only UK Supreme Court justices; ambassadors count only at Permanent or Deputy Permanent Secretary grade; only 'international public organisations' (UN, NATO), not sports federations, count under (14)(h). None of these fits a field and all are guidance only."
+  - "(14)(h) 'directors, deputy directors' follows the 4AMLD wording. We read it as the head and deputy heads of the IO (as AMLR now says), not all director-grade staff; io.senior_official is linked only under the judgment rule."
+  - "(14)(g) sets no ownership threshold for 'State-owned'; FG25/3 suggests over 50% or control, and for-profit enterprises only."
+  - "(14)(c) does not say which parties or which governing bodies. FG25/3 limits it to parties represented in a national or supranational legislature, and to national bodies with significant executive power."
+  - "Domestic PEPs (35(3A), 35(12)(d)-(f)) start from a presumption of lower risk. This is risk treatment, not inclusion, so scope stays 'any'. 'Domestic' means 'entrusted with prominent public functions by the United Kingdom', a test of who entrusts the function. Crown Dependencies, Overseas Territories and UK nominees to foreign or IO boards are unclear."
+  - "Per FG25/3, someone who is both a domestic and a foreign PEP is treated as foreign; the model cannot express precedence between rules."
+  - "Retention: 35(9) says 'at least 12 months', or longer at the firm's discretion; 365 is the minimum, not an end date. Strictly it continues the 35(5) and 35(8) EDD duties rather than PEP status. 35(10) exempts people who were not PEPs under MLR 2007 and left office before 26 June 2017 (mostly moot). Under 35(11), EDD on family and close associates ends at once when the PEP leaves office."
+  - "SI 2023/1371 reg. 2(c) substituted a word in 35(14), probably widening 'paragraph (12)(a)' to '(12)' to cover the domestic PEP definitions. legislation.gov.uk does not show the old wording, so this is unverified."
+  - "royal_household.member and royal_household.officer are not linked: a monarch's relatives hold no public function, and household offices are rarely prominent. Some foreign courts may warrant it case by case."

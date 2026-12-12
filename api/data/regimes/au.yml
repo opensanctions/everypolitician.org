@@ -1,0 +1,606 @@
+# Quotes from legislation.gov.au (fetched 2026-11-28): AML/CTF Act 2006 Compilation No. 63
+# (1 October 2026, incl. Act No. 110, 2024), s 5; AML/CTF Rules 2025 (F2025L01026)
+# Compilation No. 1 (31 March 2026), s 1-5.
+
+regime:
+  code: AU-AMLCTF
+  label: Australian AML/CTF Act and Rules
+  summary: >-
+    Three kinds of PEP. Domestic PEPs are a closed list: members of Commonwealth, State
+    and Territory parliaments plus the offices the AML/CTF Rules specify (governors,
+    senior judges, heads of Commonwealth entities and State departments, mayors,
+    state company executives, service chiefs, senior diplomats, party governing bodies).
+    Foreign PEPs hold a prominent office in the legislature, executive or judiciary of
+    a foreign country, including its regions; international organisation PEPs hold a
+    prominent function in a public international organisation.
+  issuer: au
+  source_url: https://www.legislation.gov.au/C2006A00169/latest/text
+
+rules:
+  # Domestic: Act s 5 and Rules s 1-5
+  - code: AU-AMLCTF-MPS
+    label: Members of Commonwealth, State and Territory parliaments
+    citation: AML/CTF Act 2006 s 5, "domestic politically exposed person" para (b)
+    quote: >-
+      an individual who is a member of the legislature of the Commonwealth or of a State
+      or Territory;
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: legislature.member
+      - type: legislature.head
+        note: the President of the Senate and Speakers are members of their chamber
+
+  - code: AU-AMLCTF-GOVERNOR-GENERAL
+    label: Governor-General
+    citation: AML/CTF Rules 2025 s 1-5(a)
+    quote: >-
+      Governor‑General;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: state_representative
+
+  - code: AU-AMLCTF-STATE-GOVERNORS
+    label: State governors
+    citation: AML/CTF Rules 2025 s 1-5(b)
+    quote: >-
+      Governor of a State;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: state_representative
+
+  - code: AU-AMLCTF-TERRITORY-ADMINISTRATORS
+    label: Territory administrators
+    citation: AML/CTF Rules 2025 s 1-5(c)
+    quote: >-
+      Administrator of a Territory;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: state_representative
+
+  - code: AU-AMLCTF-HIGH-COURT
+    label: High Court justices
+    citation: AML/CTF Rules 2025 s 1-5(d)
+    quote: >-
+      Justice of the High Court;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: court.judge_apex
+      - type: court.president
+        note: the Chief Justice of Australia is a Justice of the High Court
+
+  - code: AU-AMLCTF-FEDERAL-COURT
+    label: Federal Court judges
+    citation: AML/CTF Rules 2025 s 1-5(e)
+    quote: >-
+      Judge of the Federal Court of Australia;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: court.judge_appeal
+        note: Federal Court judges sit both at first instance and in the Full Court on appeal
+      - type: court.judge
+        note: Federal Court of Australia only, not the Federal Circuit and Family Court
+      - type: court.president
+        note: the Chief Justice of the Federal Court
+
+  - code: AU-AMLCTF-SUPREME-COURTS
+    label: State and Territory Supreme Court judges
+    citation: AML/CTF Rules 2025 s 1-5(f)
+    quote: >-
+      Judge of the Supreme Court of a State or Territory;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: court.judge_appeal
+        note: judges of the Court of Appeal, which is part of the Supreme Court in most States
+      - type: court.judge
+        note: trial division judges of the Supreme Court only, not District or County Court judges
+      - type: court.president
+        note: the Chief Justice of each Supreme Court
+
+  - code: AU-AMLCTF-COMMONWEALTH-ENTITIES
+    label: Heads and boards of Commonwealth entities
+    citation: AML/CTF Rules 2025 s 1-5(g)
+    quote: >-
+      accountable authority, or member of the accountable authority, of a Commonwealth
+      entity within the meaning of the Public Governance, Performance and Accountability
+      Act 2013;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: agency.head
+        note: departmental secretaries and heads of non-corporate entities, who are the accountable authority
+      - type: agency.board_member
+        note: where a board is the accountable authority of a corporate Commonwealth entity
+      - type: regulator.head
+        note: where the head is or sits on the accountable authority (e.g. ASIC, APRA, ACCC)
+      - type: regulator.board_member
+        note: where the board or commission is the accountable authority
+      - type: central_bank.head
+        note: the Governor, as chair of the Reserve Bank Governance Board
+      - type: central_bank.board_member
+        note: Reserve Bank Governance Board only, the accountable authority; not Monetary Policy Board members as such
+      - type: audit_office.head
+        note: the Auditor-General is accountable authority of the ANAO
+      - type: security_service.head
+        note: AFP Commissioner, ASIO Director-General and similar heads of Commonwealth entities
+      - type: prosecution.head
+        note: the Commonwealth Director of Public Prosecutions
+      - type: public_media.board_member
+        note: ABC and SBS boards, the accountable authorities of those entities
+      - type: public_media.head
+        note: where the managing director sits on the board
+
+  - code: AU-AMLCTF-SOE-COMMONWEALTH
+    label: Boards of wholly-owned Commonwealth companies
+    citation: AML/CTF Rules 2025 s 1-5(h)
+    quote: >-
+      member of the governing body of a wholly‑owned Commonwealth company within the
+      meaning of the Public Governance, Performance and Accountability Act 2013;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: soe.board_member
+      - type: soe.head
+        note: only where the chief executive is a director of the company
+
+  - code: AU-AMLCTF-STATE-DEPARTMENT-HEADS
+    label: Heads of State and Territory government departments
+    citation: AML/CTF Rules 2025 s 1-5(i)(i)
+    quote: >-
+      head (however described) of: (i) a Department of State of a State or Territory;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: agency.head
+
+  - code: AU-AMLCTF-STATE-AGENCY-HEADS
+    label: Heads of prominent State and Territory agencies
+    citation: AML/CTF Rules 2025 s 1-5(i)(ii)
+    quote: >-
+      head (however described) of: (ii) an agency or authority of a State or Territory
+      that has a prominent public function;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: agency.head
+        note: judgment; only agencies with a prominent public function
+      - type: regulator.head
+        note: judgment; only agencies with a prominent public function
+      - type: security_service.head
+        note: State and Territory police commissioners
+      - type: prosecution.head
+        note: State and Territory Directors of Public Prosecutions
+      - type: audit_office.head
+        note: State and Territory Auditors-General
+
+  - code: AU-AMLCTF-LOCAL-HEADS
+    label: Mayors and heads of local councils
+    citation: AML/CTF Rules 2025 s 1-5(j)
+    quote: >-
+      head (however described) of a local government council in a State or Territory;
+    levels: [subregional, municipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: government.head
+        note: mayors, lord mayors and shire presidents; not councillors or council CEOs
+
+  - code: AU-AMLCTF-SOE-STATE
+    label: Chairs, CEOs and CFOs of State and Territory companies
+    citation: AML/CTF Rules 2025 s 1-5(k)
+    quote: >-
+      any of the following offices of a company or other incorporated body that is
+      wholly‑owned or majority‑owned by a State or Territory: (i) chair of the board;
+      (ii) chief executive officer; (iii) chief financial officer;
+    levels: [regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: soe.head
+      - type: soe.chair
+      - type: soe.senior_executive
+        note: the chief financial officer only
+
+  - code: AU-AMLCTF-SERVICE-CHIEFS
+    label: Chiefs of the Defence Force and services
+    citation: AML/CTF Rules 2025 s 1-5(l)
+    quote: >-
+      Chief of the Defence Force, Vice Chief of the Defence Force, Chief of Navy, Chief of
+      Army or Chief of Air Force;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: armed_forces.head
+      - type: armed_forces.deputy
+        note: the Vice Chief of the Defence Force
+
+  - code: AU-AMLCTF-NAVY-OFFICERS
+    label: Navy officers of Vice Admiral and above
+    citation: AML/CTF Rules 2025 s 1-5(m)
+    quote: >-
+      officer of the Navy of the rank of Vice Admiral or a higher rank;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: armed_forces.senior_officer
+        note: Vice Admiral (OF-8) and above, above the type's OF-7 floor
+      - type: armed_forces.head
+        note: Chief of Navy
+
+  - code: AU-AMLCTF-ARMY-OFFICERS
+    label: Army officers of Lieutenant General and above
+    citation: AML/CTF Rules 2025 s 1-5(n)
+    quote: >-
+      officer of the Army of the rank of Lieutenant General or a higher rank;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: armed_forces.senior_officer
+        note: Lieutenant General (OF-8) and above, above the type's OF-7 floor
+      - type: armed_forces.head
+        note: Chief of Army
+
+  - code: AU-AMLCTF-AIR-FORCE-OFFICERS
+    label: Air Force officers of Air Marshal and above
+    citation: AML/CTF Rules 2025 s 1-5(o)
+    quote: >-
+      officer of the Air Force of the rank of Air Marshal or a higher rank;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: armed_forces.senior_officer
+        note: Air Marshal (OF-8) and above, above the type's OF-7 floor
+      - type: armed_forces.head
+        note: Chief of Air Force
+
+  - code: AU-AMLCTF-DIPLOMATS
+    label: Ambassadors, high commissioners and other heads of Australian missions
+    citation: AML/CTF Rules 2025 s 1-5(p)
+    quote: >-
+      any of the following offices of the Commonwealth in a foreign country, or to a public
+      international organisation, to which appointments are made by the Governor‑General:
+      (i) Ambassador; (ii) High Commissioner; (iii) Consul‑General; (iv) Australian
+      Representative; (v) Special Representative; (vi) Representative; (vii) Permanent
+      Representative; (viii) Chargé d’Affaires;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: diplomatic_mission.head
+        note: ambassadors, high commissioners, chargés d'affaires, permanent representatives to IOs and heads of representative offices; Governor-General appointments only
+      - type: diplomatic_mission.consul
+        note: consuls-general appointed by the Governor-General only, not honorary consuls
+
+  - code: AU-AMLCTF-PARTIES
+    label: Members of party governing bodies
+    citation: AML/CTF Rules 2025 s 1-5(q)
+    quote: >-
+      member of the governing body of a political party represented in the legislature of
+      the Commonwealth or a State or Territory.
+    levels: [national, regional]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: domestic
+    position_types:
+      - type: party.board_member
+      - type: party.head
+        note: where the leader sits on the party's governing body
+      - type: party.chair
+        note: presides over the governing body, so a member of it
+      - type: party.deputy
+        note: where the deputy leader sits on the party's governing body
+
+  # Foreign: Act s 5 "foreign politically exposed person" para (a)
+  - code: AU-AMLCTF-FOREIGN-GENERAL
+    label: Prominent foreign public offices (general definition)
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)
+    quote: >-
+      an individual who holds a prominent office or position or public function in or for
+      the legislature, executive or judiciary of a foreign country, including an individual
+      who holds any of the following offices or positions:
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: head_of_state
+      - type: deputy_head_of_state
+      - type: state_representative
+        note: judgment; only where the office is prominent
+      - type: government.head
+      - type: government.deputy_head
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.senior_staff
+        note: judgment; chiefs of staff and senior advisers to heads of state or government only
+      - type: legislature.head
+      - type: legislature.member
+      - type: legislature.office_holder
+      - type: court.president
+      - type: court.judge_apex
+      - type: court.judge_appeal
+      - type: prosecution.head
+      - type: prosecution.deputy
+      - type: audit_office.head
+      - type: audit_office.member
+      - type: central_bank.head
+      - type: central_bank.deputy
+      - type: central_bank.board_member
+      - type: regulator.head
+      - type: regulator.deputy
+      - type: regulator.board_member
+      - type: agency.head
+      - type: agency.deputy
+      - type: agency.board_member
+      - type: agency.senior_official
+        note: judgment; only the top career layer where it is prominent
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+      - type: security_service.head
+      - type: security_service.deputy
+      - type: diplomatic_mission.head
+
+  - code: AU-AMLCTF-FOREIGN-HEADS
+    label: Foreign heads of state and government
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(i)
+    quote: >-
+      head of state or head of government;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: head_of_state
+      - type: government.head
+        note: includes regional heads of government, since a foreign country includes its parts
+
+  - code: AU-AMLCTF-FOREIGN-EXECUTIVE-COUNCIL
+    label: Members of foreign executive councils
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(ii)
+    quote: >-
+      member of the executive council of government;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: government.minister
+        note: members of a cabinet or executive council
+      - type: government.deputy_head
+        note: sits in the cabinet or executive council
+
+  - code: AU-AMLCTF-FOREIGN-MPS
+    label: Members of foreign legislatures
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(iii)
+    quote: >-
+      member of a legislature;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: legislature.member
+      - type: legislature.head
+        note: the presiding officer is a member of the chamber
+
+  - code: AU-AMLCTF-FOREIGN-MINISTERS
+    label: Foreign ministers and deputy ministers
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(iv)
+    quote: >-
+      minister, deputy minister or equivalent office or position;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: government.minister
+      - type: government.deputy_minister
+      - type: government.deputy_head
+        note: an equivalent office to minister
+
+  - code: AU-AMLCTF-FOREIGN-COURTS
+    label: Foreign judges of supreme, constitutional and general courts
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(v)
+    quote: >-
+      judge of a supreme court, constitutional court or other court of general jurisdiction
+      or last resort;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: court.judge_apex
+      - type: court.president
+        note: presidents of the courts covered
+      - type: court.judge_appeal
+        note: appeal courts of general jurisdiction
+      - type: court.judge
+        note: judgment; superior courts of general jurisdiction (e.g. common-law high courts) only, not every first-instance court
+
+  - code: AU-AMLCTF-FOREIGN-DIPLOMATS
+    label: Foreign ambassadors, high commissioners and chargés d'affaires
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(vi)
+    quote: >-
+      ambassador, high commissioner or charge d’affaires;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: diplomatic_mission.head
+
+  - code: AU-AMLCTF-FOREIGN-MILITARY
+    label: Foreign high-ranking military officers
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(vii)
+    quote: >-
+      high ranking military officer;
+    levels: [national]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: armed_forces.head
+      - type: armed_forces.senior_officer
+        note: judgment on "high ranking"; no threshold in the text, unlike the domestic 3-star line
+
+  - code: AU-AMLCTF-FOREIGN-GOVERNMENT-BODIES
+    label: Heads and board members of foreign government bodies
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(viii)
+    quote: >-
+      head or board member of a government body;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: government.head
+        note: the head of 'the government of a country' or of part of one, including mayors
+      - type: agency.head
+      - type: agency.board_member
+      - type: regulator.head
+      - type: regulator.board_member
+      - type: central_bank.head
+      - type: central_bank.board_member
+      - type: audit_office.head
+      - type: audit_office.member
+        note: members of a collegiate audit body, as its board
+      - type: prosecution.head
+      - type: security_service.head
+
+  - code: AU-AMLCTF-FOREIGN-SOE
+    label: Heads and board members of foreign state-owned companies and banks
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(ix)
+    quote: >-
+      head or board member of a state‑owned company or a state‑owned bank;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: soe.head
+      - type: soe.board_member
+
+  - code: AU-AMLCTF-FOREIGN-PARTIES
+    label: Members of foreign party governing bodies
+    citation: AML/CTF Act 2006 s 5, "foreign politically exposed person" para (a)(x)
+    quote: >-
+      member of a governing body of a political party represented in a legislature;
+    levels: [national, regional, subregional, municipal, submunicipal]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: foreign
+    position_types:
+      - type: party.board_member
+      - type: party.head
+        note: where the leader sits on the party's governing body
+      - type: party.chair
+        note: presides over the governing body, so a member of it
+      - type: party.deputy
+        note: where the deputy leader sits on the party's governing body
+
+  # International organisations: Act s 5 "international organisation politically exposed person" para (a)
+  - code: AU-AMLCTF-IO
+    label: Prominent officials of public international organisations
+    citation: AML/CTF Act 2006 s 5, "international organisation politically exposed person" para (a)
+    quote: >-
+      an individual who is entrusted with a prominent public function, position or office
+      of a public international organisation, including a head, deputy head or board
+      member in a public international organisation;
+    levels: [international, supranational]
+    min_population: null
+    after_office_minimum: 0
+    max_retention: 0
+    scope: io
+    position_types:
+      - type: io.head
+      - type: io.deputy
+      - type: io.board_member
+      - type: io.senior_official
+        note: judgment; not named, covered only where the function is prominent
+      - type: io.representative
+        note: judgment; not named, covered only where the function is prominent
+
+issues:
+  - "Retention: PEP status ends with office, so after_office_minimum and max_retention are 0. Every definition is in the present tense ('holds', 'is a member', 'is entrusted') and neither Act nor Rules set a period after leaving office. Rules 5-5(5) requires the entity's policies to deal with senior-manager approval for customers who were 'previously a politically exposed person'; AUSTRAC guidance: 'When a person leaves their position, they're no longer a PEP, however their former position can still affect their ML/TF risk.' Unchanged in substance by the 2024/25 reforms."
+  - "Foreign PEP para (a)(xi) ('an office or position prescribed in the AML/CTF Rules') is an empty hook: the 2025 Rules prescribe no foreign positions. No rule; more positions may be added by instrument."
+  - "Act DPEP para (a) only delegates to the Rules and is not a rule itself; Rules s 1-5 carries the positions."
+  - "'Foreign country' includes a region that is part of a foreign country, and 'government body' includes the government of part of a country and its agencies. Foreign rules therefore reach regional and local levels (a foreign provincial legislator, a city mayor as head of a government body), much wider than the domestic list, which stops at council heads."
+  - "Ministers, the Prime Minister and Premiers are not named domestically. Commonwealth and State ministers are covered only through their seat in parliament (AU-AMLCTF-MPS); a minister who is not a member (allowed for up to three months under s 64 of the Constitution) is not covered."
+  - "AU-AMLCTF-COMMONWEALTH-ENTITIES depends on the PGPA Act entity list (the PGPA Flipchart) and catches hundreds of minor entities with no prominence filter, while the State equivalent (1-5(i)(ii)) requires 'a prominent public function'. Type links there are our reading of which types are accountable authorities."
+  - "Three different cuts of SOE leadership: Commonwealth companies (board members only), State companies (chair, CEO, CFO, incl. majority-owned), foreign SOEs (head or board member). 'State-owned' is not defined for the foreign rule, so its levels are a guess."
+  - "missing type: special envoy or special representative of a state (bodyless or diplomatic_mission), for 1-5(p)(v) Special Representative; partly covered by diplomatic_mission.head."
+  - "Local level: Australian local government areas are linked as [subregional, municipal]; which rigour level they sit at needs checking. Only council heads are domestic PEPs, no councillors or council CEOs, and there is no population threshold."
+  - "Territory Administrators include external territories (Norfolk Island, Christmas and Cocos Islands) that are not self-governing; 'regional' is approximate there."
+  - "Foreign 'other court of general jurisdiction' read literally covers lower general courts in many systems; court.judge is linked with a superior-courts-only note."
+  - "IO PEP: 'public international organisation' is undefined in the Act. Chapeau and named items are one sentence and share conditions, so one rule."
+  - "Risk tiering is not represented: under Rules 5-5, 6-23 and 6-24 foreign PEPs always trigger senior-manager approval and source of wealth and funds checks; domestic and IO PEPs only when the customer's ML/TF risk is high. A foreign PEP is treated as domestic where the service is provided through a permanent establishment in the same foreign country (5-5(2), 6-23(3))."
+  - "Family members (spouse or de facto partner, children and their partners, parents; no siblings) and close associates are part of each PEP definition in the Act, not separate rules."
