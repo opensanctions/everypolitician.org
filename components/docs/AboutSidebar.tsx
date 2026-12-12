@@ -6,13 +6,13 @@ import NavLink from 'react-bootstrap/NavLink';
 
 import { LicenseInfo } from '@/components/Policy';
 
-export interface AboutMenuItem {
+interface AboutMenuItem {
   path: string;
   title: string;
   children?: AboutMenuItem[];
 }
 
-export const aboutMenu: AboutMenuItem[] = [
+const aboutMenu: AboutMenuItem[] = [
   { path: '/about/', title: 'About' },
   { path: '/about/methodology/', title: 'Methodology' },
   {

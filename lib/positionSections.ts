@@ -1,6 +1,6 @@
 import { PositionSummary } from '@/lib/data';
 
-export type PositionSubsectionDefinition = {
+type PositionSubsectionDefinition = {
   name: string;
   label: string;
 };
@@ -78,7 +78,7 @@ const categoryPriority: string[] = [
  * Selects the most salient category from an array of categories.
  * Uses priority order: head of gov > diplo > other national roles > subnational.
  */
-export function selectPrimaryCategory(categories: string[]): string {
+function selectPrimaryCategory(categories: string[]): string {
   if (categories.length === 0) return 'other';
   return categoryPriority.find((c) => categories.includes(c)) ?? categories[0];
 }

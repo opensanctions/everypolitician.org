@@ -14,7 +14,7 @@ import {
   TerritorySummary,
 } from './types';
 
-export type { PEPCounts, PositionSummary, Territory, TerritorySummary };
+export type { PositionSummary, Territory, TerritorySummary };
 
 const TERRITORIES_URL = `${DATA_URL}/meta/territories.json`;
 
@@ -22,7 +22,7 @@ type TerritoriesResponse = {
   territories: Territory[];
 };
 
-export async function fetchStatic<T>(
+async function fetchStatic<T>(
   url: string,
   revalidate: number = REVALIDATE_BASE,
 ): Promise<T> {

@@ -83,7 +83,7 @@ export function getEntityProperty(
 
 // Dataset types
 
-export type DatasetPublisher = {
+type DatasetPublisher = {
   url?: string;
   name: string;
   acronym?: string;
@@ -129,7 +129,7 @@ export type AdjacentEntities = {
   adjacent: Record<string, { results: EntityData[] } | undefined>;
 };
 
-export type SearchFacetValue = {
+type SearchFacetValue = {
   name: string;
   label?: string;
   count: number;
