@@ -37,7 +37,10 @@ ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 ENV CADRE_LOG_JSON=true
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The base image trails Debian's security updates; upgrade so the daily rebuild
+# picks them up as soon as Debian ships them.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     libicu76 \
     ca-certificates \
     && apt-get clean \
