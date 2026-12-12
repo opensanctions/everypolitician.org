@@ -6,8 +6,8 @@ authors = [{ name = "OpenSanctions", email = "info@opensanctions.org" }]
 requires-python = ">=3.13"
 dependencies = [
     "opensanctions-cadet",
-    "followthemoney == 4.12.0",
-    "rigour == 2.6.3",
+    "followthemoney >= 4.12.0",
+    "rigour >= 2.6.3",
     "pyyaml >= 6.0, < 7.0",
 ]
 
