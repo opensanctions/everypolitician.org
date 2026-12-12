@@ -27,4 +27,4 @@ A database of political office-holders. This is a monorepo:
 ## Checks
 
 Each project has its own gate: `make check` in `api/` (cadre, then cadet) and in
-`jobs/`; `npm run test:run` in `site/`.
+`jobs/`; `npm run check-styles` and `npm run test:run` in `site/`.

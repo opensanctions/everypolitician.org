@@ -18,24 +18,44 @@ The EveryPolitician (EP) website presents a global atlas of political offices as
 
 ### Styling
 
-- The public site (`app/(public)/`) and the admin (`app/(admin)/admin/`) are separate
-  root layouts with separate stylesheets, so neither one's CSS reaches the other.
-- Colours come from the ramps in `styles/_palette.scss` and fonts from
-  `styles/_fonts.scss`; no hex values anywhere else.
-- Public styles live in `styles/public/`: Bootstrap is set up in `variables.scss`, and
-  custom rules go in `globals.scss`.
+The public site (`app/(public)/`) and the admin (`app/(admin)/admin/`) are separate
+root layouts with separate stylesheets, so neither one's CSS reaches the other. Both
+follow the same rules:
 
-- Admin styles live in `styles/admin/`: a dense tools system where modules use only
-  the tokens and mixins from `styles/admin/variables.scss`, with one CSS module per
-  component under `components/admin/`.
+- Every colour, length and font weight is a named token. Colours come only from the
+  ramps in `styles/_palette.scss`, fonts from `styles/_fonts.scss`, and each side names
+  the rest in its own `variables.scss`.
+- Rules use tokens by what they are for (`$cta-fill`, `$fg-muted`, `$border`), never a
+  ramp step or a literal. A missing value becomes a new token, not a literal.
+- Lengths are named in px and converted with `px-to-rem` (`styles/_units.scss`), so the
+  UI scales with the reader's font size.
+- Bootstrap is compiled from Sass: assign a Bootstrap variable before Bootstrap's
+  variables import, or what Bootstrap derives from it misses the change.
+- No literal values in `style` props either; move styling into a class.
+- Run `npm run check-styles`. A line ending in `// literal: <reason>` is an accepted
+  exception (centring maths, data-driven colours), and the reason is required.
 
-The rules below are for the public site.
+Public site (`styles/public/`):
 
 - Use react-bootstrap components where possible (e.g., `<Container>`, `<Row>`, `<Button>`)
 - **Import all react-bootstrap components explicitly**, including subcomponents (e.g., `CardBody`, `CardTitle`)
 - For elements without react-bootstrap components, use Bootstrap utility classes
 - Minimize custom CSS—prefer Bootstrap utilities over custom styles
-- Only add custom styles when Bootstrap doesn't provide what's needed
+- Only add custom styles when Bootstrap doesn't provide what's needed, in
+  `styles/public/globals.scss`
+
+Admin (`styles/admin/`), a dense working tool; the reasoning behind each rule is in the
+comments of `styles/admin/variables.scss`:
+
+- One CSS module per component under `components/admin/`, using only the tokens and
+  mixins from `styles/admin/variables.scss`.
+- Density comes from fixed heights (28px controls and rows, 40px bars, 36px panel
+  headers); padding is derived from them with `fill-height`, never set by hand.
+- Spacing follows the 4px grid and its roles: 4px inside controls, 8px between
+  controls, 12px panel padding, 16px page gutter, 24px between sections, 32px only in
+  empty states.
+- Status is a word first; colour marks only the exception, never a healthy state.
+- Nothing casts a shadow at rest, and nothing is larger than the view's one title.
 
 ### Testing
 
