@@ -48,7 +48,7 @@ jobs:
         env:
           BUILDKIT_PROGRESS: plain
         with:
-          context: .
+          context: site
           platforms: linux/amd64
           secrets: |
             "api_token=${{ github.ref == 'refs/heads/main' && secrets.EVERYPOLITICIAN_PROD_API_KEY || secrets.EVERYPOLITICIAN_TEST_API_KEY }}"

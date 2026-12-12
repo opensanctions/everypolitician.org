@@ -12,7 +12,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "prepare": "husky"
+    "prepare": "cd .. && husky site/.husky"
   },
   "dependencies": {
     "@fortedigital/nextjs-cache-handler": "^3.4.0",

@@ -1,10 +1,2 @@
-node_modules
-data/*
-.next/*
-# *.tsbuildinfo
-.pytest_cache
-.DS_Store
-.env
-tsconfig.tsbuildinfo
 .envrc
-next-env.d.ts
+.DS_Store

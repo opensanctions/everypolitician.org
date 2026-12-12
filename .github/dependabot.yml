@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "docker"
-    directory: "/"
+    directory: "/site"
     schedule:
       interval: "weekly"
     groups:
@@ -15,7 +15,7 @@ updates:
       github-actions:
         patterns: ["*"]
   - package-ecosystem: npm
-    directory: "/"
+    directory: "/site"
     schedule:
       # Applies only to non-security version updates.
       # Dependabot security updates are always triggered by a security advisory, rather

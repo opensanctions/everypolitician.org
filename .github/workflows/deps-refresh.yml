@@ -18,6 +18,10 @@ permissions:
   contents: write
   pull-requests: write
 
+defaults:
+  run:
+    working-directory: site
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -46,8 +50,8 @@ jobs:
           branch: chore/deps-refresh
           delete-branch: true
           add-paths: |
-            package.json
-            package-lock.json
+            site/package.json
+            site/package-lock.json
           commit-message: Weekly refresh of non-breaking dependencies
           title: Weekly refresh of non-breaking dependencies
           body: |
