@@ -89,6 +89,18 @@ const sectionByName = new Map<string, PositionSectionDefinition>(
   positionSections.map((s) => [s.name, s]),
 );
 
+export const dynamic = 'force-static';
+
+export async function generateStaticParams() {
+  const territories = await getTerritories();
+  return territories.flatMap((territory) =>
+    positionSections.map((section) => ({
+      slug: territory.code,
+      section: section.name,
+    })),
+  );
+}
+
 export async function generateMetadata(props: {
   params: Promise<{ slug: string; section: string }>;
 }): Promise<Metadata> {
