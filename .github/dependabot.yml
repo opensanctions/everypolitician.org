@@ -7,6 +7,20 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+  - package-ecosystem: "docker"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    groups:
+      api-docker:
+        patterns: ["*"]
+  - package-ecosystem: "pip"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    groups:
+      api-pip:
+        patterns: ["*"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
