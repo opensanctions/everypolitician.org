@@ -2,13 +2,11 @@
 
 A permission is a whole resource and an action. Roles exist only here, as a hard-coded
 mapping from slug to permissions; an account names its roles in `account.roles`, read
-from the database on every request, and every caller holds the `anonymous` role's
-permissions besides its own.
+from the database on every request. A caller without an account may do nothing.
 
-This module is where later rules go: a resource closed to anonymous reads, the roles a
-new user gets, or a rule that needs more than a resource and an action. Routes ask for
-the plain cases with `requires`; logic takes the injected `Authz` where the resource is
-only known after a lookup.
+This module is where later rules go, such as one that needs more than a resource and an
+action. Routes ask for the plain cases with `requires`; logic takes the injected `Authz`
+where the resource is only known after a lookup.
 """
 
 from enum import StrEnum
@@ -20,6 +18,7 @@ from cadre.auth import OptionalAccountDep
 from cadre.exc import Forbidden, Unauthorized
 from cadre.logs import get_logger
 from cadre.model import Account
+from cadre.model.account import ADMIN, DATA_VIEWER
 
 log = get_logger(__name__)
 
@@ -56,19 +55,13 @@ def grant(action: Action, *resources: Resource) -> frozenset[Permission]:
     return frozenset((resource, action) for resource in resources)
 
 
-ANONYMOUS = "anonymous"
-# Every account holds at least one role; one with nothing more holds this.
-VISITOR = "visitor"
-
 # Resources only admin reads.
 CLOSED = frozenset({Resource.account, Resource.audit})
 
 ROLES: dict[str, frozenset[Permission]] = {
-    ANONYMOUS: grant(Action.read, *(r for r in Resource if r not in CLOSED)),
-    # The same reads as anonymous today, but a role an account can hold: when some
-    # reads close to anonymous callers later, a signed-in visitor keeps them.
-    VISITOR: grant(Action.read, *(r for r in Resource if r not in CLOSED)),
-    "admin": frozenset((r, a) for r in Resource for a in Action),
+    # The editor roles only write: a job that also reads holds this next to them.
+    DATA_VIEWER: grant(Action.read, *(r for r in Resource if r not in CLOSED)),
+    ADMIN: frozenset((r, a) for r in Resource for a in Action),
     "policy-editor": grant(
         Action.write,
         Resource.territory,
@@ -88,8 +81,8 @@ ROLES: dict[str, frozenset[Permission]] = {
 
 
 def permissions_of(account: Account | None) -> frozenset[Permission]:
-    """Return what a caller may do: its roles' permissions and anonymous's."""
-    permissions = ROLES[ANONYMOUS]
+    """Return what a caller may do: the union of its roles' permissions."""
+    permissions: frozenset[Permission] = frozenset()
     if account is None:
         return permissions
     for role in account.roles:

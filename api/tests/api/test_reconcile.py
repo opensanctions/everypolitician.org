@@ -2,6 +2,8 @@ import pytest
 import pytest_asyncio
 from httpx2 import AsyncClient
 
+from tests.conftest import ClientFactory
+
 
 def record(namespace: str, key: str) -> dict[str, str]:
     return {"namespace": namespace, "key": key}
@@ -99,8 +101,9 @@ async def test_the_body_is_validated(
 
 
 @pytest.mark.asyncio
-async def test_reconcile_is_a_read(anonymous_client: AsyncClient, world: None) -> None:
+async def test_reconcile_is_a_read(client_as: ClientFactory, world: None) -> None:
     query = {"names": ["Scholz"]}
-    response = await anonymous_client.post("/api/1/persons/_reconcile", json=query)
+    viewer = await client_as("data-viewer")
+    response = await viewer.post("/api/1/persons/_reconcile", json=query)
     assert response.status_code == 200
     assert response.json()["total"] == 2

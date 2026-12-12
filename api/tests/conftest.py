@@ -6,9 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 os.environ.setdefault("CADRE_DATABASE_URL", "postgresql+asyncpg://localhost/cadre_test")
-os.environ.setdefault(
-    "CADRE_SECRET_KEY", "test-secret-key-long-enough-for-hs256-signing"
-)
+os.environ.setdefault("CADRE_IAP_AUDIENCES", "/projects/1/global/backendServices/2")
 
 import pytest
 import pytest_asyncio
@@ -95,7 +93,7 @@ def roles() -> list[str]:
 async def credentials(conn: AsyncConnection, roles: list[str]) -> tuple[Account, str]:
     """A job account and its secret, committed so that the API sees them."""
     created = await create_account(
-        conn, AccountKind.job, "test", None, roles or ["visitor"]
+        conn, AccountKind.job, "test", None, roles or ["data-viewer"]
     )
     await conn.commit()
     return created
@@ -129,7 +127,7 @@ async def client_as(
             headers: dict[str, str] = {}
             if not anonymous:
                 _, secret = await create_account(
-                    conn, AccountKind.job, "test", None, roles or ["visitor"]
+                    conn, AccountKind.job, "test", None, roles or ["data-viewer"]
                 )
                 await conn.commit()
                 headers = bearer(secret)

@@ -10,8 +10,12 @@ LOG_JSON = env_bool("CADRE_LOG_JSON", False)
 LOG_LEVEL = env_str("CADRE_LOG_LEVEL", "INFO")
 HOST = env_str("CADRE_HOST", "0.0.0.0")
 PORT = env_int("CADRE_PORT", 8000)
-# Signs the bearer tokens; with none set, every token is rejected.
-SECRET_KEY = env_str("CADRE_SECRET_KEY", "")
+# The IAP audiences whose assertions sign users in, comma-separated: one per site
+# backend (`/projects/<number>/global/backendServices/<id>`). With none set, every
+# assertion is refused.
+IAP_AUDIENCES = [
+    a.strip() for a in env_str("CADRE_IAP_AUDIENCES", "").split(",") if a.strip()
+]
 # How long a lapsed person keeps their facts before the sweep slims them: six months.
 LAPSE_GRACE = timedelta(days=183)
 
@@ -69,6 +73,7 @@ an account and has no valid bearer token; 403 a call the account's roles do not
 permit; 404 an address nothing matches, a reference in a body included; 409 a refused
 merge or a call by the id of a merged-away resource.
 
-**Authentication.** Reads are open. A write sends `Authorization: Bearer` with a job
-account's secret (`cadre_…`) or a user's JWT; the account's roles decide what it may
-write."""
+**Authentication.** Every call needs an account. A job sends `Authorization: Bearer`
+with its secret (`cadre_…`); a user signs in through Google IAP on an EveryPolitician
+site, which forwards the `x-goog-iap-jwt-assertion` header. A call sends one or the
+other, never both. The account's roles decide what it may read and write."""

@@ -46,7 +46,7 @@ def test_account_commands_accept_only_roles_an_account_can_hold(
     assert "is not one of" in result.output
 
 
-def test_a_new_account_is_a_visitor_unless_given_roles(
+def test_a_new_account_is_a_data_viewer_unless_given_roles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     given: list[Sequence[str]] = []
@@ -67,7 +67,7 @@ def test_a_new_account_is_a_visitor_unless_given_roles(
     base = ["account", "create", "--kind", "job", "--name", "x"]
     assert runner.invoke(cli, base).exit_code == 0
     assert runner.invoke(cli, [*base, "--role", "data-editor"]).exit_code == 0
-    assert given == [["visitor"], ["data-editor"]]
+    assert given == [["data-viewer"], ["data-editor"]]
 
 
 def test_account_create_requires_a_name(monkeypatch: pytest.MonkeyPatch) -> None:

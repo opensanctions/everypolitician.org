@@ -161,7 +161,9 @@ async def test_a_resent_claim_keeps_its_row_and_takes_the_new_support(
     account: Account,
     op: Operation,
 ) -> None:
-    other, _ = await create_account(conn, AccountKind.user, "other", None, ["visitor"])
+    other, _ = await create_account(
+        conn, AccountKind.user, "other", None, ["data-viewer"]
+    )
     territory_id = await write(conn, op, name=[{"value": "X", "rank": "web"}])
     await conn.commit()
     (first,) = (await facts_of(conn, "territory", territory_id))["name"]

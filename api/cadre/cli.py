@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cadre import settings
 from cadre.app import create_app
-from cadre.authz import ANONYMOUS, ROLES, VISITOR
+from cadre.authz import ROLES
 from cadre.db import get_engine
 from cadre.exc import CadreError
 from cadre.logic import account as account_logic
@@ -21,6 +21,7 @@ from cadre.logic.export import export_statements
 from cadre.logic.reprocess import reprocess as reprocess_logic
 from cadre.logs import configure_logging
 from cadre.model import AccountKind
+from cadre.model.account import DATA_VIEWER
 
 
 @click.group()
@@ -91,8 +92,7 @@ def in_transaction[T](func: Callable[[AsyncConnection], Awaitable[T]]) -> T:
         raise click.ClickException(exc.detail) from exc
 
 
-# `anonymous` is what a caller without a token holds, not a role an account can carry.
-ROLE = click.Choice(sorted(r for r in ROLES if r != ANONYMOUS))
+ROLE = click.Choice(sorted(ROLES))
 
 
 @account.command("create")
@@ -106,7 +106,7 @@ ROLE = click.Choice(sorted(r for r in ROLES if r != ANONYMOUS))
     "roles",
     type=ROLE,
     multiple=True,
-    default=[VISITOR],
+    default=[DATA_VIEWER],
     show_default=True,
     help="Repeatable",
 )
@@ -137,7 +137,7 @@ def rotate_secret(account_id: int) -> None:
 @click.argument("roles", type=ROLE, nargs=-1, required=True)
 def set_roles(account_id: int, roles: tuple[str, ...]) -> None:
     """Replace an account's roles with the ones given."""
-    updated = in_transaction(
-        lambda conn: account_logic.set_roles(conn, account_id, roles)
+    updated, _ = in_transaction(
+        lambda conn: account_logic.update_account(conn, account_id, roles=roles)
     )
     click.echo(f"roles: {', '.join(updated.roles)}")

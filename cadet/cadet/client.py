@@ -93,8 +93,9 @@ class CadreClient:
     their records, `territories/r/wikidata/Q183`; body types, position types, regimes
     and rules are addressed by code alone and carry no records.
 
-    Reads are open; a write needs the secret of a job account, sent as the bearer
-    token. Writes are `PATCH` by record key (`territories/r/rigour/de`) or by code
+    Every call needs the secret of a job account, sent as the bearer token; its roles
+    decide what it may read and write, and a job that reads holds `data-viewer`. Writes
+    are `PATCH` by record key (`territories/r/rigour/de`) or by code
     (`rules/EU-AMLR-EXECUTIVE`), answering 201 when they created the resource and 200
     when they updated it. A write changes only the fields it gives, as in JSON Merge
     Patch: a field left out keeps its stored value, a field sent as null goes back to
@@ -116,7 +117,7 @@ class CadreClient:
         """Open a session.
 
         `url` defaults to `CADRE_API_URL`, then the public server; `token` to
-        `CADRE_API_TOKEN`. Without a token the session reads as an anonymous caller.
+        `CADRE_API_TOKEN`. Without a token every call is refused as unauthorized.
         `transport` lets tests answer requests in process.
         """
         if url is None:

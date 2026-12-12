@@ -14,7 +14,6 @@ from structlog.contextvars import bind_contextvars, clear_contextvars
 
 from cadre import settings
 from cadre.api import PREFIXES, router
-from cadre.auth import jwt_key
 from cadre.db import get_engine
 from cadre.exc import CadreError, Merged
 from cadre.logs import get_logger
@@ -25,8 +24,8 @@ log = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    if jwt_key() is None:
-        log.warning("JWTs are refused: CADRE_SECRET_KEY is unset or too short")
+    if not settings.IAP_AUDIENCES:
+        log.warning("IAP assertions are refused: CADRE_IAP_AUDIENCES is unset")
     yield
     await get_engine().dispose()
 

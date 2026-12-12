@@ -19,6 +19,7 @@ def caller(*roles: str) -> Account:
         name="caller",
         email=None,
         roles=list(roles),
+        disabled=False,
         created_at=now,
         updated_at=now,
     )
@@ -27,18 +28,17 @@ def caller(*roles: str) -> Account:
 @pytest.mark.parametrize(
     ("roles", "resource", "action", "allowed"),
     [
-        (None, R.territory, READ, True),
-        (None, R.tenure, READ, True),
+        (None, R.territory, READ, False),
+        (None, R.tenure, READ, False),
         (None, R.account, READ, False),
-        (None, R.audit, READ, False),
         (None, R.territory, WRITE, False),
-        ([], R.person, READ, True),
-        ([], R.person, WRITE, False),
-        (["anonymous"], R.rule, READ, True),
-        (["visitor"], R.position, READ, True),
-        (["visitor"], R.account, READ, False),
-        (["visitor"], R.audit, READ, False),
-        (["visitor"], R.position, WRITE, False),
+        ([], R.person, READ, False),
+        (["anonymous"], R.rule, READ, False),
+        (["data-viewer"], R.position, READ, True),
+        (["data-viewer"], R.rule, READ, True),
+        (["data-viewer"], R.account, READ, False),
+        (["data-viewer"], R.audit, READ, False),
+        (["data-viewer"], R.position, WRITE, False),
         (["admin"], R.account, READ, True),
         (["admin"], R.account, WRITE, True),
         (["admin"], R.audit, READ, True),
@@ -50,7 +50,8 @@ def caller(*roles: str) -> Account:
         (["policy-editor"], R.body_type, WRITE, True),
         (["policy-editor"], R.position_type, WRITE, True),
         (["policy-editor"], R.person, WRITE, False),
-        (["policy-editor"], R.body, READ, True),
+        (["policy-editor"], R.territory, READ, False),
+        (["data-editor", "data-viewer"], R.person, READ, True),
         (["policy-editor"], R.account, READ, False),
         (["data-editor"], R.person, WRITE, True),
         (["data-editor"], R.position, WRITE, True),
@@ -64,7 +65,7 @@ def caller(*roles: str) -> Account:
         (["data-editor", "policy-editor"], R.account, WRITE, False),
     ],
 )
-def test_roles_grant_their_permissions_and_anonymous_ones(
+def test_a_caller_holds_the_permissions_of_its_roles_only(
     roles: list[str] | None, resource: Resource, action: Action, allowed: bool
 ) -> None:
     account = None if roles is None else caller(*roles)

@@ -67,7 +67,7 @@ that zavod reads as the OpenSanctions `everypolitician` dataset.
 ## Status
 
 Early and moving fast. All of the above is built, the export and the audit log
-included; split, sign-in through IAP and the admin UI are not. Jobs: `territory_base`
+included, and so is sign-in through IAP; split and the admin UI are not. Jobs: `territory_base`
 (rigour's territory set), `regime_data` (the YAML in `../jobs/data/`) and `mysociety_ep`
 (EveryPolitician's legislators).
 
@@ -81,17 +81,18 @@ Python 3.13+, a local Postgres and uv:
     make serve
 
 The API is under `http://localhost:8000/api/1`, its interactive docs at `/docs`.
-Every call will need an account; reads are still open to anonymous callers until that
-lands. Jobs run as a job account and send its secret, which is shown once:
+Every call needs an account. Jobs run as a job account and send its secret, which is
+shown once; a job that reads holds `data-viewer` next to its editor role:
 
-    cadre account create --kind job --name territory-base --role policy-editor
+    cadre account create --kind job --name territory-base \
+        --role policy-editor --role data-viewer
     export CADRE_API_TOKEN=cadre_...
     export CADRE_API_URL=http://localhost:8000
     cd ../jobs
     make territory-base
     make regime-data
 
-A `data-editor` account runs the data jobs; `make mysociety-ep` loads every
+A data job's account holds `data-editor` and `data-viewer`; `make mysociety-ep` loads every
 legislature, `python -m jobs.mysociety_ep DE AD` only the countries named.
 
 Settings come from `CADRE_*` environment variables, such as `CADRE_DATABASE_URL`.

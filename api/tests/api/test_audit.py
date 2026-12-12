@@ -242,6 +242,23 @@ ROWS: list[Any] = [
     ("DELETE", "/regimes/{code}", {"code": "C"}, None, [("regime", "C")], [REGIME]),
     ("PATCH", "/rules/{code}", {"code": "A-3"}, RULE, [("rule", "A-3")], []),
     ("DELETE", "/rules/{code}", {"code": "A-1"}, None, [("rule", "A-1")], []),
+    ("POST", "/accounts", {}, {"name": "job"}, [("account", "new")], []),
+    (
+        "PATCH",
+        "/accounts/{account_id}",
+        {"account_id": ("account", "self")},
+        {"roles": ["admin", "data-viewer"]},
+        [("account", "self")],
+        [],
+    ),
+    (
+        "POST",
+        "/accounts/{account_id}/_rotate",
+        {"account_id": ("account", "self")},
+        None,
+        [("account", "self")],
+        [],
+    ),
 ]
 
 
@@ -294,8 +311,12 @@ async def test_every_write_leaves_one_event_of_its_call(
         response = await client.request(before_method, path, json=before_body)
         assert response.is_success, response.text
     values: dict[str, Any] = {"namespace": "test"}
+    # The test's account is the only one, so the one a call creates comes next.
+    accounts = {"self": account.id, "new": account.id + 1}
     for name, value in params.items():
-        if isinstance(value, tuple) and value[0] == "fact":
+        if isinstance(value, tuple) and value[0] == "account":
+            values[name] = accounts[value[1]]
+        elif isinstance(value, tuple) and value[0] == "fact":
             values[name] = await fact_id(client, value[1], value[2])
         elif isinstance(value, tuple):
             values[name] = await resource_id(client, *value)
@@ -312,6 +333,8 @@ async def test_every_write_leaves_one_event_of_its_call(
             resource=resource,
             ref=key
             if resource in CODED
+            else str(accounts[key])
+            if resource == "account"
             else str(await resource_id(client, resource, key)),
         )
         for resource, key in touched
@@ -426,7 +449,7 @@ async def test_history_lists_a_resources_events_and_a_tombstone_keeps_its_own(
 
 @pytest.mark.parametrize(
     ("roles", "status"),
-    [(None, 401), (["visitor"], 403), (["data-editor"], 403), (["admin"], 200)],
+    [(None, 401), (["data-viewer"], 403), (["data-editor"], 403), (["admin"], 200)],
 )
 @pytest.mark.asyncio
 async def test_history_is_read_by_admin_only(

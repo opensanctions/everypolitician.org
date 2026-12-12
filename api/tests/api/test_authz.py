@@ -22,13 +22,12 @@ MUNICH: dict[str, Any] = {
 MUNICH_PATH = "/api/1/territories/r/geonames/2867714"
 
 
-async def write_routes(client: AsyncClient) -> list[tuple[str, str]]:
+async def routes(client: AsyncClient) -> list[tuple[str, str]]:
     spec = (await client.get("/openapi.json")).json()
     return [
         (method.upper(), path)
         for path, item in spec["paths"].items()
         for method in item
-        if method != "get" and not path.endswith("/_reconcile")
     ]
 
 
@@ -37,13 +36,13 @@ def placeholder(match: re.Match[str]) -> str:
 
 
 @pytest.mark.asyncio
-async def test_every_write_route_refuses_an_anonymous_caller(
+async def test_every_route_refuses_an_anonymous_caller(
     client: AsyncClient, anonymous_client: AsyncClient
 ) -> None:
     written = await client.patch(DE, json={**GERMANY, "facts": NAMES})
-    routes = await write_routes(client)
-    assert len(routes) > 30
-    for method, path in routes:
+    called = await routes(client)
+    assert len(called) > 60
+    for method, path in called:
         url = re.sub(r"\{(\w+)\}", placeholder, path)
         json: dict[str, Any] | None = {} if method in ("POST", "PATCH") else None
         response = await anonymous_client.request(method, url, json=json)
@@ -91,12 +90,14 @@ async def test_an_account_writes_only_what_its_roles_permit(
 
 
 @pytest.mark.parametrize(
-    "path", ["/api/1/territories", DE, f"{DE}/facts", "/api/1/regimes"]
+    ("held", "status"),
+    [(["data-viewer"], 200), (["data-editor"], 403), (["policy-editor"], 403)],
 )
 @pytest.mark.asyncio
-async def test_an_anonymous_read_succeeds(
-    client: AsyncClient, anonymous_client: AsyncClient, path: str
+async def test_an_account_reads_only_with_data_viewer(
+    client: AsyncClient, client_as: ClientFactory, held: list[str], status: int
 ) -> None:
     await client.patch(DE, json=GERMANY)
-    response = await anonymous_client.get(path)
-    assert response.status_code == 200, response.text
+    for path in ("/api/1/territories", DE, f"{DE}/facts", "/api/1/regimes"):
+        response = await (await client_as(*held)).get(path)
+        assert response.status_code == status, f"{path}: {response.text}"

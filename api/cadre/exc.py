@@ -50,7 +50,11 @@ class NotFound(CadreError):
 
 
 class Conflict(CadreError):
-    """A merge is refused: a rule keeps the resources distinct."""
+    """A rule refuses the state the call would leave.
+
+    A merge of resources a rule keeps distinct, or an account change that leaves no
+    enabled admin.
+    """
 
     status = 409
     type = "conflict"

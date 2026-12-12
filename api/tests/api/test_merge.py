@@ -73,8 +73,8 @@ async def test_merge_refuses_what_it_cannot_resolve_or_may_not_do(
     )
     assert_error_shape(refused, 409, None)
     assert "rigour" in refused.json()["detail"]
-    visitor = await client_as("visitor")
-    forbidden = await visitor.post(
+    viewer = await client_as("data-viewer")
+    forbidden = await viewer.post(
         f"{PERSONS}/_merge",
         json={"records": [record("wikidata", "Q1"), record("wikidata", "Q2")]},
     )

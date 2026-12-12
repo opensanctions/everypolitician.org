@@ -2,10 +2,15 @@ from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel
-from sqlalchemy import CheckConstraint, Column, Integer, Table, Text, text
+from sqlalchemy import Boolean, CheckConstraint, Column, Integer, Table, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from cadre.model.base import metadata, timestamp_columns
+
+# The role every account holds when it holds nothing more.
+DATA_VIEWER = "data-viewer"
+# The role that holds every permission, the first user's.
+ADMIN = "admin"
 
 
 class AccountKind(StrEnum):
@@ -25,8 +30,12 @@ account_table = Table(
     # that a bearer secret resolves to one account through its index.
     Column("secret", Text, unique=True),
     # Role slugs, which `cadre.authz` maps to permissions; there is no roles table.
-    # Every account holds at least one, `visitor` when nothing more.
-    Column("roles", ARRAY(Text), nullable=False, server_default=text("'{visitor}'")),
+    # Every account holds at least one, `data-viewer` when nothing more.
+    Column(
+        "roles", ARRAY(Text), nullable=False, server_default=text("'{data-viewer}'")
+    ),
+    # A disabled account's credentials are refused; it stays as the author of its writes.
+    Column("disabled", Boolean, nullable=False, server_default=text("false")),
     CheckConstraint("cardinality(roles) > 0", name="roles_not_empty"),
     *timestamp_columns(),
 )
@@ -43,5 +52,6 @@ class Account(BaseModel):
     name: str
     email: str | None
     roles: list[str]
+    disabled: bool
     created_at: datetime
     updated_at: datetime
