@@ -1,0 +1,13 @@
+@import './variables';
+
+.toolbar {
+  @include strip;
+  min-height: px-to-rem($bar-height);
+  border-bottom: $border-width solid $border;
+}
+
+.title {
+  margin: 0;
+  font-size: $font-size-lg;
+  font-weight: $headings-font-weight;
+}

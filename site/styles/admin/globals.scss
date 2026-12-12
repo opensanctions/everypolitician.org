@@ -1,0 +1,39 @@
+@import './variables';
+@import 'bootstrap/scss/bootstrap';
+
+@include font-faces;
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+kbd,
+.font-monospace {
+  @include code-font;
+}
+
+// The default (non-primary) button: white with a control border, never a grey fill.
+.btn-outline-secondary {
+  --bs-btn-color: #{$fg};
+  --bs-btn-border-color: #{$border-strong};
+  --bs-btn-hover-color: #{$fg};
+  --bs-btn-hover-bg: #{$bg-muted};
+  --bs-btn-hover-border-color: #{$border-strong};
+  --bs-btn-active-color: #{$fg};
+  --bs-btn-active-bg: #{$bg-inset};
+  --bs-btn-active-border-color: #{$border-strong};
+  --bs-btn-disabled-color: #{$fg-subtle};
+  --bs-btn-disabled-bg: #{$bg-muted};
+  --bs-btn-disabled-border-color: #{$border-strong};
+}
+
+.badge {
+  color: $fg-muted;
+  background-color: $bg-inset;
+}
+
+.table {
+  font-variant-numeric: tabular-nums;
+}

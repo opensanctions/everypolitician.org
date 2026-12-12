@@ -25,6 +25,10 @@ The EveryPolitician (EP) website presents a global atlas of political offices as
 - Public styles live in `styles/public/`: Bootstrap is set up in `variables.scss`, and
   custom rules go in `globals.scss`.
 
+- Admin styles live in `styles/admin/`: a dense tools system where modules use only
+  the tokens and mixins from `styles/admin/variables.scss`, with one CSS module per
+  component under `components/admin/`.
+
 The rules below are for the public site.
 
 - Use react-bootstrap components where possible (e.g., `<Container>`, `<Row>`, `<Button>`)

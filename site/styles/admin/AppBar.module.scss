@@ -1,0 +1,35 @@
+@import './variables';
+
+.bar {
+  @include strip;
+  gap: $sp-12;
+  height: px-to-rem($bar-height);
+  border-bottom: $border-width solid $border;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-8;
+  font-size: $font-size-lg;
+  font-weight: $headings-font-weight;
+  color: $fg;
+
+  &:hover {
+    color: $fg;
+    text-decoration: none;
+  }
+
+  img {
+    display: block;
+    width: px-to-rem($mark-size);
+    height: px-to-rem($mark-size);
+  }
+}
+
+.end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: $sp-8;
+}
