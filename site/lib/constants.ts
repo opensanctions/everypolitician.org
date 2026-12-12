@@ -1,7 +1,10 @@
 export const BASE_URL = 'https://www.everypolitician.org';
+// OpenSanctions as a data source: drop once the site reads only from cadre.
 export const DATA_URL = 'https://data.opensanctions.org';
+// OpenSanctions as publisher and asset host (privacy, licensing, flags), not as data.
 export const OSA_URL = 'https://www.opensanctions.org';
 export const LICENSE_URL = 'https://creativecommons.org/licenses/by-nc/4.0/';
+// OpenSanctions dataset the site reads entities and catalogs from.
 export const MAIN_DATASET = 'default';
 export const EMAIL = 'info@opensanctions.org';
 export const GA_TRACKING_ID = 'G-KGY1GYY598';

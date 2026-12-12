@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { addFetchHandler } from '../../../vitest.setup';
-import { ftmModel, defaultDataset, jsonResponse } from '../../../test/fixtures';
+import { ftmModel, defaultDataset, jsonResponse } from '@/test/opensanctions';
 import { DATA_URL } from '@/lib/constants';
 
 import Page from './page';

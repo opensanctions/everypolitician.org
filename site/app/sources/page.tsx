@@ -5,7 +5,7 @@ import LayoutFrame from '@/components/layout/LayoutFrame';
 import Badge from 'react-bootstrap/Badge';
 import Section from '@/components/layout/Section';
 import Table from 'react-bootstrap/Table';
-import { getDatasetsByScope } from '@/lib/data';
+import { getDatasetsByScope } from '@/lib/opensanctions/data';
 
 import type { Metadata } from 'next';
 

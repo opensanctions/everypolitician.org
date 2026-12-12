@@ -21,8 +21,8 @@ import {
   getTerritorySummaries,
   getTerritories,
   PositionSummary,
-} from '@/lib/data';
-import { SearchResponse } from '@/lib/types';
+} from '@/lib/opensanctions/data';
+import { SearchResponse } from '@/lib/opensanctions/types';
 import {
   positionSections,
   groupPositions,
@@ -30,7 +30,7 @@ import {
   caseInsensitiveAlphabetic,
   reverseNumericAlphabetic,
   PositionSectionDefinition,
-} from '@/lib/positionSections';
+} from '@/lib/opensanctions/positionSections';
 
 const slugCountryCode = (slug: string) => slug.split('.')[0];
 

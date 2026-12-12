@@ -1,6 +1,11 @@
 import 'server-only';
 
-import { DATA_URL, MAIN_DATASET, OSA_URL, REVALIDATE_BASE } from './constants';
+import {
+  DATA_URL,
+  MAIN_DATASET,
+  OSA_URL,
+  REVALIDATE_BASE,
+} from '@/lib/constants';
 import {
   AdjacentEntities,
   CatalogDataset,
@@ -12,7 +17,7 @@ import {
   SearchResponse,
   Territory,
   TerritorySummary,
-} from './types';
+} from '@/lib/opensanctions/types';
 
 export type { PositionSummary, Territory, TerritorySummary };
 

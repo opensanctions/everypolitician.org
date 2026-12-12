@@ -6,7 +6,7 @@ import Col from 'react-bootstrap/Col';
 import Section from '@/components/layout/Section';
 import Row from 'react-bootstrap/Row';
 import Table from 'react-bootstrap/Table';
-import { getTerritorySummaries } from '@/lib/data';
+import { getTerritorySummaries } from '@/lib/opensanctions/data';
 import { RegionsNav } from './RegionsNav';
 
 import type { Metadata } from 'next';

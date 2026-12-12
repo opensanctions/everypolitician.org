@@ -5,7 +5,7 @@ import {
   ftmModel,
   defaultDataset,
   jsonResponse,
-} from '../../../test/fixtures';
+} from '@/test/opensanctions';
 import { DATA_URL } from '@/lib/constants';
 
 import Page from './page';

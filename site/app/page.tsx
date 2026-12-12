@@ -11,7 +11,7 @@ import ContributeSection from '@/components/ContributeSection';
 import {
   getTerritorySummaries,
   getPersonsWithOccupanciesByIds,
-} from '@/lib/data';
+} from '@/lib/opensanctions/data';
 
 import { POLILOOM_URL } from '@/lib/constants';
 import type { Metadata } from 'next';

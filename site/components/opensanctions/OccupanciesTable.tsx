@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import Table from 'react-bootstrap/Table';
 
-import { EntityData, getFirst, getEntityProperty } from '@/lib/types';
+import {
+  EntityData,
+  getFirst,
+  getEntityProperty,
+} from '@/lib/opensanctions/types';
 
 type OccupanciesTableProps = {
   occupancies: EntityData[];

@@ -1,8 +1,8 @@
 import { MetadataRoute } from 'next';
 
 import { BASE_URL } from '@/lib/constants';
-import { getTerritories } from '@/lib/data';
-import { positionSections } from '@/lib/positionSections';
+import { getTerritories } from '@/lib/opensanctions/data';
+import { positionSections } from '@/lib/opensanctions/positionSections';
 
 export const dynamic = 'force-static';
 

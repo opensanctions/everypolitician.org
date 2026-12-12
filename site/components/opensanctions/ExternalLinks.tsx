@@ -1,7 +1,7 @@
 import { BoxArrowUpRight } from 'react-bootstrap-icons';
 
 import { POLILOOM_URL } from '@/lib/constants';
-import { EntityData, getFirst } from '@/lib/types';
+import { EntityData, getFirst } from '@/lib/opensanctions/types';
 
 export default function ExternalLinks({ entity }: { entity: EntityData }) {
   const wikidataId = getFirst(entity, 'wikidataId');

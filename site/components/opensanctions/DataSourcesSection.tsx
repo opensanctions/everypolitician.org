@@ -4,7 +4,7 @@ import Col from 'react-bootstrap/Col';
 import Row from 'react-bootstrap/Row';
 import { BoxArrowUpRight } from 'react-bootstrap-icons';
 
-import type { Dataset } from '../lib/types';
+import type { Dataset } from '@/lib/opensanctions/types';
 
 type DataSourcesSectionProps = {
   datasets: Dataset[];

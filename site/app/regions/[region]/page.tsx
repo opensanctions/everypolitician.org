@@ -6,7 +6,10 @@ import { HelpLink } from '@/components/HelpLink';
 import LayoutFrame from '@/components/layout/LayoutFrame';
 import Section from '@/components/layout/Section';
 import Table from 'react-bootstrap/Table';
-import { getTerritorySummaries, TerritorySummary } from '@/lib/data';
+import {
+  getTerritorySummaries,
+  TerritorySummary,
+} from '@/lib/opensanctions/data';
 import { RegionsNav } from '../RegionsNav';
 
 import type { Metadata } from 'next';

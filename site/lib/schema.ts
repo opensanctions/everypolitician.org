@@ -3,7 +3,7 @@
 // https://schema.org/WebPage
 
 import { LICENSE_URL, EMAIL } from './constants';
-import { EntityData, getFirst } from './types';
+import { EntityData, getFirst } from '@/lib/opensanctions/types';
 
 function getEveryPoliticianOrganization() {
   return {

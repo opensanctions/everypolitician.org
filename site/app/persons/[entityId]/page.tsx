@@ -2,17 +2,17 @@ import { notFound, redirect } from 'next/navigation';
 import Script from 'next/script';
 
 import ContributeSection from '@/components/ContributeSection';
-import DataSourcesSection from '@/components/DataSourcesSection';
-import ExternalLinks from '@/components/ExternalLinks';
+import DataSourcesSection from '@/components/opensanctions/DataSourcesSection';
+import ExternalLinks from '@/components/opensanctions/ExternalLinks';
 import { Hero } from '@/components/Hero';
 import LayoutFrame from '@/components/layout/LayoutFrame';
-import OccupanciesTable from '@/components/OccupanciesTable';
-import PersonProfile from '@/components/PersonProfile';
+import OccupanciesTable from '@/components/opensanctions/OccupanciesTable';
+import PersonProfile from '@/components/opensanctions/PersonProfile';
 import Section from '@/components/layout/Section';
 import { POLILOOM_URL } from '@/lib/constants';
-import { getAdjacent, getEntityDatasets } from '@/lib/data';
+import { getAdjacent, getEntityDatasets } from '@/lib/opensanctions/data';
 import { getSchemaEntityPage, safeJsonLd } from '@/lib/schema';
-import { getFirst, getEntityProperty } from '@/lib/types';
+import { getFirst, getEntityProperty } from '@/lib/opensanctions/types';
 
 export const maxDuration = 25;
 

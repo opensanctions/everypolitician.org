@@ -4,10 +4,10 @@ import { useState } from 'react';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 
-import PersonProfile from '@/components/PersonProfile';
-import OccupanciesTable from '@/components/OccupanciesTable';
+import PersonProfile from '@/components/opensanctions/PersonProfile';
+import OccupanciesTable from '@/components/opensanctions/OccupanciesTable';
 import Section from '@/components/layout/Section';
-import { AdjacentEntities } from '@/lib/types';
+import { AdjacentEntities } from '@/lib/opensanctions/types';
 
 export default function PoliticianShowcase({
   persons,

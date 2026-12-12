@@ -1,4 +1,4 @@
-import { PositionSummary } from '@/lib/data';
+import { PositionSummary } from '@/lib/opensanctions/data';
 
 type PositionSubsectionDefinition = {
   name: string;

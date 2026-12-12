@@ -6,7 +6,7 @@ import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import type { Territory, TerritorySummary } from '@/lib/types';
+import type { Territory, TerritorySummary } from '@/lib/opensanctions/types';
 import { OSA_URL } from '@/lib/constants';
 import { HelpLink } from '@/components/HelpLink';
 

@@ -1,4 +1,4 @@
-import { getDatasets } from '@/lib/data';
+import { getDatasets } from '@/lib/opensanctions/data';
 
 export const dynamic = 'force-dynamic';
 

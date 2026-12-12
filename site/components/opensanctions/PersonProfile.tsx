@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import Table from 'react-bootstrap/Table';
 
-import { EntityData, getFirst, getStringProperty } from '@/lib/types';
+import {
+  EntityData,
+  getFirst,
+  getStringProperty,
+} from '@/lib/opensanctions/types';
 
 type PersonProfileProps = {
   person: EntityData;

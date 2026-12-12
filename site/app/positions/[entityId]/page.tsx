@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Script from 'next/script';
 
-import DataSourcesSection from '@/components/DataSourcesSection';
-import ExternalLinks from '@/components/ExternalLinks';
+import DataSourcesSection from '@/components/opensanctions/DataSourcesSection';
+import ExternalLinks from '@/components/opensanctions/ExternalLinks';
 import { Flag } from '@/components/Flag';
 import { Hero } from '@/components/Hero';
 import LayoutFrame from '@/components/layout/LayoutFrame';
@@ -17,9 +17,13 @@ import {
   getEntityDatasets,
   getTerritorySummaries,
   getTerritories,
-} from '@/lib/data';
+} from '@/lib/opensanctions/data';
 import { getSchemaEntityPage, safeJsonLd } from '@/lib/schema';
-import { EntityData, getFirst, getEntityProperty } from '@/lib/types';
+import {
+  EntityData,
+  getFirst,
+  getEntityProperty,
+} from '@/lib/opensanctions/types';
 
 export const maxDuration = 25;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { addFetchHandler } from '../../../vitest.setup';
-import { territories, jsonResponse } from '../../../test/fixtures';
+import { territories, jsonResponse } from '@/test/opensanctions';
 
 import Page from './page';
 
