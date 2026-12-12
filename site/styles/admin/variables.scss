@@ -20,15 +20,7 @@
 // import: assignments made after it miss whatever Bootstrap derives from them
 // at import time (button and input heights, table padding, …).
 @import 'bootstrap/scss/functions';
-
-// Tokens are written in px, as in the Tools tokens.json; everything handed to
-// Bootstrap or a module goes through px-to-rem so the UI still scales with the
-// user's root font size.
-$rem-base: 16px;
-
-@function px-to-rem($px) {
-  @return divide($px, $rem-base) * 1rem;
-}
+@import '../units';
 
 // ── Tools tokens: surfaces, text, accent ────────────────────────────────────
 // Never stack more than two grounds. Status is a word first; colour only marks

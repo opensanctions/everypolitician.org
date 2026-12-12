@@ -9,5 +9,5 @@ export const MAIN_DATASET = 'default';
 export const EMAIL = 'info@opensanctions.org';
 export const GA_TRACKING_ID = 'G-KGY1GYY598';
 export const REVALIDATE_BASE = 3600 * 2;
-export const THEME_COLOR = '#2563eb';
+export const THEME_COLOR = '#004eeb'; // literal: browser chrome colour, $blue-700 in styles/_palette.scss
 export const POLILOOM_URL = 'https://loom.everypolitician.org';

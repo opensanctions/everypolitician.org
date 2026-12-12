@@ -1,13 +1,14 @@
 // ── Public site tokens ──────────────────────────────────────────────────────
-// Maps the shared palette onto Bootstrap for everypolitician.org. Bootstrap
-// variables must be assigned before its variables import: anything assigned
-// after it misses what Bootstrap derives from it at import time.
+// Maps the shared palette onto Bootstrap for everypolitician.org, then names
+// every value the public stylesheets use. Rules reference these tokens by
+// intent, never ramp steps or literals; `npm run check-styles` enforces it.
+// Bootstrap variables must be assigned before its variables import: anything
+// assigned after it misses what Bootstrap derives from it at import time.
 
 @import '../palette';
 @import '../fonts';
 @import 'bootstrap/scss/functions';
-
-$ep-accent: $blue-800; // hero bands and the accent background
+@import '../units';
 
 $primary: $blue-700;
 $warning: $yellow-300;
@@ -25,5 +26,59 @@ $link-hover-decoration: underline;
 $headings-font-weight: 700;
 $headings-line-height: 1.5;
 
+// ── Bootstrap import boundary ────────────────────────────────────────────────
+// No Bootstrap-known variable below this line.
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
+
+// ── Colours ──────────────────────────────────────────────────────────────────
+$bg: $white; // page and alert surface
+$ep-accent: $blue-800; // hero bands, the map disclaimer
+$on-accent: $white; // text on $ep-accent and on the active nav pill
+
+// The call to action is amber, not the blue $primary. Text on it is the fill
+// darkened, so it reads as part of the button rather than as black.
+$cta-fill: $yellow-400;
+$cta-fill-hover: $yellow-300;
+$cta-fill-active: color-mix(in srgb, #{$cta-fill-hover} 75%, black);
+$on-cta: color-mix(in srgb, #{$cta-fill} 25%, black);
+$on-cta-hover: color-mix(in srgb, #{$cta-fill-hover} 25%, black);
+$on-cta-active: color-mix(in srgb, #{$cta-fill-hover} 20%, black);
+
+$license-fill: $green-500; // the primary licence choice
+$license-fill-muted: $green-300; // the secondary licence choice
+$on-license: $gray-800;
+$license-print-fill: $gray-200; // the licence box without a coloured ground
+$license-print-text: $gray-800;
+
+$map-empty: $gray-200; // countries without positions
+$map-border: $white;
+
+// ── Type ─────────────────────────────────────────────────────────────────────
+$tooltip-stats-size: px-to-rem(13px);
+
+// ── Spacing ──────────────────────────────────────────────────────────────────
+$sp-2: px-to-rem(2px);
+$sp-8: px-to-rem(8px);
+$sp-12: px-to-rem(12px);
+$sp-16: px-to-rem(16px);
+$sp-32: px-to-rem(32px);
+
+// ── Layout ───────────────────────────────────────────────────────────────────
+// Hero heights on phones, then from md up.
+$hero-small: px-to-rem(160px);
+$hero-medium: px-to-rem(240px);
+$hero-large: px-to-rem(480px);
+$hero-small-md: px-to-rem(320px);
+$hero-medium-md: px-to-rem(480px);
+$hero-large-md: px-to-rem(640px);
+
+$count-col-width: clamp(8rem, 12vw, 15rem); // numeric columns in region tables
+$profile-label-width: 12rem; // the label column of a person's profile
+$map-border-width: 0.5; // SVG user units
+
+// Flags sit in a 3:2 box sized in em, so they follow the text they sit in.
+$flag-inline-height: 1em;
+$flag-hero-height: 0.8em;
+$flag-baseline: -0.15em;
+$flag-shadow: drop-shadow(0 1px 2px rgba($black, 0.3));

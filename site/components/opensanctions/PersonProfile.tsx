@@ -134,7 +134,7 @@ export default function PersonProfile({
       <tbody>
         {visibleProperties.map(({ label, value, required }) => (
           <tr key={label}>
-            <th style={{ width: '12rem' }}>{label}</th>
+            <th className="profile-label">{label}</th>
             <td>{value ?? (required ? <UnknownValue /> : null)}</td>
           </tr>
         ))}

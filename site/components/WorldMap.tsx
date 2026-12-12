@@ -145,12 +145,12 @@ export default function WorldMap({
 
   const getCountryColor = (alpha2: string) => {
     const data = countryData.get(alpha2);
-    if (!data || data.numPositions === 0) return '#e5e7eb';
+    if (!data || data.numPositions === 0) return undefined;
 
     const intensity =
       Math.log(data.numPositions + 1) / Math.log(maxPositions + 1);
 
-    return `hsl(220, ${70 + intensity * 20}%, ${75 - intensity * 40}%)`;
+    return `hsl(220, ${70 + intensity * 20}%, ${75 - intensity * 40}%)`; // literal: data-driven gradient by position count
   };
 
   const handleClick = (e: React.MouseEvent) => {
@@ -195,9 +195,7 @@ export default function WorldMap({
                 key={alpha2}
                 data-country={alpha2}
                 d={pathGenerator(countryFeature) || ''}
-                fill={fill}
-                stroke="#fff"
-                strokeWidth={0.5}
+                style={{ fill }}
                 className={hasData ? 'country-path clickable' : 'country-path'}
                 onMouseEnter={
                   hasData ? () => setHoveredCountryCode(alpha2) : undefined
@@ -233,16 +231,13 @@ export default function WorldMap({
       {hoveredCountry && (
         <div
           ref={measureTooltip}
-          className={`tooltip ${showTooltipLeft ? 'bs-tooltip-start' : 'bs-tooltip-end'} show`}
+          className={`tooltip ${showTooltipLeft ? 'bs-tooltip-start map-tooltip-start' : 'bs-tooltip-end map-tooltip-end'} show`}
           role="tooltip"
           style={{
             position: 'fixed',
             left: showTooltipLeft ? mousePos.x - 12 : mousePos.x + 12,
             top: mousePos.y,
             pointerEvents: 'none',
-            transform: showTooltipLeft
-              ? 'translate(-100%, -50%)'
-              : 'translateY(-50%)',
           }}
         >
           <div className="tooltip-inner">
@@ -256,10 +251,7 @@ export default function WorldMap({
           </div>
         </div>
       )}
-      <div
-        className="map-disclaimer position-absolute end-0 p-2 small text-white"
-        style={{ backgroundColor: '#0040c1', zIndex: 2, pointerEvents: 'auto' }}
-      >
+      <div className="map-disclaimer position-absolute end-0 p-2 small text-white">
         Standard political map.{' '}
         <HelpLink
           href="/regions/"

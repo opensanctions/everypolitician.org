@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "lint-fix": "eslint . --fix",
+    "check-styles": "node scripts/check-styles.mts",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",

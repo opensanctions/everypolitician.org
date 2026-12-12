@@ -74,8 +74,8 @@ function RegionTable({ territories }: { territories: TerritorySummary[] }) {
     <Table>
       <colgroup>
         <col />
-        <col style={{ width: 'clamp(8rem, 12vw, 15rem)' }} />
-        <col style={{ width: 'clamp(8rem, 12vw, 15rem)' }} />
+        <col className="count-col" />
+        <col className="count-col" />
       </colgroup>
       {subregionNames.map((subregion) => {
         const items = subregions[subregion]!;
