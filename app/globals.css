@@ -1,3 +1,21 @@
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('https://assets.opensanctions.org/fonts/Mona-Sans.woff2')
+    format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Monaspace Argon';
+  src: url('https://assets.opensanctions.org/fonts/MonaspaceArgon.var.woff2')
+    format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Bootstrap theme customizations matching everypolitician.org */
 :root {
   /* Theme colors */
@@ -25,10 +43,10 @@
 
   /* Typography */
   --bs-body-font-family:
-    var(--font-mona-sans), system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
+    'Mona Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
   --bs-font-monospace:
-    var(--font-monaspace), SFMono-Regular, Menlo, Monaco, Consolas,
+    'Monaspace Argon', SFMono-Regular, Menlo, Monaco, Consolas,
     'Liberation Mono', 'Courier New', monospace;
   --bs-body-color: #171717;
   --bs-body-bg: #fff;

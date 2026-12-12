@@ -22,7 +22,7 @@ const contentSecurityPolicyHeaderValue = [
   "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.google.com/g/collect",
   "img-src 'self' data: https://assets.opensanctions.org https://www.opensanctions.org https://www.google-analytics.com https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://assets.opensanctions.org",
   // EP embeds no iframes. Without this, frame-src falls back to default-src 'self',
   // which would still permit same-origin frames. If we ever add an embed (YouTube,
   // a map, etc.), allowlist its origin here. Or change to 'self' to allow same-origin.

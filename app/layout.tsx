@@ -1,33 +1,9 @@
 import { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 
 import { BASE_URL, THEME_COLOR } from '@/lib/constants';
 
 import 'bootstrap/dist/css/bootstrap.css';
 import './globals.css';
-
-const monaSans = localFont({
-  src: '../public/fonts/Mona-Sans.woff2',
-  display: 'swap',
-  variable: '--font-mona-sans',
-  weight: '200 900', // Mona Sans weight range
-  adjustFontFallback: false,
-  style: 'normal',
-  // declarations: [
-  //   {
-  //     prop: 'font-variation-settings',
-  //     value: '"wdth" 100, "ital" 0',
-  //   },
-  // ],
-});
-
-const monaSpace = localFont({
-  src: '../public/fonts/MonaspaceNeon.var.woff2',
-  display: 'swap',
-  variable: '--font-monaspace',
-  weight: '200 800', // Monaspace weight range
-  adjustFontFallback: false,
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -59,8 +35,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${monaSans.variable} ${monaSpace.variable}`}>
+    <html lang="en">
       <head>
+        <link
+          rel="preload"
+          href="https://assets.opensanctions.org/fonts/Mona-Sans.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
         <link
           rel="search"
           type="application/opensearchdescription+xml"
