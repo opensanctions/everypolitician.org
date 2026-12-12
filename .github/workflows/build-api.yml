@@ -1,0 +1,111 @@
+name: build-api
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # Build a fresh image in case base images or dependencies have changed
+    - cron: "30 8 * * *"
+  push:
+    paths:
+      - api/**
+      - cadet/**
+      - jobs/**
+      - .github/workflows/build-api.yml
+  pull_request:
+    paths:
+      - api/**
+      - cadet/**
+      - jobs/**
+      - .github/workflows/build-api.yml
+
+permissions:
+  contents: read
+
+env:
+  # Scheduled runs build the default branch, so they deploy prod as well.
+  ENVIRONMENT: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'schedule') && 'prod' || 'test' }}
+  DEPLOY: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') }}
+  IMAGE: europe-west3-docker.pkg.dev/opensanctions-ops/everypolitician/api
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cadre
+          POSTGRES_PASSWORD: cadre
+          POSTGRES_DB: cadre_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CADRE_DATABASE_URL: postgresql+asyncpg://cadre:cadre@localhost:5432/cadre_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: uv sync
+        working-directory: api
+      - run: uv sync
+        working-directory: cadet
+      - run: uv sync
+        working-directory: jobs
+      - run: PATH="$PWD/.venv/bin:$PATH" make check
+        working-directory: api
+      - run: PATH="$PWD/.venv/bin:$PATH" make check
+        working-directory: jobs
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: check
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ env.ENVIRONMENT }}
+            type=sha
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - id: auth
+        name: Authenticate with Google Cloud
+        if: env.DEPLOY == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          token_format: access_token
+          workload_identity_provider: ${{ vars.EP_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.EP_GCP_DEPLOY_SA }}
+          access_token_lifetime: 600s
+      - name: Login to Artifact Registry
+        if: env.DEPLOY == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: europe-west3-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+      - name: Build and push a docker image
+        uses: docker/build-push-action@v7
+        env:
+          BUILDKIT_PROGRESS: plain
+        with:
+          context: api
+          platforms: linux/amd64
+          pull: true
+          push: ${{ env.DEPLOY == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,15 @@
+.git
+.venv
+.env*
+*.egg-info
+__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.cache
+build
+dist
+tests
+docs
+Dockerfile
+Makefile
