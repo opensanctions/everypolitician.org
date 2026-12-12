@@ -1,9 +1,9 @@
 import { Metadata, Viewport } from 'next';
 
+import FontPreload from '@/components/FontPreload';
 import { BASE_URL, THEME_COLOR } from '@/lib/constants';
 
-import 'bootstrap/dist/css/bootstrap.css';
-import './globals.css';
+import '@/styles/public/globals.scss';
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -37,13 +37,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <link
-          rel="preload"
-          href="https://assets.opensanctions.org/fonts/Mona-Sans.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+        <FontPreload />
         <link
           rel="search"
           type="application/opensearchdescription+xml"

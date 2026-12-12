@@ -1,0 +1,287 @@
+@import './variables';
+@import 'bootstrap/scss/bootstrap';
+
+@include font-faces;
+
+// The call to action is amber, not the blue $primary.
+.btn-primary {
+  --bs-btn-bg: #{$yellow-400};
+  --bs-btn-border-color: #{$yellow-400};
+  --bs-btn-color: color-mix(in srgb, #{$yellow-400} 25%, black);
+  --bs-btn-font-weight: 600;
+  --bs-btn-hover-bg: #{$yellow-300};
+  --bs-btn-hover-border-color: #{$yellow-300};
+  --bs-btn-hover-color: color-mix(in srgb, #{$yellow-300} 25%, black);
+  --bs-btn-active-bg: color-mix(in srgb, #{$yellow-300} 75%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, #{$yellow-300} 75%, black);
+  --bs-btn-active-color: color-mix(in srgb, #{$yellow-300} 20%, black);
+}
+
+.nav-pills {
+  --bs-nav-link-color: var(--bs-primary);
+  --bs-nav-link-hover-color: var(--bs-link-hover-color);
+  --bs-nav-link-hover-bg: var(--bs-gray-200);
+  --bs-nav-pills-link-active-color: #{$white};
+  --bs-nav-pills-link-active-bg: var(--bs-primary);
+}
+
+.navbar {
+  --bs-navbar-color: var(--bs-primary);
+  --bs-navbar-hover-color: var(--bs-link-hover-color);
+  --bs-navbar-active-color: #{$white};
+}
+
+.navbar .nav-link:hover {
+  background-color: var(--bs-gray-200);
+  text-decoration: none;
+}
+
+// The Contribute link is styled as the call to action on desktop only.
+@include media-breakpoint-up(lg) {
+  .navbar .nav-link.nav-cta {
+    background-color: $yellow-400;
+    border-color: $yellow-400;
+    color: color-mix(in srgb, #{$yellow-400} 25%, black);
+  }
+
+  .navbar .nav-link.nav-cta:hover {
+    background-color: $yellow-300;
+    border-color: $yellow-300;
+    color: color-mix(in srgb, #{$yellow-300} 25%, black);
+  }
+}
+
+.alert > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.alert {
+  --bs-alert-bg: #{$white};
+  --bs-alert-border-color: var(--bs-gray-200);
+  --bs-alert-color: var(--bs-body-color);
+  margin: 1rem 0 2rem;
+}
+
+.alert-primary,
+.alert-info {
+  --bs-alert-border-color: var(--bs-primary);
+}
+
+.alert-warning {
+  --bs-alert-border-color: var(--bs-warning);
+}
+
+.alert-secondary {
+  --bs-alert-border-color: var(--bs-gray-400);
+}
+
+// Hero
+.hero-small {
+  height: 10rem;
+}
+
+.hero-medium {
+  height: 15rem;
+}
+
+.hero-large {
+  height: 30rem;
+}
+
+@include media-breakpoint-up(md) {
+  .hero-small {
+    height: 20rem;
+  }
+
+  .hero-medium {
+    height: 30rem;
+  }
+
+  .hero-large {
+    height: 40rem;
+  }
+}
+
+.hero h1 {
+  color: $white;
+}
+
+.hero-background {
+  position: absolute;
+  inset: 0;
+}
+
+.bg-accent {
+  background-color: $ep-accent;
+  color: $white;
+}
+
+.bg-accent a:not(.btn) {
+  color: $white;
+  text-decoration: underline;
+}
+
+.bg-accent a:not(.btn):hover {
+  color: var(--bs-gray-200);
+}
+
+.table thead th,
+.table tbody th {
+  font-weight: 600;
+  background-color: var(--bs-gray-100);
+}
+
+// Profile table: stack headings above values on phones.
+@include media-breakpoint-down(sm) {
+  .profile-table tbody tr {
+    display: block;
+    margin-bottom: 0.75rem;
+  }
+
+  .profile-table tbody th {
+    display: block;
+    width: auto !important;
+  }
+
+  .profile-table tbody td {
+    display: block;
+  }
+}
+
+// World map
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hero-overlay .container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hero .hero-title {
+  color: $white;
+  margin: 0 0 0 -1rem;
+  background-color: $ep-accent;
+  padding: 0.5rem 1rem;
+}
+
+.hero .hero-subtitle {
+  color: var(--bs-gray-200);
+  font-size: 1.25rem;
+  font-weight: 500;
+  margin: 0 0 0 -1rem;
+  background-color: $ep-accent;
+  padding: 0.5rem 1rem;
+  pointer-events: auto;
+}
+
+/* Every flag occupies the same 3:2 box at its natural proportions, so flags
+   in a column line up (Nepal stays a pennant, Qatar stays long). The shadow
+   traces the flag's own silhouette, keeping white-edged flags visible. */
+.flag {
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba($black, 0.3));
+  vertical-align: -0.15em;
+}
+
+.flag-inline {
+  height: 1em;
+}
+
+.flag-hero {
+  height: 0.8em;
+}
+
+.world-map-container {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+@include media-breakpoint-up(md) {
+  .world-map-container {
+    display: block;
+  }
+}
+
+.world-map {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100vw, 100vh);
+  height: max(100vw, 100vh);
+}
+
+.country-path {
+  transition: fill 0.15s ease;
+}
+
+.country-path.clickable {
+  cursor: pointer;
+}
+
+.country-path.clickable:hover {
+  fill: var(--bs-warning) !important;
+}
+
+.map-disclaimer {
+  bottom: 0;
+}
+
+.tooltip-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--bs-gray-300);
+}
+
+// License / policy box
+.license-box {
+  background-color: var(--bs-primary);
+  color: $white;
+}
+
+.license-box p {
+  color: $white;
+}
+
+@media print {
+  .license-box {
+    background-color: $gray-200;
+  }
+
+  .license-box p {
+    color: $gray-800;
+  }
+}
+
+.btn-license-primary {
+  @include button-variant(
+    $green-500,
+    $green-500,
+    $color: $gray-800,
+    $hover-color: $gray-800,
+    $active-color: $gray-800
+  );
+  --bs-btn-font-weight: 700;
+}
+
+.btn-license-secondary {
+  @include button-variant(
+    $green-300,
+    $green-300,
+    $color: $gray-800,
+    $hover-color: $gray-800,
+    $active-color: $gray-800
+  );
+  --bs-btn-font-weight: 700;
+}

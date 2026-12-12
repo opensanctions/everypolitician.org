@@ -18,6 +18,15 @@ The EveryPolitician (EP) website presents a global atlas of political offices as
 
 ### Styling
 
+- The public site (`app/(public)/`) and the admin (`app/(admin)/admin/`) are separate
+  root layouts with separate stylesheets, so neither one's CSS reaches the other.
+- Colours come from the ramps in `styles/_palette.scss` and fonts from
+  `styles/_fonts.scss`; no hex values anywhere else.
+- Public styles live in `styles/public/`: Bootstrap is set up in `variables.scss`, and
+  custom rules go in `globals.scss`.
+
+The rules below are for the public site.
+
 - Use react-bootstrap components where possible (e.g., `<Container>`, `<Row>`, `<Button>`)
 - **Import all react-bootstrap components explicitly**, including subcomponents (e.g., `CardBody`, `CardTitle`)
 - For elements without react-bootstrap components, use Bootstrap utility classes
