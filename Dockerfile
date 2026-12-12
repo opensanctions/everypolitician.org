@@ -1,7 +1,7 @@
 FROM node:26-slim
 
 LABEL org.opencontainers.image.title="EveryPolitician"
-LABEL org.opencontainers.image.source=https://github.com/opensanctions/everypolitician.org
+LABEL org.opencontainers.image.source=https://github.com/opensanctions/everypolitician
 
 ARG BUILD_DATE=static
 

@@ -47,7 +47,7 @@ export default function Footer() {
               </li>
               <li className="mt-1">
                 <Link
-                  href="https://github.com/opensanctions/everypolitician.org"
+                  href="https://github.com/opensanctions/everypolitician"
                   className="link-light text-decoration-underline"
                 >
                   <Github aria-hidden="true" /> GitHub

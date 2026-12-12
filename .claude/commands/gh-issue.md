@@ -5,7 +5,7 @@ Create a GitHub issue for: $ARGUMENTS
 ## Issue Types
 
 After creating the issue, set the type using:
-`gh api -X PATCH repos/opensanctions/everypolitician.org/issues/{number} --field type={Type}`
+`gh api -X PATCH repos/opensanctions/everypolitician/issues/{number} --field type={Type}`
 
 - **Bug**: Something isn't working correctly, security issues, broken behavior
 - **Feature**: New functionality, enhancements, improvements, ideas
