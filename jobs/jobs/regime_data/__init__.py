@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
 from cadet import CadreClient
 
 log = logging.getLogger("jobs.regime_data")

@@ -67,7 +67,7 @@ which publishes the OpenSanctions PEP datasets.
 
 Early and moving fast. All of the above is built except the export; the admin UI,
 split and the audit log are not built either. Jobs: `territory_base` (rigour's
-territory set), `regime_data` (the YAML in `data/`) and `mysociety_ep`
+territory set), `regime_data` (the YAML in `../jobs/data/`) and `mysociety_ep`
 (EveryPolitician's legislators). The build order is in `docs/roadmap.md`.
 
 ## Running it
@@ -86,10 +86,11 @@ which is shown once:
     cadre account create --kind job --name territory-base --role policy-editor
     export CADRE_API_TOKEN=cadre_...
     export CADRE_API_URL=http://localhost:8000
-    make job-territory-base
-    make job-regime-data
+    cd ../jobs
+    make territory-base
+    make regime-data
 
-A `data-editor` account runs the data jobs; `make job-mysociety-ep` loads every
+A `data-editor` account runs the data jobs; `make mysociety-ep` loads every
 legislature, `python -m jobs.mysociety_ep DE AD` only the countries named.
 
 Settings come from `CADRE_*` environment variables, such as `CADRE_DATABASE_URL`.
@@ -97,14 +98,14 @@ Settings come from `CADRE_*` environment variables, such as `CADRE_DATABASE_URL`
 ## Development
 
 With the `.venv` activated, `make check` runs ruff, mypy strict and pytest, then the
-same for `cadet/`, which has its own `.venv` (`cd cadet && uv sync`). Tests need a
+same for `../cadet/`, which has its own `.venv` (`cd ../cadet && uv sync`). Tests need a
 Postgres database named `cadre_test` on localhost, or `CADRE_DATABASE_URL` pointing
 elsewhere.
 
 The code is layered: `cadre/api` (routers) calls `cadre/logic` (plain functions, where
 the integrity rules live) over `cadre/model` (SQLAlchemy Core tables), with
-`cadre/shapes` for the pydantic wire models. Jobs live in `jobs/` and use only the API,
-through the `cadet` client in `cadet/`.
+`cadre/shapes` for the pydantic wire models. Jobs live in `../jobs/`, a project of
+their own, and use only the API, through the `cadet` client in `../cadet/`.
 
 ## Documents
 
@@ -116,5 +117,5 @@ is still open:
 - on top: `exposure.md`, `removal.md`, `reconcile.md`
 - how it is built: `logic.md`, `api.md`, `security.md`, `stack.md`, `ui.md`, `jobs.md`
 
-`data/` holds the reference data the first jobs load: `types.yml` for body and position
+`../jobs/data/` holds the reference data the first jobs load: `types.yml` for body and position
 types, `regimes/` for regimes and their rules.

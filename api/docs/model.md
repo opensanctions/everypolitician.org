@@ -37,7 +37,7 @@ only when a column value, a record or a fact actually changes (`cadre/model/base
   regime, rule, body type or position type moves on. Computation over the policy side
   is cached by it (`logic.md`).
 
-The candidate types are in `data/types.yml`, the regimes and rules in `data/regimes/`.
+The candidate types are in `jobs/data/types.yml`, the regimes and rules in `jobs/data/regimes/`.
 
 ## Instances
 

@@ -95,7 +95,7 @@ Resources
   with a new key folds into its one structural match (`tenures.md`).
 - Facts: the inline block on every record-addressed write, the per-record listing and
   the retire routes (`facts.md`).
-- Reference resources: `jobs/regime_data` owns their data, writing `data/` whole and
+- Reference resources: `jobs/regime_data` owns their data, writing `jobs/data/` whole and
   deleting what the files no longer list.
 
 ## Open

@@ -46,7 +46,8 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **Client library.** `cadet/`, a standalone uv project in the repo: a synchronous
   httpx2 client jobs use, tracking the API as built with no backward compatibility, and
   a test in the main suite that fails when its shapes drift from the OpenAPI document.
-- **Jobs in the repo.** `jobs/<name>/` packages under a `jobs` dependency group, run as
+- **Jobs in the repo.** `jobs/` at the everypolitician repository root, a uv project of
+  its own that depends on cadet; each job is a `jobs.<name>` package, run as
   `python -m jobs.<name>`, talking to the API over HTTP through cadet and never to the
   database.
 - **Tooling.** A uv-managed project with a local `.venv`; ruff with factory defaults,
@@ -69,6 +70,6 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - Where it runs. The candidate host is `api.everypolitician.org`.
 - How background work runs, if any. Work queues inside the application are a warning
   sign that it is drifting from an API into a data processing tool.
-- yamllint for `data/`.
+- yamllint for `jobs/data/`.
 - Compose targets for a local Postgres, if a plain local instance stops being enough.
 - mkdocs-material for the job-facing guides, with the OpenAPI document linked.

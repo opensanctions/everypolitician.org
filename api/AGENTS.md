@@ -3,9 +3,10 @@
 A stand-alone API for politically exposed person data, named for the cadres who fill
 positions. The code is layered: `cadre/api` (routers) calls `cadre/logic` (plain
 functions, where the integrity rules live) over `cadre/model` (SQLAlchemy Core tables),
-with `cadre/shapes` for the pydantic wire models; `jobs/` use only the API, through the
-`cadet` client in `cadet/`. `docs/` holds the design documents, `data/` the reference
-data (position and body types, regimes and their rules) that `jobs/regime_data` loads.
+with `cadre/shapes` for the pydantic wire models. `docs/` holds the design documents.
+Jobs live outside this directory, in `../jobs/`, and use only the API, through the
+`cadet` client in `../cadet/`; `../jobs/data/` holds the reference data (position and
+body types, regimes and their rules) that `regime_data` loads.
 
 ## Planning
 
@@ -46,8 +47,8 @@ The documents in `docs/` are written in conversation. The conventions that have 
   a document in it: the documents are plans that move and get deleted on their own
   schedule. What a reader of the code needs, the why included, goes in the docstring.
 - **Types everywhere, strictly.** Every function is annotated; mypy runs strict.
-- **Jobs are not tested.** `jobs/` sits outside the main codebase: `make check` lints
-  and type-checks it, but the suite tests the API, never a job.
+- **Jobs are not tested.** `../jobs/` is its own project: its `make check` lints and
+  type-checks it, but the suite tests the API, never a job.
 - **`make check` is the gate.** Ruff, mypy strict and pytest; it passes before work is
   reported done.
 - **Tests are a spec.** One test states one rule of the component and combines the

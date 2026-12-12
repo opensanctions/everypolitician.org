@@ -34,15 +34,11 @@ dev = [
     "pytest-asyncio >= 1.3, < 2.0",
     "httpx2 >= 2.18, < 3.0",
     "asyncpg-stubs",
-    "types-pyyaml",
+    "opensanctions-cadet",
 ]
-jobs = ["opensanctions-cadet", "pyyaml >= 6.0, < 7.0"]
-
-[tool.uv]
-default-groups = ["dev", "jobs"]
 
 [tool.uv.sources]
-opensanctions-cadet = { path = "cadet", editable = true }
+opensanctions-cadet = { path = "../cadet", editable = true }
 
 [tool.hatch.build.targets.sdist]
 only-include = ["cadre", "LICENSE", "README.md"]
@@ -52,7 +48,7 @@ packages = ["cadre"]
 
 [tool.mypy]
 strict = true
-packages = ["cadre", "tests", "jobs"]
+packages = ["cadre", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

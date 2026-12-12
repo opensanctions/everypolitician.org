@@ -15,7 +15,7 @@ Wikidata imports are next:
 0. **Territories.** Point zero, to get the application framework running. A Wikidata
    query-based importer is the first job to exercise the API.
 1. **The rest of the regime model.** Regimes, rules, body types and position types,
-   imported from the YAML files in `data/`, but through the API.
+   imported from the YAML files in `jobs/data/`, but through the API.
 2. **Positions and bodies**, crawled from Wikidata. The first chance to play with
    alignment.
 3. **People and tenures.** The legacy EveryPolitician data is import number one, then

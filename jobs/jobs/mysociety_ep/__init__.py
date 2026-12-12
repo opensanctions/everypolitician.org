@@ -31,14 +31,13 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from cadet import CadreClient, Conflict, InvalidWrite, RecordRef
 from followthemoney import model
 from followthemoney.proxy import EntityProxy
 from followthemoney.schema import Schema
 from followthemoney.types import registry
 from httpx2 import Client
 from rigour.territories import get_territory
-
-from cadet import CadreClient, Conflict, InvalidWrite, RecordRef
 
 log = logging.getLogger("jobs.mysociety_ep")
 

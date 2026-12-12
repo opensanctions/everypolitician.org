@@ -1,9 +1,9 @@
-.PHONY: check check-cadet lint typecheck test format migrate revision serve job-territory-base job-regime-data job-mysociety-ep
+.PHONY: check check-cadet lint typecheck test format migrate revision serve
 
 check: lint typecheck test check-cadet
 
 check-cadet:
-	cd cadet && PATH="$$PWD/.venv/bin:$$PATH" $(MAKE) check
+	cd ../cadet && PATH="$$PWD/.venv/bin:$$PATH" $(MAKE) check
 
 lint:
 	ruff check .
@@ -28,11 +28,3 @@ revision:
 serve:
 	cadre serve
 
-job-territory-base:
-	python -m jobs.territory_base
-
-job-regime-data:
-	python -m jobs.regime_data
-
-job-mysociety-ep:
-	python -m jobs.mysociety_ep

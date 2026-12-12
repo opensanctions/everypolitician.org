@@ -18,13 +18,12 @@ import os
 from functools import cache
 from typing import Any, NamedTuple
 
+from cadet import CadreClient, RecordRef
 from followthemoney.types import registry
 from rigour._core import territories_jsonl
 from rigour.data import iter_jsonl_text
 from rigour.territories import get_territories
 from rigour.territories.territory import Territory
-
-from cadet import CadreClient, RecordRef
 
 log = logging.getLogger("jobs.territory_base")
 

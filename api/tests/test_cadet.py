@@ -4,10 +4,9 @@ from enum import StrEnum
 from typing import Any
 
 import pytest
+from cadet import shapes
 from httpx2 import AsyncClient
 from pydantic import BaseModel
-
-from cadet import shapes
 
 
 async def components(client: AsyncClient) -> dict[str, Any]:
