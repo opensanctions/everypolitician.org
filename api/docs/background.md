@@ -1,6 +1,6 @@
 ---
-description: Why a PEP data application exists, where it sits in the OpenSanctions data lifecycle, and which business needs drive it. Not what it does.
-date: 2026-12-06
+description: Why a PEP data application exists, where it sits between EveryPolitician's collection and OpenSanctions, and which business needs drive it. Not what it does.
+date: 2026-12-12
 tags: [pep, background, lifecycle, amlr, zavod]
 ---
 
@@ -71,15 +71,16 @@ into four limits:
 
 ## Where it sits
 
-The application is the system of record for PEP data. Collection sits outside it and
-writes in through an API: Wikidata imports, parliament crawlers, position pages and
-tenure extraction, and agentic sessions that build reference data. zavod exports
-production datasets from it.
+The application is EveryPolitician's system of record for PEP data. Collection sits
+outside it and writes in through an API: Wikidata imports, parliament crawlers, position
+pages and tenure extraction, and agentic sessions that build reference data.
 
-Downstream: the OpenSanctions PEP datasets with regime identifiers, a full list of
-AMLR-expected positions, and everypolitician.org as the application's public face.
-Contributions back to Wikidata become pull rather than push: the Wikidata community picks
-facts it wants to promote.
+Downstream, everypolitician.org is the application's public face, and OpenSanctions is a
+consumer. Its export becomes the source of the OpenSanctions `everypolitician` dataset,
+first in place of mySociety's legislators, then subsuming OpenSanctions' Wikidata PEP
+sources. zavod reads position classification and exposure from the application rather
+than deciding them itself. Contributions back to Wikidata become pull rather than push:
+the Wikidata community picks facts it wants to promote.
 
 ## Phasing
 

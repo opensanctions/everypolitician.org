@@ -1,7 +1,7 @@
 ---
 description: Technology and architecture decisions for the PEP data API — what is built, what is decided but not built, and what is open.
-date: 2026-12-08
-tags: [stack, python, fastapi, postgres, auth, config, architecture]
+date: 2026-12-12
+tags: [stack, python, fastapi, postgres, auth, config, architecture, deployment]
 ---
 
 # Stack
@@ -53,21 +53,29 @@ tags: [stack, python, fastapi, postgres, auth, config, architecture]
 - **Tooling.** A uv-managed project with a local `.venv`; ruff with factory defaults,
   mypy strict. `make check` is the one gate, for cadre and then cadet; the Makefile
   lists the rest. One GitHub Actions job with a Postgres service runs it.
+- **Docker and CI image.** A two-stage Dockerfile on the yente pattern,
+  `python:3.13-slim` and a non-root `app` user. CI pushes it to the everypolitician
+  Artifact Registry as `test` from `develop` and `prod` from `main`, as it does the
+  site's image.
 - **Rolling releases.** Production software, unversioned: no version bumps or tags.
 
 ## Decided, not built
 
-- **Docker and CI image.** A two-stage Dockerfile on the yente pattern,
-  `python:3.13-slim` and a non-root `app` user, pushed to ghcr from CI.
+- **Deployments.** Two, cadre-test and cadre-prod, mirroring the test and prod sites,
+  each with its own Cloud SQL Postgres, defined in `operations/tf/everypolitician`
+  beside the sites. Both are on public hostnames so jobs can run anywhere; access is
+  cadre's own auth, not network placement. Jobs choose their target, and migrations
+  land on test first.
 - **Streaming export.** Exports stream rather than materialise.
-- **Admin UI.** Pages under `/admin` of the everypolitician.org Next.js site, behind
-  Google IAP, calling this API as the signed-in user (`ui.md`).
+- **Admin UI.** Pages under `/admin` of the everypolitician.org Next.js site in
+  `site/`, with stylesheets of their own, behind Google IAP, calling this API as the
+  signed-in user (`ui.md`).
 - **Job-facing documentation.** Many jobs will be written by AI, so guides beyond the
   OpenAPI document live in this repo and are published as a site the API links to.
 
 ## Open
 
-- Where it runs. The candidate host is `api.everypolitician.org`.
+- The hostnames of the two deployments.
 - How background work runs, if any. Work queues inside the application are a warning
   sign that it is drifting from an API into a data processing tool.
 - yamllint for `jobs/data/`.

@@ -1,6 +1,6 @@
 ---
 description: Conventions of the HTTP API — addressing by id, record key or code, write semantics, merges, reads, the error body — and the questions still open.
-date: 2026-12-08
+date: 2026-12-12
 tags: [api, http, records, errors, pagination, merging]
 ---
 
@@ -56,8 +56,9 @@ Merges
 
 Authentication and authorization
 
-- Reads are open to anonymous callers; every write needs an account whose roles permit
-  it, named by a bearer token. Accounts, tokens and roles are in `security.md`.
+- Every call needs an account, named by a bearer token, whose roles permit it. Reads
+  are still open to anonymous callers until that is built. Accounts, tokens and roles
+  are in `security.md`.
 
 Reads
 

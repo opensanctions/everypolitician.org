@@ -1,10 +1,11 @@
 # cadre
 
 A stand-alone API for politically exposed person (PEP) data, named for the cadres who
-fill positions. It is meant to be the system of record for OpenSanctions' PEP data:
-the territories, bodies and positions that make someone a PEP, the people who hold
-them, and the regimes that say which positions count. everypolitician.org is to be its
-public face, and the API may be served as `api.everypolitician.org`.
+fill positions. It is the system of record for EveryPolitician's PEP data: the
+territories, bodies and positions that make someone a PEP, the people who hold them, and
+the regimes that say which positions count. everypolitician.org is its public face;
+OpenSanctions consumes its export as the `everypolitician` dataset, and zavod relies on
+it for position classification and exposure.
 
 ## Why
 
@@ -60,15 +61,15 @@ send.
 how long the data is kept, from position types, territories and regime rules; it is
 never stored as a flag. *Removal* slims a person no longer retained, after a grace
 period, and lets an admin restrict or suppress one. *Reconcile* answers "do you know X?" with
-ranked candidates and leaves the decision to the job. A planned *export* feeds zavod,
-which publishes the OpenSanctions PEP datasets.
+ranked candidates and leaves the decision to the job. The *export* is a statement CSV
+that zavod reads as the OpenSanctions `everypolitician` dataset.
 
 ## Status
 
-Early and moving fast. All of the above is built except the export; the admin UI,
-split and the audit log are not built either. Jobs: `territory_base` (rigour's
-territory set), `regime_data` (the YAML in `../jobs/data/`) and `mysociety_ep`
-(EveryPolitician's legislators). The build order is in `docs/roadmap.md`.
+Early and moving fast. All of the above is built, the export and the audit log
+included; split, sign-in through IAP and the admin UI are not. Jobs: `territory_base`
+(rigour's territory set), `regime_data` (the YAML in `../jobs/data/`) and `mysociety_ep`
+(EveryPolitician's legislators).
 
 ## Running it
 
@@ -80,8 +81,8 @@ Python 3.13+, a local Postgres and uv:
     make serve
 
 The API is under `http://localhost:8000/api/1`, its interactive docs at `/docs`.
-Reads are open; writes need an account. Jobs run as a job account and send its secret,
-which is shown once:
+Every call will need an account; reads are still open to anonymous callers until that
+lands. Jobs run as a job account and send its secret, which is shown once:
 
     cadre account create --kind job --name territory-base --role policy-editor
     export CADRE_API_TOKEN=cadre_...
@@ -112,7 +113,7 @@ their own, and use only the API, through the `cadet` client in `../cadet/`.
 The design is written down in `docs/`, each document listing what is decided and what
 is still open:
 
-- why and what: `background.md`, `spec.md`, `roadmap.md`
+- why and what: `background.md`, `spec.md`
 - the model: `model.md`, `identity.md`, `facts.md`, `tenures.md`
 - on top: `exposure.md`, `removal.md`, `reconcile.md`
 - how it is built: `logic.md`, `api.md`, `security.md`, `stack.md`, `ui.md`, `jobs.md`

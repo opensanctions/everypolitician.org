@@ -1,6 +1,6 @@
 ---
 description: Exposure — which rules of which regimes apply to a position, a tenure or a person, what each regime says about them over time, and how long their data is kept. The decisions and the why; the mechanics are in cadre/logic/exposure.py.
-date: 2026-12-09
+date: 2026-12-12
 tags: [exposure, regime, rule, retention, tenure, person, territory, topics, logic]
 ---
 
@@ -15,8 +15,8 @@ type, territory and status; a tenure's `start_date`, `ended_on` and status; a pe
 birth and death dates. Topics are derived beside it, from the same policy data.
 
 Exposure replaces zavod's `stateful/positions.py`, which gives each position a reviewed
-`is_pep` flag and a period after office chosen by topic. Its consumers are the UI, the
-zavod positions framework and the exporter.
+`is_pep` flag and a period after office chosen by topic. Its consumers are the admin UI,
+the zavod positions framework and the exporter.
 
 ## Rules
 

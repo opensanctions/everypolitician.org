@@ -1,13 +1,13 @@
 ---
 description: The export — one person-centric CSV stream of FollowTheMoney statements that zavod reads; what goes in it, and the questions still open.
-date: 2026-12-11
+date: 2026-12-12
 tags: [export, statements, followthemoney, zavod, exposure, identity, facts]
 ---
 
 # Export
 
-The export is how cadre's data leaves it: zavod reads it and publishes the PEP data
-customers screen against. Facts are statements at small scale (`facts.md`), so the
+The export is how cadre's data leaves it: zavod reads it as the OpenSanctions
+`everypolitician` dataset and publishes the PEP data customers screen against. Facts are statements at small scale (`facts.md`), so the
 export is a statement stream, and it carries the PEP decisions as the properties and
 topics customers already filter on: `role.pep`, `pepRegimeId`, `pepRuleId`.
 
