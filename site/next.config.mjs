@@ -39,6 +39,27 @@ const nextConfig = {
   staticPageGenerationTimeout: 360,
   productionBrowserSourceMaps: true,
   trailingSlash: true,
+  experimental: {
+    // The public site and /admin have separate root layouts, so no single layout
+    // can render a 404 for a URL that matches neither.
+    globalNotFound: true,
+  },
+  sassOptions: {
+    /* Suppress the UTF-8 BOM Sass prepends to output containing non-ASCII
+       characters. postcss >= 8.5.24 preserves the BOM instead of dropping it,
+       and Turbopack's CSS parser then fails on the compiled stylesheet with
+       "Unexpected token AtKeyword". */
+    charset: false,
+    quietDeps: true,
+    silenceDeprecations: [
+      /* Until bootstrap migrates _variables.scss to @use.
+         https://github.com/twbs/bootstrap/issues/40962 */
+      'import',
+      /* Until next.js adds support for the new Sass API.
+         https://github.com/vercel/next.js/issues/71638 */
+      'legacy-js-api',
+    ],
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
