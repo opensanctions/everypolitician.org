@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: develop
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
@@ -47,6 +49,7 @@ jobs:
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         with:
+          base: develop
           branch: chore/deps-refresh
           delete-branch: true
           add-paths: |
